@@ -29,3 +29,6 @@ dist-ssr
 
 #Ignore .env
 .env
+
+# Windows metadata sidecars created when copying files from Windows
+*:Zone.Identifier
