@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+// Capture viewport and full-page screenshots of the running site with headless Chrome,
+// using only Node's built-in WebSocket (Node 22+) and the Chrome DevTools Protocol.
+// No npm dependencies. Also reports console errors and verifies that AnalyticsPing
+// sends /api/track on the initial load and on a client-side route change.
+//
+//   CHROME_PATH=/path/to/chrome-headless-shell node scripts/capture-screenshots.mjs [outDir]
+//
+// Env: CHROME_PATH (required unless a Playwright headless shell is in ~/.cache/ms-playwright),
+//      BASE_URL (default http://localhost:8088). Output defaults to .baseline/screenshots
+// (gitignored). Intended for the local stack only: page loads POST /api/track rows.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+const BASE_URL = (process.env.BASE_URL ?? 'http://localhost:8088').replace(/\/$/, '');
+const OUT = process.argv[2] ?? '.baseline/screenshots';
+const PAGES = [['home', '/'], ['stats', '/stats'], ['status', '/status']];
+const SIZES = [[1440, 900], [390, 844], [320, 568]];
+const SETTLE_MS = 3000; // motion fades run 1.8–2.0 s
+
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE_URL)) {
+  console.error(`Refusing to run against ${BASE_URL}: page loads write analytics rows. Local stack only.`);
+  process.exit(2);
+}
+
+function findChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const root = join(homedir(), '.cache/ms-playwright');
+  const dir = existsSync(root) && readdirSync(root).filter((d) => d.startsWith('chromium_headless_shell-')).sort().pop();
+  const candidate = dir && join(root, dir, 'chrome-linux', 'chrome-headless-shell');
+  const alt = dir && join(root, dir, 'chrome-headless-shell-linux64', 'chrome-headless-shell');
+  return [candidate, alt].find((p) => p && existsSync(p));
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const chromePath = findChrome();
+if (!chromePath) { console.error('No Chrome found; set CHROME_PATH.'); process.exit(2); }
+mkdirSync(OUT, { recursive: true });
+
+const chrome = spawn(chromePath, ['--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars',
+  '--remote-debugging-port=0', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const wsUrl = await new Promise((resolve, reject) => {
+  let buf = '';
+  chrome.stderr.on('data', (d) => { buf += d; const m = buf.match(/DevTools listening on (ws:\/\/\S+)/); if (m) resolve(m[1]); });
+  chrome.on('exit', (c) => reject(new Error(`Chrome exited (${c})`)));
+  setTimeout(() => reject(new Error('Chrome did not start')), 15000);
+});
+
+const ws = new WebSocket(wsUrl);
+await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+let nextId = 1;
+const pending = new Map();
+const listeners = [];
+ws.onmessage = (ev) => {
+  const msg = JSON.parse(ev.data);
+  if (msg.id && pending.has(msg.id)) {
+    const { resolve, reject } = pending.get(msg.id); pending.delete(msg.id);
+    msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result);
+  } else if (msg.method) listeners.forEach((fn) => fn(msg));
+};
+const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+  const id = nextId++; pending.set(id, { resolve, reject });
+  ws.send(JSON.stringify({ id, method, params, ...(sessionId && { sessionId }) }));
+});
+
+async function openPage(width, height) {
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+  const s = (m, p) => send(m, p, sessionId);
+  const mobile = width < 768;
+  await s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+  if (mobile) await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await Promise.all([s('Page.enable'), s('Runtime.enable'), s('Network.enable')]);
+  return { s, sessionId, targetId };
+}
+
+function collect(sessionId) {
+  const errors = []; const tracks = [];
+  const fn = (msg) => {
+    if (msg.sessionId !== sessionId) return;
+    if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text);
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
+    if (msg.method === 'Network.requestWillBeSent' && msg.params.request.url.includes('/api/track')) tracks.push(decodeURIComponent(new URL(msg.params.request.url).searchParams.get('path') ?? ''));
+  };
+  listeners.push(fn);
+  return { errors, tracks };
+}
+
+async function load(s, url) {
+  await s('Page.navigate', { url });
+  await sleep(1500);
+  // Scroll through the page so whileInView animations fire, then return to the top.
+  await s('Runtime.evaluate', { awaitPromise: true, expression: `(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight / 2) { scrollTo(0, y); await new Promise(r => setTimeout(r, 250)); }
+    scrollTo(0, 0); })()` });
+  await sleep(SETTLE_MS);
+}
+
+async function shot(s, file, full) {
+  let params = { format: 'png' };
+  if (full) {
+    const { cssContentSize: c } = await s('Page.getLayoutMetrics');
+    params = { ...params, captureBeyondViewport: true, clip: { x: 0, y: 0, width: c.width, height: Math.min(c.height, 12000), scale: 1 } };
+  }
+  const { data } = await s('Page.captureScreenshot', params);
+  writeFileSync(file, Buffer.from(data, 'base64'));
+}
+
+let problems = 0;
+for (const [w, h] of SIZES) {
+  for (const [name, path] of PAGES) {
+    const { s, sessionId, targetId } = await openPage(w, h);
+    const { errors, tracks } = collect(sessionId);
+    await load(s, BASE_URL + path);
+    await shot(s, join(OUT, `${name}-${w}x${h}.png`), false);
+    await shot(s, join(OUT, `${name}-${w}x${h}-full.png`), true);
+    const trackOk = tracks.includes(path);
+    if (!trackOk || errors.length) problems++;
+    console.log(`${name.padEnd(6)} ${w}x${h}  track:${trackOk ? 'ok' : 'MISSING'}  console errors: ${errors.length}${errors.length ? '\n    ' + errors.join('\n    ') : ''}`);
+    await send('Target.closeTarget', { targetId });
+  }
+}
+
+// Client-side navigation: AnalyticsPing must fire on route changes, not only full loads.
+{
+  const { s, sessionId, targetId } = await openPage(1440, 900);
+  const { tracks } = collect(sessionId);
+  await load(s, BASE_URL + '/');
+  const { result } = await s('Runtime.evaluate', { expression: `(() => { const a = document.querySelector('a[href="/stats"]'); if (!a) return false; a.click(); return true; })()` });
+  await sleep(1500);
+  const ok = result.value === true && tracks.includes('/stats');
+  if (!ok) problems++;
+  console.log(`client-side nav / -> /stats  track:${ok ? 'ok' : 'MISSING'}  (track paths seen: ${tracks.join(', ')})`);
+  await send('Target.closeTarget', { targetId });
+}
+
+ws.close();
+chrome.kill();
+console.log(problems ? `${problems} problem(s).` : 'All page checks passed.');
+process.exit(problems ? 1 : 0);

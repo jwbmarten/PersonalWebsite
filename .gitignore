@@ -32,3 +32,6 @@ dist-ssr
 
 # Windows metadata sidecars created when copying files from Windows
 *:Zone.Identifier
+
+# Local-only baseline artifacts (screenshots, reports); never commit
+/.baseline/
