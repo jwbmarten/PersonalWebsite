@@ -36,7 +36,7 @@ export const projects: Project[] = [
     title: 'jwBlock',
     subtitle: 'Embedded Garmin Watch Face',
     description:
-      'A custom Garmin watch face written in MonkeyC that collects and displays biometrics in real time.',
+      'A custom Garmin watch face written in MonkeyC (proprietary, object-oriented programming language developed by Garmin) that collects and displays biometrics in real time.',
     img: GarminAppImg,
     featured: true,
     tags: ['MonkeyC', 'Embedded'],
@@ -48,7 +48,7 @@ export const projects: Project[] = [
     title: 'Pixel Solitaire',
     subtitle: 'Java Computer Game',
     description:
-      'A desktop Solitaire implementation built with LibGDX (Java). I aimed to implement the game logic myself rather than rely on a full game engine so it would be lightweight and easy to ship to family members.',
+      'A desktop Solitaire game built with LibGDX (Java) - a simple game rendering engine. All game logic, controls, and menus otherwise built from scratch.',
     img: PixelSolitaireImg,
     featured: true,
     tags: ['Java', 'LibGDX', 'Game'],

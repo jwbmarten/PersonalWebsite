@@ -89,7 +89,7 @@ export default function HeroSection(): JSX.Element {
 
               <div className="flex gap-4">
                 <a
-                  href="#"
+                  href="https://github.com/jwbmarten/AskSauron"
                   className="
                     inline-flex items-center gap-2
                     px-3 py-1

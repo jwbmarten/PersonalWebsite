@@ -74,6 +74,23 @@ public class StatsController {
     );
   }
 
+  @GetMapping("/top-countries")
+  public List<Map<String, Object>> topCountries(@RequestParam(defaultValue = "10") int limit) {
+      return jdbc.query(
+          "select country, count(*) as hits " +
+          "from page_views " +
+          "where country is not null " +
+          "group by country " +
+          "order by hits desc " +
+          "limit ?",
+          (rs, i) -> Map.of(
+              "country", rs.getString("country"),
+              "hits", rs.getInt("hits")
+          ),
+          limit
+      );
+  }
+
   @GetMapping("/recent")
   public List<Map<String, Object>> recent(@RequestParam(defaultValue = "20") int limit) {
     return jdbc.query(

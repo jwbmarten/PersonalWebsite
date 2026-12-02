@@ -12,7 +12,7 @@ interface Summary {
 
 interface TrafficPoint { date: string; visits: number }
 interface TopPage { path: string; hits: number }
-interface TopRef { domain: string; hits: number }
+interface TopCountry { country: string; hits: number }
 interface RecentVisit { ts: string; country?: string | null; path?: string | null; referrer?: string | null; ipHash?: string | null }
 
 // --- Small fetch helper ---
@@ -26,7 +26,7 @@ export default function StatsDashboard() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [traffic, setTraffic] = useState<TrafficPoint[]>([]);
   const [topPages, setTopPages] = useState<TopPage[]>([]);
-  const [topRefs, setTopRefs] = useState<TopRef[]>([]);
+  const [topCountries, setTopCountries] = useState<TopCountry[]>([]);
   const [recent, setRecent] = useState<RecentVisit[]>([]);
   const [days, setDays] = useState(14);
   const limit = 10;
@@ -34,17 +34,55 @@ export default function StatsDashboard() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let alive = true; setLoading(true); setError(null);
-    Promise.all([
+    let alive = true;
+    setLoading(true);
+    setError(null);
+
+    Promise.allSettled([
       getJSON<Summary>(`/api/stats/summary`),
       getJSON<TrafficPoint[]>(`/api/stats/traffic-by-day?days=${days}`),
       getJSON<TopPage[]>(`/api/stats/top-pages?limit=${limit}`),
-      getJSON<TopRef[]>(`/api/stats/top-referrers?limit=${limit}`),
+      getJSON<TopCountry[]>(`/api/stats/top-countries?limit=${limit}`),
       getJSON<RecentVisit[]>(`/api/stats/recent?limit=5`),
-    ])
-      .then(([s, t, p, r, rec]) => { if (!alive) return; setSummary(s); setTraffic(t); setTopPages(p); setTopRefs(r); setRecent(rec); })
-      .catch(e => { if (!alive) return; setError(e.message || String(e)); })
-      .finally(() => { if (!alive) return; setLoading(false); });
+    ]).then(([summaryResult, trafficResult, pagesResult, countriesResult, recentResult]) => {
+      if (!alive) return;
+
+      const errors: string[] = [];
+
+      if (summaryResult.status === "fulfilled") {
+        setSummary(summaryResult.value);
+      } else {
+        errors.push(summaryResult.reason?.message || String(summaryResult.reason));
+      }
+
+      if (trafficResult.status === "fulfilled") {
+        setTraffic(trafficResult.value);
+      } else {
+        errors.push(trafficResult.reason?.message || String(trafficResult.reason));
+      }
+
+      if (pagesResult.status === "fulfilled") {
+        setTopPages(pagesResult.value);
+      } else {
+        errors.push(pagesResult.reason?.message || String(pagesResult.reason));
+      }
+
+      if (countriesResult.status === "fulfilled") {
+        setTopCountries(countriesResult.value);
+      } else {
+        errors.push(countriesResult.reason?.message || String(countriesResult.reason));
+      }
+
+      if (recentResult.status === "fulfilled") {
+        setRecent(recentResult.value);
+      } else {
+        errors.push(recentResult.reason?.message || String(recentResult.reason));
+      }
+
+      setError(errors.length > 0 ? errors[0] : null);
+      setLoading(false);
+    });
+
     return () => { alive = false };
   }, [days]);
 
@@ -66,7 +104,10 @@ export default function StatsDashboard() {
       })),
   [topPages]
 );
-  const topRefsFmt = useMemo(() => topRefs.map(d => ({ ...d, domain: d.domain || "(direct / none)" })), [topRefs]);
+  const topCountriesFmt = useMemo(
+    () => topCountries.map(d => ({ ...d, country: d.country || "(unknown)" })),
+    [topCountries]
+  );
 
 
 
@@ -209,7 +250,7 @@ export default function StatsDashboard() {
         </CardContent>
       </BasicCard>
 
-      {/* Top pages & referrers */}
+      {/* Top pages & countries */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 ">
         <BasicCard className="rounded-xl bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-md shadow-lg ring-1 ring-white/20 border border-white/10">
           <CardContent className="p-4">
@@ -273,8 +314,8 @@ export default function StatsDashboard() {
         <BasicCard className="rounded-xl bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-md shadow-lg ring-1 ring-white/20 border border-white/10">
           <CardContent className="p-4">
             <div className="flex items-center gap-3 mb-2">
-              <img src="/icons/link2.svg" alt="Top Referrers" className="w-8 h-8 opacity-70 flex-shrink-0" />
-              <div className=" text-lg font-medium text-white font-arvo" style={{ textShadow: "0 2px 3px rgba(20, 20, 20, 0.75)" }}>Top referrers</div>
+              <img src="/icons/countries_small.svg" alt="Top countries" className="w-8 h-8 opacity-70 flex-shrink-0" />
+              <div className=" text-lg font-medium text-white font-arvo" style={{ textShadow: "0 2px 3px rgba(20, 20, 20, 0.75)" }}>Top countries</div>
             </div>
             <div
             className="h-64 w-full mx-auto"
@@ -287,7 +328,7 @@ export default function StatsDashboard() {
             }}
           >
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={topRefsFmt} layout="vertical" margin={{ left: 0, right: 8, top: 8, bottom: 8 }}>
+                <BarChart data={topCountriesFmt} layout="vertical" margin={{ left: 0, right: 8, top: 8, bottom: 8 }}>
                   <CartesianGrid
                     stroke="rgba(255,255,255,0.10)"
                     horizontal={false}
@@ -297,16 +338,30 @@ export default function StatsDashboard() {
                     tick={{ fontSize: 12, fill: "rgba(255,255,255,0.45)" }}
                     axisLine={{ stroke: "rgba(255,255,255,0.25)" }}
                     tickLine={false} />
-                  <YAxis type="category" dataKey="domain" width={100}
+                  <YAxis
+                    type="category"
+                    dataKey="country"
+                    width={100}
+                    interval={0}     // <-- show every label
                     tick={{ fontSize: 12, fill: "#ffffff" }}
                     tickLine={false}
                     axisLine={false}
-                    tickFormatter={(v: string) => short(v, 24)} />
-                  <Tooltip />
+                    tickFormatter={(v: string) => short(v, 24)}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#fff",
+                      border: "1px solid #ccc",
+                      borderRadius: "8px",
+                      color: "#000",
+                    }}
+                    labelStyle={{ color: "#000" }}
+                    itemStyle={{ color: "#000" }}
+                  />
                   <Bar dataKey="hits" radius={[0, 6, 6, 0]} animationDuration={1500}>
-                    {topPagesFmt.map((entry, index) => (
+                    {topCountriesFmt.map((entry, index) => (
                       <Cell
-                        key={entry.path ?? index}
+                        key={entry.country ?? index}
                         fill={barColors[index % barColors.length]}
                       />
                     ))}
@@ -329,16 +384,14 @@ export default function StatsDashboard() {
                   <th className="py-2 pr-3 text-white font-spartan">Time</th>
                   <th className="py-2 pr-3 text-white font-spartan">Country</th>
                   <th className="py-2 pr-3 text-white font-spartan">Path</th>
-                  <th className="py-2 pr-3 text-white font-spartan">Referrer</th>
                 </tr>
               </thead>
               <tbody>
-                {recent.map((r, i) => (
+                {recent.slice(0, 5).map((r, i) => (
                   <tr key={i} className="border-b border-white/5">
                     <td className="py-2 pr-3 whitespace-nowrap text-white font-spartan">{new Date(r.ts).toLocaleString()}</td>
                     <td className="py-2 pr-3 text-white font-spartan">{r.country ?? "—"}</td>
                     <td className="py-2 pr-3 truncate max-w-[260px] text-white font-spartan" title={r.path ?? undefined}>{r.path ?? "—"}</td>
-                    <td className="py-2 pr-3 truncate max-w-[260px] text-white font-spartan" title={r.referrer ?? undefined}>{r.referrer ?? "(direct / none)"}</td>
                   </tr>
                 ))}
               </tbody>

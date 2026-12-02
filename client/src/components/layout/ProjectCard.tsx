@@ -106,9 +106,13 @@ export default function ProjectCard({
 
           {/* Action Links */}
           {links && links.length > 0 && (
-              <div className="flex gap-4">
+            <div className="flex gap-4 flex-wrap">
+              {links.map((link) => (
                 <a
-                  href="#"
+                  key={link.href}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="
                     inline-flex items-center gap-2
                     px-3 py-1
@@ -122,14 +126,11 @@ export default function ProjectCard({
                     transition
                   "
                 >
-                  <img
-                    src={GHLogo}
-                    alt=""
-                    className="w-5 h-5"
-                  />
-                  <span>GitHub ↗</span>
+                  <img src={GHLogo} alt="" className="w-5 h-5" />
+                  <span>{link.label}</span>
                 </a>
-              </div>
+              ))}
+            </div>
           )}
         </div>
 
