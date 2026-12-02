@@ -2,12 +2,12 @@
 
 Living roadmap for two coordinated projects. Read this and [`decisions.md`](decisions.md) at the start of every session, work only on the **current phase**, and stop at its review checkpoint. Nothing is committed, pushed, published, or deployed without the owner's explicit approval.
 
-**Current phase: Phase 0 and the baseline correctness pass are complete on branch `chore/phase-0-baseline` (local only; not pushed or merged into `trunk`).** Next: Phase 1. The real game message formats will drive the parser design, data model, and dashboard requirements. Phase 1 needs the inputs listed under [Inputs needed](#inputs-needed).
+**Current phase: Phase 1 (not started).** Phase 0, including the baseline correctness pass, was completed, approved, and merged into `trunk` on 2026-12-02. Nothing has been deployed: production still runs the pre-Phase-0 release. Next: Phase 1. The real game message formats will drive the parser design, data model, and dashboard requirements. Phase 1 needs the inputs listed under [Inputs needed](#inputs-needed).
 
 | Phase | Status |
 | --- | --- |
-| 0 Baseline (+ correctness pass) | Done 2026-12-02; Phase 0 commits approved, correctness pass awaiting review |
-| 1 Contracts and decisions | Not started |
+| 0 Baseline (+ correctness pass) | **Complete** 2026-12-02; merged into `trunk`; not deployed |
+| 1 Contracts and decisions | Next; waiting on real game messages and channel details |
 | 2 Memorycard foundation | Not started |
 | 3 Discord integration | Not started |
 | D1 Design exploration | Not started (can run in parallel with 2–3) |
@@ -101,7 +101,7 @@ Discord channel ─▶ Memorycard (Python, uv, discord.py) ──HTTP + bearer t
 
 ## Phases
 
-### Phase 0: Baseline (done)
+### Phase 0: Baseline (complete, merged 2026-12-02)
 - Committed the docs and scripts (four approved local commits).
 - Removed the `*:Zone.Identifier` sidecars.
 - Moved Recharts into `client/`.
@@ -248,6 +248,8 @@ Every item in [`tech-debt.md`](tech-debt.md) section A is a prerequisite for the
 8. Verify that production counts match the dry-run report.
 
 ## Inputs needed
+
+Parsers and the data model are designed only after the real messages have been reviewed.
 
 1. **Example messages:** 5–10 per game, copied as text so emoji survive. Include best and worst scores, failures, mobile and desktop shares, results with commentary, several games in one message, and an edited message if available. Also the rules or a link for each game. Share these privately; they go only into the Memorycard repo, and only in anonymized form.
 2. **Channel facts:** approximate start date and volume, whether threads are used, whether anyone posts results on another person's behalf, and whether bots or webhooks post.

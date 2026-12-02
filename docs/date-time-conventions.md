@@ -34,6 +34,7 @@ Never convert between the two implicitly. Converting an instant to a calendar da
 6. **Python (Memorycard).** Use only timezone-aware datetimes: `datetime.now(timezone.utc)`, and discord.py's `message.created_at` / `edited_at` (already UTC-aware). Serialize instants as UTC with a `Z` suffix and calendar dates with `date.isoformat()`. Never use naive datetimes.
 7. **Reporting timezone.** Analytics "days" are **UTC days**. This was the existing behavior and is now explicit. Switching to a local reporting zone (for example America/New_York) is a deliberate, one-constant change and is an open decision. Any day, week or month window must name its zone in code.
 8. **Games (Memorycard).** These rules are finalized in Phase 1 from real messages:
+   - Keep two things strictly apart. **UTC timestamps** record when something happened (a message was posted or edited). A game's **canonical puzzle identity** is the puzzle number or identifier the game itself assigns, plus its canonical puzzle date. Results are identified, deduplicated and grouped by puzzle identity; timestamps never stand in for it.
    - A result's **puzzle date** is the game's own calendar date, stored as `DATE`. Where the game has a puzzle number, it is derived from that number and the game's epoch. It is never derived from the server clock or the viewer's timezone.
    - `posted_at` and `edited_at` are instants from Discord, used for ordering (for example, "first submission counts") and auditing.
    - Daily boards, winners and streaks are keyed by puzzle date.

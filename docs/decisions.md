@@ -19,6 +19,10 @@ Agreed decisions, with dates, and open decisions with the phase each is due by. 
 | 2026-12-02 | Phase 0: Recharts moved from a root npm package into `client/` (same version, 3.3.0). `*:Zone.Identifier` sidecars removed and gitignored. |
 | 2026-12-02 | A baseline correctness pass runs before Phase 1, as a separate commit. It fixes the `/stats` and post date labels, the `/status` UTC/local labels, and the invalid-input 500s on `/track` and `/stats/*`, with targeted regression tests (resolves the former open decision 16). |
 | 2026-12-02 | **Date and time conventions** are adopted ([`date-time-conventions.md`](date-time-conventions.md)): instants are UTC `TIMESTAMPTZ`/`Instant`/ISO `...Z`; calendar dates are `DATE`/`LocalDate`/`YYYY-MM-DD` and are never shifted by a timezone; every day bucket names its zone explicitly; game stats are keyed by the puzzle's own date. |
+| 2026-12-02 | **Phase 0 complete**: the baseline, the correctness pass, and the docs were approved and merged into `trunk` (fast-forward) and pushed. No deployment. |
+| 2026-12-02 | Memorycard keeps **UTC instants** (when a message was posted or edited) strictly separate from a game's **canonical puzzle identity** (its puzzle number or identifier, and its canonical puzzle date). Results are keyed and grouped by puzzle identity, never by posting time. |
+| 2026-12-02 | Real Discord result messages are reviewed **before** the parsers are designed or the data model is finalized. |
+| 2026-12-02 | The Raspberry Pi application directory may appear in this repository's docs and scripts. |
 | 2026-12-02 | Analytics day buckets stay **UTC days** (the existing behavior, now explicit in SQL). |
 | 2026-12-02 | Frontend pure-logic tests use **Node's built-in test runner** (`npm test`, no new dependencies). Backend web-layer tests use `@WebMvcTest` slices that need no database. |
 | 2026-12-02 | **Flyway rollback behavior is unverified** until it is tested. Production security, deployment, and backup items are prerequisites for the next production release ([`tech-debt.md`](tech-debt.md) A). |
