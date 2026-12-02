@@ -32,14 +32,30 @@ Never convert between the two implicitly. Converting an instant to a calendar da
    - Calendar dates: `formatCalendarDate`. Never `new Date('YYYY-MM-DD')` followed by local getters or `toLocaleDateString()`, because the browser reads it as UTC midnight and shows the previous day west of UTC.
    - `parseInstant` treats zone-less ISO date-times as UTC. That keeps older API responses working; until the 2026-12 fix, `/system/*` sent UTC `LocalDateTime` values.
 6. **Python (Memorycard).** Use only timezone-aware datetimes: `datetime.now(timezone.utc)`, and discord.py's `message.created_at` / `edited_at` (already UTC-aware). Serialize instants as UTC with a `Z` suffix and calendar dates with `date.isoformat()`. Never use naive datetimes.
-7. **Reporting timezone.** Analytics "days" are **UTC days**. This was the existing behavior and is now explicit. Switching to a local reporting zone (for example America/New_York) is a deliberate, one-constant change and is an open decision. Any day, week or month window must name its zone in code.
-8. **Games (Memorycard).** These rules are finalized in Phase 1 from real messages:
-   - Keep two things strictly apart. **UTC timestamps** record when something happened (a message was posted or edited). A game's **canonical puzzle identity** is the puzzle number or identifier the game itself assigns, plus its canonical puzzle date. Results are identified, deduplicated and grouped by puzzle identity; timestamps never stand in for it.
-   - A result's **puzzle date** is the game's own calendar date, stored as `DATE`. Where the game has a puzzle number, it is derived from that number and the game's epoch. It is never derived from the server clock or the viewer's timezone.
-   - `posted_at` and `edited_at` are instants from Discord, used for ordering (for example, "first submission counts") and auditing.
-   - Daily boards, winners and streaks are keyed by puzzle date.
-   - Ranges such as "this week" or "this month" use one explicitly named reporting zone (open decision 5).
-   - Games without puzzle numbers need a documented rule for which posting-time zone defines their day.
+7. **Reporting timezone.** Analytics "days" are **UTC days**. This was the existing behavior, is now explicit, and was confirmed in Phase 1 (decision D5). Games use America/New_York (rule 8). Any day, week or month window must name its zone in code.
+8. **Games (Memorycard).** These were finalized in Phase 1. The full design is in [`memorycard-design.md`](memorycard-design.md) §5.
+   - **Keep these apart:** UTC **instants** record when something happened. A game's **canonical puzzle identity** is the puzzle number, or the game's own puzzle date. Results are identified, deduplicated and grouped by puzzle identity; timestamps never stand in for it.
+   - **Five separate values:**
+     - puzzle identity (`puzzle_key`);
+     - puzzle date (`DATE`);
+     - submission time (`posted_at`);
+     - edit time (`edited_at`);
+     - ingestion time (`created_at`/`updated_at`).
+   - **Puzzle dates per game:**
+     - **MapTap** uses the player's *local* calendar day.
+     - **GeoHistory** uses the *Eastern Time* day.
+     - **Tradle** is identified by its number. Its date is derived at read time from the game's provisional epoch, so it can be corrected without touching results.
+     - A puzzle date never passes through the server clock, the viewer's timezone, or a player's timezone setting (there is none).
+   - **Year inference** (shares that omit the year) is a pure function of the month, the day, and the message's `posted_at`:
+     - The candidate years are the ones before, of and after `posted_at`'s UTC year.
+     - A candidate is accepted when it lies between `LATE_WINDOW_DAYS` (configurable, default 120) before `utc_date(posted_at)` and **one day after** it. The extra day covers players ahead of UTC, such as Berlin after midnight.
+     - The closest candidate wins.
+     - If none fits, that is a reviewable error, not a guess.
+     - Year inference never uses the ingestion date or the current date.
+   - **`posted_at` orders submissions:** the **latest** posted submission for a player and puzzle counts (decision D2). `edited_at` only detects stale revisions; an edit never makes a submission newer.
+   - **Daily boards, winners and streaks** are keyed by puzzle date (Tradle: by puzzle number).
+   - **The games reporting zone is America/New_York.** It defines "today", ranges such as "this week" or "last 30 days", whether a streak is still current, and the recap day. It is named explicitly in code. Site analytics remain UTC days.
+   - **Tests** cover posts from Europe/Berlin, America/New_York and America/Denver near midnight, across Dec 31 / Jan 1, Feb 29, and DST transitions (for the recap schedule).
 9. **Testing.**
    - Test date logic in several timezones on both sides of UTC, including the extremes (UTC−11 and UTC+14). See [`client/tests/dates.test.ts`](../client/tests/dates.test.ts).
    - In the backend, assert the serialized `Z` and the explicit SQL zone. See `SystemMetricsControllerTest` and `StatsControllerTest`.

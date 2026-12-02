@@ -11,9 +11,12 @@ None of these block local development. **All of them must be done, or explicitly
 | Issue | Details | Handling |
 | --- | --- | --- |
 | npm audit: 22 client findings (1 critical, 14 high, 4 moderate, 3 low) | Unchanged by the Recharts move (see [`baseline.md`](baseline.md)). **Shipped to browsers:** `react-router`/`react-router-dom` 7.3.0 (open-redirect XSS and DoS advisories, mostly in framework/SSR modes, but upgrade anyway), `turbo-stream` (via react-router), and `mdast-util-to-hast` (via `react-markdown`; posts are author-controlled). **Build and dev tooling only:** the critical `cross-spawn` (Windows batch-file injection), `vite` 6.2, `rollup`, `postcss`, `nanoid`, `source-map-js`, and transitive ESLint/Babel packages. | One dedicated, tested upgrade change: react-router minor, vite 6.x patch, then `npm audit fix` without `--force`. Afterwards rebuild, lint, test, and run the smoke and screenshot scripts. |
-| Caddy proxies every `/api/*` path publicly | `caddy/Caddyfile` | Block `/api/internal/*` **before** any ingestion endpoint exists in a deployed image (Phase 4). Verify through Caddy that it returns 404. |
-| Ingestion token handling | Not yet created | Generate a strong random token. Store it only in the Pi's production `.env` (append, never overwrite) and in Memorycard's own `.env`. Never commit it, log it, or show it. |
-| Privacy review | `/stats/recent` returns full referrer URLs, which can contain query strings. Games data adds player identities. | Phase 7 privacy review. Settle dashboard visibility, identities, and consent before any real game results are published. |
+| Caddy proxies every `/api/*` path publicly | `caddy/Caddyfile` | Block `/api/internal/*` **before** any ingestion endpoint exists in a deployed image (Phase 4a). Verify through Caddy that it returns 404, including path variants. |
+| Ingestion token handling | Not yet created (`MEMORYCARD_INGEST_TOKEN`) | Generate a strong random token. Store it only in the Pi's production `.env` (append, never overwrite) and in Memorycard's own `.env`. Never commit it, log it, or show it. |
+| Discord bot tokens | Not yet created. Development and production applications are separate (decision D16). | Each token lives only in the matching Memorycard `.env`. Never commit, log, or show it. Reset it in the Discord developer portal if it is exposed. |
+| Discord channel permissions | Not yet configured. The bot inherits @everyone's access. | Before release, review the bot role's overwrites. It needs the games channel only (View, Read History, Add Reactions, Send Messages). Main-channel access is revoked after the verified import. Every other channel visible to @everyone has an explicit deny. Confirm with Memorycard's `check-access`. |
+| Player consent records | Not yet collected (open decision 13) | Every player who appears publicly has an approved public name and visibility record before `/memorycard` is published. Hidden is the default. |
+| Privacy review | `/stats/recent` returns full referrer URLs, which can contain query strings. Games data adds player identities. | Phase 7 privacy review. Verify that public `/api/games/**` responses contain no Discord IDs or source metadata and exclude hidden players from every aggregate ([`memorycard-design.md`](memorycard-design.md) §12). |
 | Cloudflare headers trusted as-is | Anyone who reaches Caddy directly on the LAN can spoof `CF-Connecting-IP`/`CF-IPCountry`. | Assess, and accept or mitigate, in the Phase 7 security review. |
 | Unpinned `cloudflare/cloudflared:latest` | An unscoped pull could silently change the tunnel binary. | Pin a version in a reviewed infrastructure change. |
 
@@ -23,7 +26,7 @@ None of these block local development. **All of them must be done, or explicitly
 | --- | --- | --- |
 | Deploy scripts never run against the Pi or GHCR | `deploy-frontend.sh` (any mode) and `deploy-backend.sh --build`/`--publish` have never been exercised. GHCR push and Pi pull authentication are unverified. | Optionally rehearse with a no-op release (decision 15). Otherwise first use comes in Phase 8, with a dry run reviewed first. |
 | Release ordering and compatibility | Backend and frontend deploy separately. | Each release states which half goes first. The 2026-12 date fixes work with either order. |
-| Memorycard delivery to the Pi | Not yet designed | Decision 14 (`docker save \| ssh` vs private GHCR). Requires a Compose external-network setup on the Pi. |
+| Memorycard delivery to the Pi | Not yet designed | Decision 14 (`docker save \| ssh` vs private GHCR). Requires an ARM64 image and a Compose external-network setup on the Pi (`app_default`). The release order is in [`integration-plan.md`](integration-plan.md) Phase 8: import, then freeze, then revoke, then live features. |
 
 ### Database
 

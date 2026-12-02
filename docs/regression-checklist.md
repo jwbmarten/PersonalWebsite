@@ -1,6 +1,6 @@
 # Regression checklist
 
-Run the relevant parts before every review checkpoint that touches the frontend, API, or infrastructure. This list covers the features the Memorycard and redesign work is most likely to affect; it is not exhaustive. Compare against [`baseline.md`](baseline.md), and update this list when features are added (for example, `/games`).
+Run the relevant parts before every review checkpoint that touches the frontend, API, or infrastructure. This list covers the features the Memorycard and redesign work is most likely to affect; it is not exhaustive. Compare against [`baseline.md`](baseline.md), and update this list when features are added (for example, `/memorycard`).
 
 ## Automated (local stack running)
 

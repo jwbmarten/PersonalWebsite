@@ -193,6 +193,7 @@ Known issues are triaged in [`docs/tech-debt.md`](docs/tech-debt.md). Most impor
 | [`docs/regression-checklist.md`](docs/regression-checklist.md) | Manual and scripted regression checks for features the upcoming work touches. |
 | [`docs/tech-debt.md`](docs/tech-debt.md) | Known issues triaged by urgency, including the prerequisites for the next production release. |
 | [`docs/date-time-conventions.md`](docs/date-time-conventions.md) | How instants, calendar dates, and timezones are stored, sent, and displayed (this site and Memorycard). |
+| [`docs/memorycard-design.md`](docs/memorycard-design.md) | Approved Phase 1 design for Memorycard and the `/memorycard` dashboard: games, parsing, schema, reconciliation, API, Discord, recaps, privacy, statistics. |
 
 ### Verification status of this README
 
