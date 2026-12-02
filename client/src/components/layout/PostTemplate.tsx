@@ -2,6 +2,7 @@ import { JSX } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
+import { formatCalendarDate } from '../../lib/dates';
 
 interface ContentBlockText {
   type: 'text';
@@ -27,7 +28,7 @@ export default function PostTemplate({ title, date, tags, content }: PostProps):
     <article className="w-full max-w-[1000px] mx-auto  p-6 text-white rounded-xl bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-md shadow-lg shadow-black ring-1 ring-white/20 border border-white/10">
       <header className="mb-4">
         <h3 className="text-3xl font-spartan text-[#fdd262] " style={{ textShadow: "0 3px 5px rgba(0,0,0,0.75)" }}>{title}</h3>
-        <div className="text-sm text-[rgb(140,150,150)]">{new Date(date).toLocaleDateString()}</div>
+        <div className="text-sm text-[rgb(140,150,150)]">{formatCalendarDate(date, { year: "numeric", month: "numeric", day: "numeric" })}</div>
         {tags && tags.length > 0 && (
           <div className="mt-2 flex gap-2">
             {tags.map(t => (

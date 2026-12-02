@@ -41,15 +41,34 @@ A verified record of the local development state before the Memorycard and redes
 | Script syntax | `bash -n scripts/*.sh`, `node --check scripts/capture-screenshots.mjs` | OK |
 | Backend publish dry run | `bash scripts/deploy-backend.sh --dry-run` | OK. It warns about the uncommitted tree, prints the arm64 buildx command and builds nothing |
 | Env example | Key names compared with the Compose files | Match. `IMAGE_TAG` and `TUNNEL_TOKEN` are production-only, as documented |
-| Flyway rollback default | Inspected `FlywayModel` in `flyway-core-11.7.2.jar` | The default `ignoreMigrationPatterns` is `*:future`, so an older API image should start after a newer additive migration. Verified by inspection, not by an actual rollback test |
+| Flyway rollback default | Inspected `FlywayModel` in `flyway-core-11.7.2.jar` | **Unverified.** The default `ignoreMigrationPatterns` is `*:future`, which suggests an older API image would still start after a newer additive migration. Nothing has been tested yet; it is a release prerequisite ([`tech-debt.md`](tech-debt.md) A) |
 
 **Not run, by design:** `scripts/deploy-frontend.sh` in any mode (it SSHes to the Pi), `deploy-backend.sh --build`/`--publish`, and anything on the Pi or GHCR.
 
-**Confirmed pre-existing bugs** (see [`tech-debt.md`](tech-debt.md)):
+**Confirmed pre-existing bugs**, all fixed afterwards in the correctness pass below:
 - `POST /api/track` without `path` returns 500.
 - `GET /api/stats/top-pages?limit=-1` returns 500.
 - The `/stats` "Visits per day" chart labels today's visits with the previous day.
 - `/status` chart times show UTC labeled as local time.
+
+## Baseline correctness pass (2026-12-02)
+
+These are focused fixes on top of the Phase 0 commits, committed separately. Details are in [`tech-debt.md`](tech-debt.md) D, and the conventions they follow are in [`date-time-conventions.md`](date-time-conventions.md).
+
+| Check | Result |
+| --- | --- |
+| Backend tests, `./mvnw test` with the dev datasource | **29 tests, 0 failures:** `StatsControllerTest` 20, `TrackingControllerTest` 5, `SystemMetricsControllerTest` 3, `ApiApplicationTests` 1. The three `*ControllerTest` classes are `@WebMvcTest` slices and need no database |
+| Do the tests detect the bugs? | Yes, checked against the original `StatsController`: 10 of its 20 tests fail (8 failures, 2 errors) and pass with the fix. The original frontend logic, run with Node in America/New_York, reproduced "Dec 1", "19:21" and "9/30/2025"; the new helpers give "Dec 2", "14:21" and "10/1/2025" |
+| Frontend tests, `(cd client && npm test)` | **11 tests, 0 failures** (Node's built-in runner, run in 6 timezones from UTC−11 to UTC+14) |
+| Build and lint | Build OK. Lint shows the **same 14 pre-existing problems**, none in new files |
+| Smoke, `bash scripts/smoke-local.sh --track` | **All 25 checks passed**: 6 new input-validation checks, the metrics-timestamp offset check, and the invalid-country tracking check. Against the old API, the new checks failed as expected (6 failures) |
+| Rebuilt local API | `/api/system/history` timestamps look like `2026-12-02T19:39:26.086Z`. `traffic-by-day` still returns `2026-12-02`. The invalid `CF-IPCountry` visit was stored with `country = null` |
+| Pages, `node scripts/capture-screenshots.mjs .baseline/screenshots-after-fixes` | 0 console errors at all sizes; AnalyticsPing OK. `/stats` labels today "Dec 2". `/status` axis times match local time (14:39–14:40 EST) |
+
+API behavior changes (all invalid input that the frontend never sends):
+- `limit` outside 1–100 and `days` outside 1–365 return 400 instead of a 500 or a silently accepted value.
+- `POST /track` without a usable path returns 400.
+- A malformed country header is stored as unknown.
 
 ## Lint baseline (pre-existing; don't add to it)
 

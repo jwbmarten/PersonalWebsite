@@ -8,7 +8,8 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.lang.management.OperatingSystemMXBean;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
@@ -44,7 +45,9 @@ public class SystemMetricsService {
             double memoryUsage = readMemoryUsage();
 
             SystemMetricSample sample = new SystemMetricSample(
-                LocalDateTime.now(),
+                // An Instant (not LocalDateTime) so clients get an unambiguous UTC timestamp;
+                // millisecond precision keeps it parseable by every browser's Date.
+                Instant.now().truncatedTo(ChronoUnit.MILLIS),
                 cpuTemp,
                 cpuUsage,
                 memoryUsage

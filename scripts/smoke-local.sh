@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Read-only smoke test for the running site (default: the local stack via Caddy).
 # Checks every existing public API endpoint and the SPA routes, and asserts that
-# analytics/stats responses never contain visitor IPs.
+# analytics/stats responses never contain visitor IPs, that metrics timestamps are UTC
+# instants, and that invalid input is rejected with 400 rather than a 500.
 #
 #   bash scripts/smoke-local.sh                    # test http://localhost:8088
 #   bash scripts/smoke-local.sh --track            # also POST one /api/track row (localhost only)
@@ -112,6 +113,29 @@ check_json '/api/stats/recent?limit=20' array ts path
 check_json /api/system/current object-or-empty
 check_json /api/system/history array
 
+if [[ -s $tmp/body ]] && ! python3 -I -c '
+import json, re, sys
+rows = json.load(open(sys.argv[1]))
+bad = [r.get("timestamp") for r in rows if not re.search(r"(Z|[+-]\d{2}:?\d{2})$", str(r.get("timestamp", "")))]
+sys.exit(1 if bad else 0)' "$tmp/body"; then
+  fail /api/system/history 'timestamps lack a UTC offset (expected ISO instants such as ...Z)'
+fi
+
+# check_status METHOD PATH EXPECTED_CODE: invalid input must be rejected cleanly, never with a 500.
+check_status() {
+  local method=$1 path=$2 want=$3 code
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -X "$method" "$base$path") || { fail "$method $path" 'request failed'; return; }
+  if [[ $code == "$want" ]]; then pass "$method $path -> $code"; else fail "$method $path" "HTTP $code, expected $want"; fi
+}
+
+echo 'Input validation (no 500s):'
+check_status GET '/api/stats/top-pages?limit=-1' 400
+check_status GET '/api/stats/recent?limit=0' 400
+check_status GET '/api/stats/summary?days=-5' 400
+check_status GET '/api/stats/traffic-by-day?days=100000' 400
+check_status GET '/api/stats/top-pages?limit=abc' 400
+check_status POST '/api/track' 400   # no path and no referer; writes nothing
+
 echo 'Frontend routes (served by Caddy as index.html):'
 for route in / /stats /status /projects; do check_spa "$route"; done
 
@@ -121,6 +145,8 @@ if $track; then
     http://localhost:*|http://127.0.0.1:*)
       code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/api/track?path=%2F__smoke-test")
       if [[ $code == 202 ]]; then pass 'POST /api/track (wrote one local row, path=/__smoke-test)'; else fail 'POST /api/track' "HTTP $code"; fi
+      code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H 'CF-IPCountry: XYZ' "$base/api/track?path=%2F__smoke-test-country")
+      if [[ $code == 202 ]]; then pass 'POST /api/track with invalid CF-IPCountry (stored as unknown)'; else fail 'POST /api/track invalid country' "HTTP $code"; fi
       ;;
     *) fail 'POST /api/track' 'refused: --track only runs against localhost, never production analytics' ;;
   esac

@@ -8,6 +8,7 @@ import {
   CartesianGrid,
   Tooltip,
 } from "recharts";
+import { formatLocalTime } from "../../lib/dates";
 
 
 interface MetricChartProps {
@@ -18,16 +19,8 @@ interface MetricChartProps {
   icon?: string;
 }
 
-const formatTimeLabel = (dateTimeStr: string) => {
-  try {
-    const date = new Date(dateTimeStr);
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-    return `${hours}:${minutes}`;
-  } catch {
-    return dateTimeStr;
-  }
-};
+// Metric timestamps are UTC instants; show them as local "HH:MM".
+const formatTimeLabel = (dateTimeStr: string) => formatLocalTime(dateTimeStr);
 
 export default function MetricChart({
   data,

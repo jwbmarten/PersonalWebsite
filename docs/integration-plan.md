@@ -2,11 +2,11 @@
 
 Living roadmap for two coordinated projects. Read this and [`decisions.md`](decisions.md) at the start of every session, work only on the **current phase**, and stop at its review checkpoint. Nothing is committed, pushed, published, or deployed without the owner's explicit approval.
 
-**Current phase: Phase 0 complete, awaiting review.** Next: Phase 1 (needs the inputs listed under [Inputs needed](#inputs-needed)).
+**Current phase: Phase 0 and the baseline correctness pass are complete on branch `chore/phase-0-baseline` (local only; not pushed or merged into `trunk`).** Next: Phase 1. The real game message formats will drive the parser design, data model, and dashboard requirements. Phase 1 needs the inputs listed under [Inputs needed](#inputs-needed).
 
 | Phase | Status |
 | --- | --- |
-| 0 Baseline | Done 2026-12-02, awaiting review |
+| 0 Baseline (+ correctness pass) | Done 2026-12-02; Phase 0 commits approved, correctness pass awaiting review |
 | 1 Contracts and decisions | Not started |
 | 2 Memorycard foundation | Not started |
 | 3 Discord integration | Not started |
@@ -53,7 +53,7 @@ Discord channel ─▶ Memorycard (Python, uv, discord.py) ──HTTP + bearer t
   - Per-game extras in `details` JSONB.
   - Provenance: source message ID and channel, `posted_at`, `edited_at`, `deleted_at` (soft delete), parser version, and optionally the matched raw result text (decision pending; never public).
 - A `counted_game_results` view picks the result that counts for each (game, puzzle, player). Repeat-submission policy is pending.
-- Statistics are keyed by **puzzle**, not by posting time, which avoids timezone ambiguity.
+- Statistics are keyed by **puzzle**, not by posting time, which avoids timezone ambiguity. The puzzle date is a `DATE` and `posted_at` is a `TIMESTAMPTZ`, per [`date-time-conventions.md`](date-time-conventions.md).
 - Expected volume is about 11k rows per year, so stats are computed in SQL on read, with no caches or materialized views.
 
 ### Draft API contract (finalized in Phase 1)
@@ -101,12 +101,17 @@ Discord channel ─▶ Memorycard (Python, uv, discord.py) ──HTTP + bearer t
 
 ## Phases
 
-### Phase 0: Baseline (done, awaiting review)
-- Committed the docs and scripts (pending approval).
+### Phase 0: Baseline (done)
+- Committed the docs and scripts (four approved local commits).
 - Removed the `*:Zone.Identifier` sidecars.
 - Moved Recharts into `client/`.
 - Recorded a verified local baseline ([`baseline.md`](baseline.md)), a regression checklist, and the tech-debt triage.
 - Added `scripts/smoke-local.sh` and `scripts/capture-screenshots.mjs`.
+- **Baseline correctness pass** (separate commit), covering the confirmed bugs that would otherwise carry into the new work:
+  - Fixed the `/stats` and blog date labels and the `/status` UTC/local labels.
+  - Invalid input on `/track` and `/stats/*` now returns 400 instead of 500.
+  - Adopted [`date-time-conventions.md`](date-time-conventions.md).
+  - Added regression tests: backend `@WebMvcTest` and frontend `npm test`.
 
 ### Phase 1: Contracts and decisions (docs only)
 **Deliverables:**
@@ -215,6 +220,12 @@ Discord channel ─▶ Memorycard (Python, uv, discord.py) ──HTTP + bearer t
 - The owner has reviewed the page.
 
 ### Phase 7: Full local system test and release preparation
+
+Every item in [`tech-debt.md`](tech-debt.md) section A is a prerequisite for the next production release, unless the owner explicitly waives it:
+- **Security:** npm audit remediation, the Caddy internal-path block, ingestion token handling, a privacy review, the Cloudflare header trust assessment, and pinning `cloudflared`.
+- **Deployment:** first verified use of the deploy scripts and GHCR, plus release ordering.
+- **Database:** a tested backup and restore, and an actual test of Flyway rollback behavior, which is still **unverified**.
+
 **Scope:**
 - End-to-end local run: bot, API, database, dashboard.
 - Security and privacy review.

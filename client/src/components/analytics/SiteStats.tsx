@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { BasicCard, CardContent } from "../layout/BasicCard"
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar, Cell } from "recharts";
+import { formatCalendarDate } from "../../lib/dates";
 
 // --- Types matching backend responses ---
 interface Summary {
@@ -114,19 +115,8 @@ export default function StatsDashboard() {
   const barColors = ["#bb4957", "#60a5fa", "#D7AC80", "#ABBE86", "#9F8DBD", "#fdd262" ];
   const short = (s: string, n = 28) => (s?.length > n ? s.slice(0, n - 1) + "…" : s);
   
-  const formatDateLabel = (dateStr: string) => {
-    try {
-      const date = new Date(dateStr + "T00:00:00Z");
-      const month = date.toLocaleString("en-US", { month: "short" });
-      const day = date.getDate();
-      return `${month} ${day}`;
-    } catch {
-      return dateStr;
-    }
-
-    
-
-  };
+  // Calendar dates ("YYYY-MM-DD", UTC days): format without timezone conversion.
+  const formatDateLabel = (dateStr: string) => formatCalendarDate(dateStr, { month: "short", day: "numeric" }, "en-US");
 
   return (
     <div className="w-full max-w-6xl mx-auto pt-15 px-3 sm:px-6 lg:px-4">

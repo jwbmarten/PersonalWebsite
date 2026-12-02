@@ -52,7 +52,8 @@ Checks:
 (cd client && npm run lint)         # may report existing issues
 curl -i http://localhost:8088/api/ping
 curl -s http://localhost:8088/api/actuator/health   # {"status":"UP"} once Spring and the DB are ready
-bash scripts/smoke-local.sh         # every public API endpoint + SPA routes; asserts stats never return IPs
+(cd client && npm test)             # date/time helper tests; Node's built-in runner (Node 22.18+ runs TypeScript directly)
+bash scripts/smoke-local.sh         # public API endpoints, input validation (no 500s), SPA routes; asserts stats never return IPs
 bash scripts/smoke-local.sh --track # also POSTs one /api/track row (refuses non-localhost URLs)
 
 # Screenshots (viewport + full page at 1440/390/320 px) into the gitignored .baseline/screenshots,
@@ -60,7 +61,10 @@ bash scripts/smoke-local.sh --track # also POSTs one /api/track row (refuses non
 # or it finds a Playwright headless shell under ~/.cache/ms-playwright. Writes local /api/track rows.
 node scripts/capture-screenshots.mjs
 
-# Backend tests (one @SpringBootTest context-load test). It needs a real database and runs
+# Web-layer controller tests (@WebMvcTest) need no database:
+(cd services/api && ./mvnw test -Dtest='*ControllerTest')
+
+# The full suite also runs a @SpringBootTest context-load test. It needs a real database and runs
 # Flyway against it, so point it at the local dev database only, never production.
 (cd services/api && SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/pwDEV \
   SPRING_DATASOURCE_USERNAME=devuser SPRING_DATASOURCE_PASSWORD=devpass ./mvnw test)
@@ -187,7 +191,8 @@ Known issues are triaged in [`docs/tech-debt.md`](docs/tech-debt.md). Most impor
 | [`docs/decisions.md`](docs/decisions.md) | Decision log: what was agreed, and what is still open and when it is due. |
 | [`docs/baseline.md`](docs/baseline.md) | Verified local baseline (versions, commands, results) recorded in Phase 0. |
 | [`docs/regression-checklist.md`](docs/regression-checklist.md) | Manual and scripted regression checks for features the upcoming work touches. |
-| [`docs/tech-debt.md`](docs/tech-debt.md) | Known issues, triaged by urgency. |
+| [`docs/tech-debt.md`](docs/tech-debt.md) | Known issues triaged by urgency, including the prerequisites for the next production release. |
+| [`docs/date-time-conventions.md`](docs/date-time-conventions.md) | How instants, calendar dates, and timezones are stored, sent, and displayed (this site and Memorycard). |
 
 ### Verification status of this README
 

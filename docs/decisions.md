@@ -17,6 +17,11 @@ Agreed decisions, with dates, and open decisions with the phase each is due by. 
 | 2026-12-02 | The visual identity is **fully open to change** (colors, typography, headline, layout, logo). No design decisions are locked in before exploring them together in D1. The stack stays React + Vite + Tailwind 4 (no Astro migration). |
 | 2026-12-02 | **Dashboard visibility, player identities, and consent** are decided before any real results are published publicly. |
 | 2026-12-02 | Phase 0: Recharts moved from a root npm package into `client/` (same version, 3.3.0). `*:Zone.Identifier` sidecars removed and gitignored. |
+| 2026-12-02 | A baseline correctness pass runs before Phase 1, as a separate commit. It fixes the `/stats` and post date labels, the `/status` UTC/local labels, and the invalid-input 500s on `/track` and `/stats/*`, with targeted regression tests (resolves the former open decision 16). |
+| 2026-12-02 | **Date and time conventions** are adopted ([`date-time-conventions.md`](date-time-conventions.md)): instants are UTC `TIMESTAMPTZ`/`Instant`/ISO `...Z`; calendar dates are `DATE`/`LocalDate`/`YYYY-MM-DD` and are never shifted by a timezone; every day bucket names its zone explicitly; game stats are keyed by the puzzle's own date. |
+| 2026-12-02 | Analytics day buckets stay **UTC days** (the existing behavior, now explicit in SQL). |
+| 2026-12-02 | Frontend pure-logic tests use **Node's built-in test runner** (`npm test`, no new dependencies). Backend web-layer tests use `@WebMvcTest` slices that need no database. |
+| 2026-12-02 | **Flyway rollback behavior is unverified** until it is tested. Production security, deployment, and backup items are prerequisites for the next production release ([`tech-debt.md`](tech-debt.md) A). |
 
 ## Open
 
@@ -37,4 +42,4 @@ Agreed decisions, with dates, and open decisions with the phase each is due by. 
 | 13 | Dashboard visibility (public / Cloudflare Access / aliases), player display names, consent | Must be settled before publishing real results | Phase 7 |
 | 14 | Memorycard image delivery to the Pi | `docker save \| ssh docker load` (no registry credentials on the Pi) vs private GHCR | Phase 7 |
 | 15 | Optional rehearsal of the deploy scripts with a no-op release | The scripts have never run against the Pi or GHCR | Any time; owner's call |
-| 16 | When to fix the analytics date off-by-one bug | Standalone fix soon, or with the `/stats` redesign | Owner's call |
+| 16 | Reporting timezone for analytics and game-stat windows (days, weeks, months) | UTC today. A local zone such as America/New_York is a one-constant change. Decide together with decision 5 | Phase 1 |

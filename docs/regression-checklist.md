@@ -7,7 +7,9 @@ Run the relevant parts before every review checkpoint that touches the frontend,
 ```bash
 docker compose up -d --build                  # or just site_api after Java changes
 (cd client && npm run build && npm run lint)  # lint: no new problems beyond the baseline's 14
-bash scripts/smoke-local.sh                   # API endpoints, SPA routes, no IPs in stats
+(cd client && npm test)                       # date/time helper tests (Node's built-in runner)
+(cd services/api && ./mvnw test -Dtest='*ControllerTest')   # web-layer tests; no database needed
+bash scripts/smoke-local.sh                   # API endpoints, input validation, SPA routes, no IPs in stats
 node scripts/capture-screenshots.mjs          # screenshots, console errors, AnalyticsPing
 ```
 
@@ -27,11 +29,13 @@ Run these in a real browser at http://localhost:8088 (the built site) or http://
 - [ ] Connection latency appears after load. It stays on "connecting..." until the window has focus, and re-checks after tab or focus changes.
 - [ ] The CPU temperature, CPU usage and memory cards show values. Temperature is 0.0 under WSL; that is expected.
 - [ ] The three line charts render and update every 30 s without re-animating or jumping.
+- [ ] Chart time labels match the viewer's local clock, not UTC.
 - [ ] Stop the API (`docker compose stop site_api`): an error message appears and the page does not crash. Start it again: the page recovers on the next poll.
 
 ### `/stats` (site analytics)
 - [ ] The summary cards, the "Visits per day" area chart, the Top pages and Top countries bar charts, and the Recent visits table render.
 - [ ] The Days selector (7/14/30/90) refetches and redraws the area chart.
+- [ ] "Visits per day" labels show the correct UTC calendar day (today's visits are not labeled with yesterday's date).
 - [ ] No IP addresses appear anywhere on the page or in its API responses.
 
 ### Home

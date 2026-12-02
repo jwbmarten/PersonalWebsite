@@ -1,5 +1,7 @@
 package com.jake.api.controller;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
@@ -10,6 +12,11 @@ import java.util.Map;
 @RequestMapping("/stats")
 public class StatsController {
 
+  // Query parameter bounds. Out-of-range values return 400 via Spring MVC's built-in
+  // method validation instead of reaching SQL (a negative LIMIT used to cause a 500).
+  static final int MAX_DAYS = 365;
+  static final int MAX_LIMIT = 100;
+
   private final JdbcTemplate jdbc;
 
   public StatsController(JdbcTemplate jdbc) {
@@ -17,7 +24,7 @@ public class StatsController {
   }
 
   @GetMapping("/summary")
-  public Map<String, Object> summary(@RequestParam(defaultValue = "14") int days) {
+  public Map<String, Object> summary(@RequestParam(defaultValue = "14") @Min(1) @Max(MAX_DAYS) int days) {
     Integer total = jdbc.queryForObject(
         "select count(*) from page_views where created_at >= now() - make_interval(days => ?)",
         Integer.class, days);
@@ -39,9 +46,11 @@ public class StatsController {
   }
 
   @GetMapping("/traffic-by-day")
-  public List<Map<String, Object>> byDay(@RequestParam(defaultValue = "14") int days) {
+  public List<Map<String, Object>> byDay(@RequestParam(defaultValue = "14") @Min(1) @Max(MAX_DAYS) int days) {
+    // Days are UTC calendar days, stated explicitly so the result does not depend on the
+    // JVM/session timezone (see docs/date-time-conventions.md).
     return jdbc.query(
-        "select to_char(date_trunc('day', created_at), 'YYYY-MM-DD') as date, " +
+        "select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD') as date, " +
         "       count(*) as visits " +
         "from page_views " +
         "where created_at >= now() - make_interval(days => ?) " +
@@ -52,7 +61,7 @@ public class StatsController {
     }
   
   @GetMapping("/top-pages")
-  public List<Map<String, Object>> topPages(@RequestParam(defaultValue = "10") int limit) {
+  public List<Map<String, Object>> topPages(@RequestParam(defaultValue = "10") @Min(1) @Max(MAX_LIMIT) int limit) {
     return jdbc.query(
         "select coalesce(path, '/') as path, count(*) as hits " +
         "from page_views group by 1 order by hits desc limit ?",
@@ -62,7 +71,7 @@ public class StatsController {
   }
 
   @GetMapping("/top-referrers")
-  public List<Map<String, Object>> topReferrers(@RequestParam(defaultValue = "10") int limit) {
+  public List<Map<String, Object>> topReferrers(@RequestParam(defaultValue = "10") @Min(1) @Max(MAX_LIMIT) int limit) {
     // Avoids backreference-escaping pain by using substring() with a capture group
     return jdbc.query(
         "select coalesce(substring(referrer from 'https?://(?:www\\.)?([^/]+)'), '(direct / none)') as domain, " +
@@ -75,7 +84,7 @@ public class StatsController {
   }
 
   @GetMapping("/top-countries")
-  public List<Map<String, Object>> topCountries(@RequestParam(defaultValue = "10") int limit) {
+  public List<Map<String, Object>> topCountries(@RequestParam(defaultValue = "10") @Min(1) @Max(MAX_LIMIT) int limit) {
       return jdbc.query(
           "select country, count(*) as hits " +
           "from page_views " +
@@ -92,7 +101,7 @@ public class StatsController {
   }
 
   @GetMapping("/recent")
-  public List<Map<String, Object>> recent(@RequestParam(defaultValue = "20") int limit) {
+  public List<Map<String, Object>> recent(@RequestParam(defaultValue = "20") @Min(1) @Max(MAX_LIMIT) int limit) {
     return jdbc.query(
         "select created_at as ts, country, path, referrer " +
         "from page_views order by created_at desc limit ?",
