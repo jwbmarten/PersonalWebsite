@@ -3,6 +3,14 @@
   # handle_path strips the /api prefix before forwarding,
   # so external /api/ping -> internal /ping
 :80 {
+  # Memorycard's internal API is never public (memorycard-design.md §8). Caddy's path matcher
+  # is case-insensitive and matches the normalized, decoded path, so this also covers variants
+  # such as /api/INTERNAL/... and /api/%69nternal/... Spring answers 404 to any proxied request
+  # under /internal as well, because Caddy always adds X-Forwarded-For.
+  handle /api/internal* {
+    respond 404
+  }
+
   handle_path /api/* {
     reverse_proxy site_api:8080
   }

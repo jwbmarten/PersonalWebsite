@@ -8,6 +8,11 @@ services:
       POSTGRES_USER: devuser
       POSTGRES_PASSWORD: devpass
 
+    # DEV ONLY: lets Memorycard on the host call the API directly (http://127.0.0.1:8080).
+    # Loopback only; never in production. Caddy still blocks /api/internal*.
+    ports:
+      - "127.0.0.1:8080:8080"
+
   postgres:
     ports:
     - "5432:5432"

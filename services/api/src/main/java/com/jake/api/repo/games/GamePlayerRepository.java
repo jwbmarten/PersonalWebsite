@@ -8,14 +8,16 @@ import java.util.Optional;
 
 import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import com.jake.api.model.games.GamePlayer;
 
 /**
- * Player identities. This repository only creates hidden players; visibility and consent are
- * written by the owner's player endpoint (Phase 4a.2), never as a side effect of ingestion.
+ * Player identities. Ingestion only creates hidden players; visibility and consent are
+ * written only by {@link #updateVisibility}, the owner's player endpoint, never as a side effect
+ * of ingestion.
  */
 @Repository
 public class GamePlayerRepository {
@@ -62,6 +64,33 @@ public class GamePlayerRepository {
         }
         return findByDiscordUserId(discordUserId).orElseThrow(() -> new DataRetrievalFailureException(
                 "A conflicting player row is not visible; findOrCreate requires READ COMMITTED"));
+    }
+
+    public List<GamePlayer> findAll() {
+        return jdbc.query("SELECT " + COLUMNS + " FROM game_players ORDER BY id", PLAYER);
+    }
+
+    /**
+     * The owner's visibility and consent record (D7, D20). Creates the hidden player first if
+     * needed, and sets {@code consent_updated_at} to the transaction time. The caller has
+     * normalized and validated the name and slug; the database's checks still apply.
+     *
+     * @throws org.springframework.dao.DuplicateKeyException if another player has the slug
+     */
+    public GamePlayer updateVisibility(long discordUserId, boolean isPublic, String publicName, String publicSlug) {
+        findOrCreate(discordUserId);
+        return jdbc.queryForObject("""
+                UPDATE game_players
+                SET is_public = :isPublic, public_name = :publicName, public_slug = :publicSlug,
+                    consent_updated_at = now(), updated_at = now()
+                WHERE discord_user_id = :discordUserId
+                RETURNING\s""" + COLUMNS,
+                new MapSqlParameterSource()
+                        .addValue("discordUserId", discordUserId)
+                        .addValue("isPublic", isPublic)
+                        .addValue("publicName", publicName)
+                        .addValue("publicSlug", publicSlug),
+                PLAYER);
     }
 
     public Optional<GamePlayer> findByDiscordUserId(long discordUserId) {

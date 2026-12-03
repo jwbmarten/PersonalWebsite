@@ -9,8 +9,10 @@ import static com.jake.api.repo.games.GamesJdbc.writeJson;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.JdbcUpdateAffectedIncorrectNumberOfRowsException;
@@ -27,7 +29,7 @@ import com.jake.api.model.games.ResultMetric;
 /**
  * Stored results and their lifecycle columns. These are building blocks: deciding which of a
  * message's results to refresh, retain or remove is the Phase 4a.2 reconciliation service's job
- * (R3, R4), and owner exclusion (R7) is written by its endpoint, not here.
+ * (R3, R4). Owner exclusion (R7) is a separate, explicit write.
  *
  * <p>Lifecycle times use the database's {@code now()}: the start of the current transaction,
  * the same for every row one reconciliation touches. It is an audit time only, not monotonic
@@ -35,6 +37,14 @@ import com.jake.api.model.games.ResultMetric;
  */
 @Repository
 public class GameResultRepository {
+
+    private static final String SELECT = """
+            SELECT id, discord_message_id, player_id, game, puzzle_kind, puzzle_key, puzzle_date,
+                   puzzle_number, position, score, max_score, solved, attempts, max_attempts,
+                   details, parser_version, retained_at, removed_at, excluded_at, excluded_reason,
+                   created_at, updated_at
+            FROM game_results
+            """;
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
@@ -110,15 +120,41 @@ public class GameResultRepository {
 
     /** Every result of the message, active or not (retained, removed, excluded), by game and puzzle key. */
     public List<GameResult> findByMessage(long messageId) {
-        return jdbc.query("""
-                SELECT id, discord_message_id, player_id, game, puzzle_kind, puzzle_key, puzzle_date,
-                       puzzle_number, position, score, max_score, solved, attempts, max_attempts,
-                       details, parser_version, retained_at, removed_at, excluded_at, excluded_reason,
-                       created_at, updated_at
-                FROM game_results
-                WHERE discord_message_id = :messageId
-                ORDER BY game, puzzle_key""",
+        return jdbc.query(SELECT + "WHERE discord_message_id = :messageId ORDER BY game, puzzle_key",
                 Map.of("messageId", messageId), this::result);
+    }
+
+    /** Every result of these messages, active or not, by message, game and puzzle key. */
+    public List<GameResult> findByMessages(Collection<Long> messageIds) {
+        if (messageIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(SELECT + "WHERE discord_message_id IN (:messageIds) ORDER BY discord_message_id, game, puzzle_key",
+                Map.of("messageIds", messageIds), this::result);
+    }
+
+    public Optional<GameResult> findById(long resultId) {
+        return jdbc.query(SELECT + "WHERE id = :id", Map.of("id", resultId), this::result).stream().findFirst();
+    }
+
+    /**
+     * The owner's manual exclusion (R7), with a reason. Excluding again replaces the reason and
+     * keeps the first exclusion time. Returns whether the result exists.
+     */
+    public boolean exclude(long resultId, String reason) {
+        return jdbc.update("""
+                UPDATE game_results
+                SET excluded_at = coalesce(excluded_at, now()), excluded_reason = :reason, updated_at = now()
+                WHERE id = :id""",
+                new MapSqlParameterSource().addValue("id", resultId).addValue("reason", reason)) == 1;
+    }
+
+    /** Lifts the owner's exclusion. Returns whether the result exists. */
+    public boolean include(long resultId) {
+        return jdbc.update("""
+                UPDATE game_results
+                SET excluded_at = NULL, excluded_reason = NULL, updated_at = now()
+                WHERE id = :id""", Map.of("id", resultId)) == 1;
     }
 
     /**

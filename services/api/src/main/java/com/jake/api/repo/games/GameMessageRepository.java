@@ -13,6 +13,7 @@ import java.util.Optional;
 
 import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.jdbc.JdbcUpdateAffectedIncorrectNumberOfRowsException;
+import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -120,6 +121,45 @@ public class GameMessageRepository {
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<GameMessage> findByIdForUpdate(long messageId) {
         return jdbc.query(SELECT + "FOR UPDATE", Map.of("messageId", messageId), this::message).stream().findFirst();
+    }
+
+    /**
+     * Takes the message's transaction-scoped advisory lock ({@code pg_advisory_xact_lock}),
+     * waiting for any other transaction that holds it. It is released when the transaction ends.
+     *
+     * <p>This is the serialization point for everything that changes one message: its
+     * reconciliation and its deletion (D26). Unlike {@link #findByIdForUpdate}, it also works for
+     * a message that is not stored yet, which is what closes the race between a deletion and the
+     * first ingestion of the same message.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lock(long messageId) {
+        jdbc.query("SELECT pg_advisory_xact_lock(:messageId)", Map.of("messageId", messageId),
+                (ResultSetExtractor<Void>) rs -> null);
+    }
+
+    /**
+     * The channel's stored messages without a tombstone, oldest first, with IDs strictly between
+     * the optional bounds. At most {@code limit} rows.
+     */
+    public List<GameMessage> listByChannel(long channelId, Long afterId, Long beforeId, int limit) {
+        return jdbc.query("""
+                SELECT discord_message_id, discord_channel_id, player_id, posted_at, edited_at, revision_at,
+                       parse_issues, parser_set_version, created_at, updated_at
+                FROM game_messages m
+                WHERE discord_channel_id = :channelId
+                  AND (CAST(:afterId AS bigint) IS NULL OR discord_message_id > :afterId)
+                  AND (CAST(:beforeId AS bigint) IS NULL OR discord_message_id < :beforeId)
+                  AND NOT EXISTS (SELECT 1 FROM game_message_deletions d
+                                  WHERE d.discord_message_id = m.discord_message_id)
+                ORDER BY discord_message_id
+                LIMIT :limit""",
+                new MapSqlParameterSource()
+                        .addValue("channelId", channelId)
+                        .addValue("afterId", afterId)
+                        .addValue("beforeId", beforeId)
+                        .addValue("limit", limit),
+                this::message);
     }
 
     /**

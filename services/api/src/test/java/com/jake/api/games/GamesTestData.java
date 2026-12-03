@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * constraint rejects cannot abort the statements after it. Each test starts from empty game
  * tables via {@link #resetGameTables}; the catalog seeds are never deleted.
  */
-final class GamesTestData {
+public final class GamesTestData {
 
     static final long LEGACY_CHANNEL = 11;
     static final long SCORES_CHANNEL = 12;
@@ -62,7 +62,7 @@ final class GamesTestData {
      * Empties the game tables, after checking (fail closed) that the connection really is the
      * disposable Testcontainers database. The catalog ({@code games}) is kept.
      */
-    static void resetGameTables(JdbcTemplate jdbc, DataSource dataSource, PostgreSQLContainer<?> postgres) {
+    public static void resetGameTables(JdbcTemplate jdbc, DataSource dataSource, PostgreSQLContainer<?> postgres) {
         String poolUrl;
         try {
             poolUrl = dataSource.unwrap(HikariDataSource.class).getJdbcUrl();
@@ -96,7 +96,7 @@ final class GamesTestData {
      * that {@code waiter} is still running: the evidence that it is waiting for another
      * transaction rather than finished or failed.
      */
-    static void awaitLockWait(JdbcTemplate jdbc, Future<?> waiter, Duration timeout) throws InterruptedException {
+    public static void awaitLockWait(JdbcTemplate jdbc, Future<?> waiter, Duration timeout) throws InterruptedException {
         long deadline = System.nanoTime() + timeout.toNanos();
         while (System.nanoTime() < deadline) {
             assertThat(waiter.isDone()).as("the second transaction finished instead of waiting").isFalse();
