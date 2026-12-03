@@ -383,6 +383,20 @@ class IngestServiceTest extends MemorycardDatabaseTest {
     }
 
     @Test
+    void aStaleOrDeletedAnswerAlsoResolvesTheFailure() {
+        put(message(100, ALICE, T0, T0.plusSeconds(120), List.of(mapTap(0, DAY, 900)), List.of()));
+        admin.recordFailure(100, SCORES_CHANNEL, "discord_fetch_failed");
+        assertThat(put(message(100, ALICE, T0, T0.plusSeconds(60), List.of(mapTap(0, DAY, 700)), List.of())).status())
+                .isEqualTo("stale");
+
+        ingest.recordDeletions(SCORES_CHANNEL, List.of(101L), T0, false);
+        admin.recordFailure(101, SCORES_CHANNEL, "discord_fetch_failed");
+        assertThat(put(message(101, ALICE, T0, mapTap(0, DAY, 821))).status()).isEqualTo("deleted");
+
+        assertThat(admin.failures(true).failures()).isEmpty();
+    }
+
+    @Test
     void playerNamesAreNormalizedAndSlugsAreUnique() {
         AdminApi.Player player = admin.updatePlayer(ALICE, new AdminApi.PlayerUpdate(true, " Café Fan　", "cafe-fan"));
         assertThat(player.publicName()).isEqualTo("Café Fan");

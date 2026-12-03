@@ -198,6 +198,7 @@ public class IngestService {
         long messageId = message.messageId();
         messages.lock(messageId);
         if (messages.isDeleted(messageId)) {
+            failures.resolve(messageId); // nothing is left to retry
             return outcome(messageId, "deleted", GameSets.EMPTY, List.of(), null, false);
         }
 
@@ -221,6 +222,7 @@ public class IngestService {
                 throw new Refused("message_conflict");
             }
             if (revision.isBefore(current.revisionAt())) {
+                failures.resolve(messageId); // a newer revision is already reconciled
                 List<GameResult> rows = results.findByMessage(messageId);
                 return outcome(messageId, "stale", games.sets(rows, current.parseIssues()), List.of(),
                         current.revisionAt(), react);
