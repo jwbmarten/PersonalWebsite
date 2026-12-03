@@ -1,13 +1,15 @@
 # Regression checklist
 
-Run the relevant parts before every review checkpoint that touches the frontend, API, or infrastructure. This list covers the features the Memorycard and redesign work is most likely to affect; it is not exhaustive. Compare against [`baseline.md`](baseline.md), and update this list when features are added (for example, `/memorycard`).
+Run the relevant parts before every review checkpoint that touches the frontend, API, or infrastructure. This list covers the features the Memorycard work is most likely to affect; it is not exhaustive. Compare against [`baseline.md`](baseline.md), and update this list when features are added (for example, `/memorycard`).
 
 ## Automated (local stack running)
 
 ```bash
 docker compose up -d --build                  # or just site_api after Java changes
-                                              # NB: rebuilding site_api applies new Flyway migrations to pwDEV. In 4a.1, V4 is applied to pwDEV only with explicit authorization at the final verification checkpoint (approving or committing V4 is not that authorization)
-(cd client && npm run build && npm run lint)  # lint: no new problems beyond the baseline's 14
+                                              # NB: starting a new site_api image applies any new Flyway migration to pwDEV.
+                                              # That needs explicit authorization and a verified backup first (README).
+(cd client && npm run build)                  # run these three separately, so lint's baseline
+(cd client && npm run lint)                   # failure (exit 1) can't stop the tests; lint: exactly the baseline's 14
 (cd client && npm test)                       # date/time helper tests (Node's built-in runner)
 (cd services/api && ./mvnw test -Dtest='*ControllerTest')   # web-layer tests; no database or Docker needed
 (cd services/api && ./mvnw test)                            # full suite; needs Docker (Testcontainers PostgreSQL, never pwDEV)
@@ -16,6 +18,14 @@ node scripts/capture-screenshots.mjs          # screenshots, console errors, Ana
 ```
 
 For visual changes, keep the previous `.baseline/screenshots/` by copying the folder first. Then compare the before and after images at 1440, 390 and 320 px.
+
+`bash scripts/smoke-local.sh` alone writes no analytics. `--track` writes 2 local `page_views` rows, and the screenshot script writes one per page load (11 in total).
+
+### Database (after a migration; read-only)
+
+- `flyway_schema_history` lists every migration as successful, and the checksums of earlier versions are unchanged.
+- Existing website data is unchanged. Compare aggregate fingerprints taken before and after the migration, inside a read-only transaction: per table, `count(*)`, `max(id)` and `md5(string_agg(md5(t::text), '' ORDER BY id))`. For `page_views`, bound the query by the earlier `max(id)` and report newer rows only as path counts. Never select IPs, user agents, referrers or whole rows.
+- Until 4a.2/4b add them, `/api/games*`, `/api/internal/*` and actuator paths other than `health` return 404 through Caddy.
 
 ## Manual
 

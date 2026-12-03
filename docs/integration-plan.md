@@ -1,12 +1,13 @@
-# Integration plan: Memorycard games dashboard and site redesign
+# Integration plan: Memorycard games dashboard
 
-Living roadmap for two coordinated projects. Read this, [`decisions.md`](decisions.md) and [`memorycard-design.md`](memorycard-design.md) at the start of every session, work only on the **current phase**, and stop at its review checkpoint. Nothing is committed, pushed, published, or deployed without the owner's explicit approval.
+Living roadmap for Memorycard and its `/memorycard` page on this site. (It originally also covered a site redesign, which is now deferred: see [Scope revision](#scope-revision-2026-12-03).) Read this, [`decisions.md`](decisions.md) and [`memorycard-design.md`](memorycard-design.md) at the start of every session, work only on the **current phase**, and stop at its review checkpoint. Nothing is committed, pushed, published, or deployed without the owner's explicit approval.
 
-**Current phase: Phase 4a.1 (database and persistence foundation), in progress.**
+**Current phase: Phase 4a.2 (internal ingestion API and reconciliation), not started.** Phase 4a.1 is complete (2026-12-03).
 - **Phase 0:** complete and merged into `trunk` on 2026-12-02.
 - **Phase 1:** approved with amendments on 2026-12-02; its documentation is final.
 - **Phases 2, 3a and 3b:** complete on 2026-12-02, in the private Memorycard repository. The parsers needed no change after the real-history dry run (summary under Phase 3 below; details in [`decisions.md`](decisions.md)).
-- **Phase 4a** is split into five checkpoints, 4a.1–4a.5, each with its own review.
+- **Phase 4a** was split into five checkpoints, 4a.1–4a.5. 4a.1 is complete; the rest follow the milestone cadence below.
+- **The site redesign (D1, Phase 6) is deferred indefinitely** (2026-12-03).
 - **Nothing has been deployed:** production still runs the pre-Phase-0 release.
 
 | Phase | Status |
@@ -16,15 +17,15 @@ Living roadmap for two coordinated projects. Read this, [`decisions.md`](decisio
 | 2 Memorycard foundation (parsers) | **Complete** 2026-12-02 (private repository) |
 | 3a Discord read path, test-server drills | **Complete** 2026-12-02 (private repository) |
 | 3b Real-history dry run (read-only) | **Complete** 2026-12-02; legacy-channel access revoked afterwards |
-| D1 Design exploration | Not started (can run in parallel with 4) |
-| 4a.1 Database schema and persistence | **In progress** |
+| D1 Design exploration | **Deferred** indefinitely with the redesign |
+| 4a.1 Database schema and persistence | **Complete** 2026-12-03; V4 applied to local pwDEV only; not deployed |
 | 4a.2 Internal ingestion API and reconciliation | Not started |
 | 4a.3 Python API client, live events, reactions | Not started |
 | 4a.4 Checkpoints, retries, catch-up, recovery | Not started |
 | 4a.5 Local integration test and import rehearsal | Not started |
 | 4b Statistics API and daily recaps | Not started |
-| 5 Design system and `/memorycard` dashboard | Not started |
-| 6 Site redesign | Not started |
+| 5 `/memorycard` dashboard (within the existing site) | Not started |
+| 6 Site redesign | **Deferred** indefinitely; not a Memorycard dependency |
 | 7 Full local system test and release prep | Not started |
 | 8 Production deployment | Not started (explicit approval per step) |
 
@@ -36,8 +37,14 @@ Living roadmap for two coordinated projects. Read this, [`decisions.md`](decisio
    - It confirms each recorded game with a game-specific reaction.
    - It posts a daily recap.
    - It feeds a public statistics dashboard at **`/memorycard`** on this site.
-2. **Redesign**: a new, coherent design system for this site, related to (not a copy of) the owner's Cherry Dog site (`~/dev/cherry-dog`, a strictly read-only reference).
-   - Existing features are kept: homepage, projects, background, tech stack, music/movie recommendations, visitor analytics, Raspberry Pi metrics.
+2. **Redesign** (*deferred indefinitely*, 2026-12-03): a new design system for this site, related to the owner's Cherry Dog site (`~/dev/cherry-dog`, a strictly read-only reference). It is no longer a dependency or deliverable of Memorycard.
+
+### Scope revision (2026-12-03)
+
+- **Finish line:** a fully functioning Discord bot, the historical import, statistics and recaps, and a polished `/memorycard` page integrated into the existing website.
+- **Deferred:** the site redesign (D1 and Phase 6). Existing pages keep their current design.
+- **Way of working:** larger functional milestones, concise plans, fewer intermediate reviews, and more autonomy over routine implementation decisions (see Working agreements).
+- **Unchanged:** engineering quality, meaningful automated tests, privacy protections and production safeguards.
 
 Memorycard is also a portfolio project. The design should stay proportionate, reliable and explainable: no infrastructure without a demonstrated need, and no speculative abstraction.
 
@@ -83,8 +90,8 @@ The full design is in [`memorycard-design.md`](memorycard-design.md):
 
 ## Working agreements
 
-- Incremental phases, each with agreed requirements, focused changes, appropriate tests, a summary (what changed, how it was tested, what remains), and a review checkpoint.
-- Git branches per phase with logical commits. The owner approves every commit, push, image publish, Pi connection, Discord connection, and deploy.
+- **Milestones (from 2026-12-03):** larger functional milestones, each with a concise plan, focused changes, meaningful tests, and a summary (what changed, how it was tested, what remains). The review happens at the end of the milestone, not at every internal step. Routine implementation decisions within an approved plan don't need separate approval; meaningful deviations from the design are still flagged.
+- Git branches per milestone with logical commits. The owner approves every commit, push, image publish, migration applied to pwDEV, Pi connection, Discord connection, and deploy.
 - **Proportionate engineering:**
   - Prefer straightforward, understandable solutions.
   - The schema and API in the design doc are a **direction**: implement the simplest version that meets the requirements, and flag meaningful deviations for review.
@@ -95,7 +102,7 @@ The full design is in [`memorycard-design.md`](memorycard-design.md):
   - Features stay independently deployable, but the owner decides when to deploy.
   - The default is a **complete local system test** (Phase 7) before the first production deploy.
   - Discord keeps the message history, so delaying deployment loses no results.
-- **Visual identity is fully open:** colors, typography, headline, layout, and logo can all change. Nothing is locked in until it has been explored together in D1. The owner takes part in all major aesthetic decisions.
+- **Visual design:** `/memorycard` fits the existing site's look; a site-wide redesign is deferred. The owner takes part in major aesthetic decisions for `/memorycard`.
 - **Before any real results are published publicly:** each player's public name and visibility must be recorded. Hidden is the default.
 - Do not migrate to Astro or change the stack without discussing a compelling reason.
 
@@ -185,7 +192,9 @@ The original deliverables and acceptance criteria follow.
 - The Tradle epoch has been checked against real data. *Outcome:* the formula (#1 = 2022-03-07) is verified for #1696–#1733; extrapolation beyond that range stays provisional, and the epoch remains correctable in the catalog.
 - Read-path drills on the test server pass.
 
-### D1: Design exploration (parallel with Phases 2–4)
+### D1: Design exploration (deferred indefinitely, 2026-12-03)
+Kept for reference; not scheduled.
+
 **Deliverables:**
 - 2–3 contrasting style-tile directions, as static pages or a hidden route, covering palette, light/dark, type pairing, rules and dividers, buttons, nav, a stat block, and a sample chart. One tile also shows a Memorycard daily board.
 - No direction is assumed.
@@ -193,9 +202,9 @@ The original deliverables and acceptance criteria follow.
 **Checkpoint:** the owner chooses and refines a direction. Then `docs/design-system.md` is written.
 
 ### Phase 4a: Backend ingestion and live bot (five checkpoints)
-Phase 4a is split into five checkpoints. Each one ends at a review, and each commit needs the owner's approval. Together they deliver the original Phase 4a scope.
+Phase 4a is split into five checkpoints that together deliver the original Phase 4a scope. Each commit needs the owner's approval. From 2026-12-03, 4a.2–4a.5 are reviewed at the end of the milestones listed after 4a.1, not one by one.
 
-#### 4a.1 Database and persistence foundation (in progress)
+#### 4a.1 Database and persistence foundation (complete 2026-12-03)
 - **Website only:**
   - Flyway `V4__games.sql`: additive only; never edit V1–V3. It is finalized from the Phase 3 findings and holds:
     - the game catalog seeds (MapTap, GeoHistory, Tradle);
@@ -207,12 +216,21 @@ Phase 4a is split into five checkpoints. Each one ends at a review, and each com
   - **A:** documentation sync and the test foundation (complete 2026-12-03).
   - **B:** the V4 migration and its tests (complete 2026-12-03: reviewed, approved and committed; not yet applied to pwDEV). The schema clarifications are D24.
   - **C:** the persistence layer and its tests (complete 2026-12-03: reviewed, approved and committed). The decisions are D25.
-  - Completing C does **not** authorize applying V4 to pwDEV. That still needs its own authorization at the 4a.1 final verification checkpoint (below).
-- **Applying V4 to pwDEV needs its own authorization.** Approving or committing V4 does not authorize applying it to pwDEV.
-  - Rebuilding `site_api` (`docker compose up -d --build`) applies every new migration to pwDEV.
-  - So `site_api` is not rebuilt, or restarted in any way that applies V4, until the owner explicitly authorizes it during the 4a.1 final verification checkpoint.
-  - That remains true after V4 has been reviewed and committed.
+  - **Final verification** (complete 2026-12-03, each gate separately authorized):
+    - a verified `pg_dump` backup of pwDEV, restored into an isolated disposable database whose fingerprints matched;
+    - a rehearsal on a disposable restored copy: V4 applied; the **previous API image started and served reads against the V4 schema** (Flyway warned that the schema is newer and skipped migration); rolling forward again was a no-op;
+    - V4 applied to pwDEV through normal Flyway startup of the committed image. Flyway history V1–V4 with unchanged V1–V3 checksums; exactly 7 tables and 3 views added; 3 catalog rows; the other game tables empty;
+    - existing website data and schema unchanged (privacy-safe aggregate fingerprints); smoke, frontend build, lint (baseline 14), frontend tests, all 168 backend tests, screenshots and AnalyticsPing passed. The only new analytics rows were the expected local test visits;
+    - no new endpoints: `/api/games*`, `/api/internal/*` and unexposed actuator paths return 404.
+- Applying a new migration to pwDEV (rebuilding or recreating `site_api`) still needs explicit authorization and a verified backup first.
 - **Not included:** endpoints, authentication, validation of game details, reconciliation logic, Caddy or Compose changes.
+
+#### Remaining Memorycard milestones (from 2026-12-03)
+Phase numbers are kept so that existing references stay valid; the remaining work is grouped into larger milestones, each reviewed at its end:
+1. **Backend ingestion and live bot:** 4a.2–4a.4.
+2. **Import rehearsal, statistics and recaps:** 4a.5 and 4b.
+3. **`/memorycard` page:** Phase 5.
+4. **Release:** Phases 7–8, with explicit approval at every production step.
 
 #### 4a.2 Internal ingestion API, authentication, validation and reconciliation
 - **Authentication:** the token filter, with `MEMORYCARD_INGEST_TOKEN` passed through Compose, and the Caddy `/api/internal/*` block. The block lands before any ingestion endpoint can reach a deployed image.
@@ -238,7 +256,9 @@ Phase 4a is split into five checkpoints. Each one ends at a review, and each com
   - **One transaction per message:** lock the message (`findByIdForUpdate`), then apply the stale guard against the locked `revision_at`.
   - **Run under READ COMMITTED**, which player creation assumes.
   - **Deadlocks and serialization failures:** the consistent lock order reduces deadlock risk but does not rule deadlocks out, so these failures need handling, for example a bounded retry of the whole message.
+  - **Concurrent handling of the same message** (for example a live event and a catch-up pass): serialize on the message lock, and make the outcome reflect the committed state.
   - **The tombstone race:** a deletion can commit while the same message is being reconciled. Resolve how deletion events, ingestion outcomes and confirmation reactions interact; the counted view's suppression alone does not make the response correct.
+  - **Correct ingestion outcomes and confirmation reactions:** the response and the confirmed-game set must match what was actually committed.
   - **Timestamps:** DB `now()` is the transaction start time. Never use it for precedence or stale-revision decisions.
   - **Revision precision:** PostgreSQL stores microseconds. Stale-guard comparisons must use the stored precision.
   - **Privacy-safe logging:** errors are logged with sanitized diagnostics only, without payloads, message content or Discord user IDs.
@@ -284,7 +304,9 @@ Phase 4a is split into five checkpoints. Each one ends at a review, and each com
 - Statistics on the rehearsal data are spot-checked by the owner.
 - Recap drills pass on the test server.
 
-### Phase 5: Design system and `/memorycard` dashboard
+### Phase 5: `/memorycard` dashboard
+A polished page integrated into the **existing** site design. Design tokens and primitives are added only as far as `/memorycard` needs them; no site-wide design system or restyling of other pages.
+
 **Prep (each needs approval):**
 - Font delivery.
 - Optionally Vitest for pure logic.
@@ -309,7 +331,9 @@ Phase 4a is split into five checkpoints. Each one ends at a review, and each com
 - Works on an empty dataset and on the rehearsal dataset.
 - Old pages are unchanged.
 
-### Phase 6: Site redesign, page by page
+### Phase 6: Site redesign, page by page (deferred indefinitely, 2026-12-03)
+Not a Memorycard dependency or deliverable. Kept for reference; not scheduled.
+
 **Order:**
 1. Shell (nav, footer, base styles).
 2. Home.
@@ -338,7 +362,7 @@ Every item in [`tech-debt.md`](tech-debt.md) section A is a prerequisite for the
   - the Cloudflare header trust assessment;
   - pinning `cloudflared`.
 - **Deployment:** first verified use of the deploy scripts and GHCR, Memorycard image delivery (decision 14), and release ordering.
-- **Database:** a tested backup and restore, and an actual test of Flyway rollback behavior, which is still **unverified**.
+- **Database:** a tested backup and restore, and an actual test of Flyway rollback behavior in production conditions (verified locally for V4 only) and a rehearsed failing migration.
 - **Images:** ARM64 builds for both the API and Memorycard.
 - **Consent:** every player who appears publicly has an approved public name and visibility record.
 
@@ -377,4 +401,4 @@ Anonymized examples are kept only in the private repository.
 
 **Still needed:**
 - Before publishing: each player's public name and visibility.
-- For D1: any further design inspiration.
+- For `/memorycard` (Phase 5): any design inspiration.

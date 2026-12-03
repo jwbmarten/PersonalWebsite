@@ -32,10 +32,12 @@ None of these block local development. **All of them must be done, or explicitly
 
 | Issue | Details | Handling |
 | --- | --- | --- |
-| Production backup and restore untested | The README's `pg_dump` command is marked untested, and there is no restore procedure. | Write and **test** backup and restore (restore into a scratch local container) before the first new Flyway migration reaches production. |
-| **Flyway rollback behavior unverified** | Rolling back to an older API image after a newer additive migration *should* work: Flyway 11.7.2's default `ignoreMigrationPatterns` is `*:future`. That was found by reading the jar's defaults, not by testing. | Treat as unverified. Test it locally: apply a new migration, then start the previous image against that database. Do this before relying on image-only rollback. |
+| Production backup and restore untested | **Locally verified 2026-12-03** (Phase 4a.1): a `pg_dump -Fc` of pwDEV through `docker compose exec`, checksummed, then restored into an isolated disposable container with matching fingerprints (README). The production command on the Pi and any restore there are still untested. | Before the first new Flyway migration reaches production, run the same backup and restore drill against a production backup, restoring into a scratch container that cannot reach the live database. |
+| **Flyway rollback behavior unverified in production** | **Verified locally for V4 on 2026-12-03:** on a disposable copy of pwDEV, the previous API image started and served reads against the V4 schema. Flyway 11.7.2 warned that the schema is newer than its latest migration and skipped migrating, which is the default `*:future` handling. Rolling forward again was a no-op. Not verified: the ARM64 production image, production data, and future migrations (a non-additive one could break an older image). A deliberately failing migration has not been rehearsed. | Before each production release with a migration: back up, and rehearse the migration plus a start of the previous image on a restored copy. Rehearse a failing migration in Phase 7. |
 
 ## B. Fix in, or just before, the phase that touches it
+
+Items tied to the site redesign (Phase 5/6 below) are deferred with it (2026-12-03). Fix them opportunistically, or in Phase 5 when `/memorycard` touches the same code.
 
 | Issue | Where | Notes |
 | --- | --- | --- |

@@ -7,7 +7,7 @@ Personal portfolio and recommendation/analytics site, hosted on a Raspberry Pi v
 | Path | Purpose |
 | --- | --- |
 | `client/` | React/Vite frontend. `npm run build` writes `client/dist`, which Caddy serves. |
-| `services/api/` | Spring Boot API (Maven wrapper, `Dockerfile`). Flyway migrations in `src/main/resources/db/migration/`. |
+| `services/api/` | Spring Boot API (Maven wrapper, `Dockerfile`). Flyway migrations in `src/main/resources/db/migration/`. V4 adds the Memorycard games schema; its JDBC persistence layer is in `model.games` and `repo.games` (no games endpoints yet). |
 | `caddy/Caddyfile` | Serves `/srv` (= `client/dist`) as a SPA; `handle_path /api/*` strips `/api` and proxies to `site_api:8080`. |
 | `docker-compose.yml` | Base services: `caddy`, `site_api`, `postgres`. |
 | `docker-compose.override.yml` | Local development only (loaded automatically by plain `docker compose`). Publishes Postgres on 5432. |
@@ -34,7 +34,7 @@ docker compose up -d --build
 curl -i http://localhost:8088/api/ping
 ```
 
-`.env` is required locally: `CADDY_PORT` and `SERVER_PORT` have no defaults in `docker-compose.yml`. If an old checkout still has a root `node_modules/` from when Recharts lived in a root package, delete it: Node would otherwise resolve stale packages from the parent directory. Flyway creates and seeds the local database (schema plus music/movie recommendations) when the API starts. Never copy production secrets or data into local development. Use the default development credentials in `.env.example`. The JDBC database name `pwDEV` is hard-coded in both local Compose files, so keep `POSTGRES_DB=pwDEV`. Local PostgreSQL is published on host port 5432 on all interfaces, so check for conflicts with other projects. Avoid pasting plain `docker compose config` output: it prints `.env` values. Use `--quiet` or `--images`.
+`.env` is required locally: `CADDY_PORT` and `SERVER_PORT` have no defaults in `docker-compose.yml`. If an old checkout still has a root `node_modules/` from when Recharts lived in a root package, delete it: Node would otherwise resolve stale packages from the parent directory. Flyway creates and seeds the local database when the API starts: the site schema, the music/movie recommendations, and (V4) the empty games tables plus a three-game catalog. Starting a new API image applies any pending migration to pwDEV, so take a verified backup first (below). Never copy production secrets or data into local development. Use the default development credentials in `.env.example`. The JDBC database name `pwDEV` is hard-coded in both local Compose files, so keep `POSTGRES_DB=pwDEV`. Local PostgreSQL is published on host port 5432 on all interfaces, so check for conflicts with other projects. Avoid pasting plain `docker compose config` output: it prints `.env` values. Use `--quiet` or `--images`.
 
 Everyday workflow (from repository root):
 
@@ -68,6 +68,21 @@ node scripts/capture-screenshots.mjs
 # Flyway against a disposable PostgreSQL 15 container started by Testcontainers. They never use the
 # dev or production database, and SPRING_DATASOURCE_* variables are ignored.
 (cd services/api && ./mvnw test)
+```
+
+Local database backup and restore drill (verified 2026-12-03, Phase 4a.1). Dumps contain visitor analytics, so keep them outside every Git repository with private permissions, and never upload or commit them:
+
+```bash
+B="$HOME/backups/personalwebsite/$(date -u +%Y%m%dT%H%M%SZ)"
+(umask 077; mkdir -p "$B")   # outside every Git repository; mode 700
+docker compose exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" -d pwDEV -Fc' > "$B/pwDEV.dump.partial" \
+  && mv "$B/pwDEV.dump.partial" "$B/pwDEV.dump" && (cd "$B" && sha256sum pwDEV.dump > pwDEV.dump.sha256)
+# Restore drill: a disposable container with no network, no ports, data in memory only, and its own user and database.
+docker run -d --name pw-restorecheck --network none --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_USER=restorecheck -e POSTGRES_DB=restorecheck -e POSTGRES_PASSWORD="$(openssl rand -hex 16)" postgres:15-alpine
+# Once `docker logs pw-restorecheck` shows "PostgreSQL init process complete":
+docker exec -i pw-restorecheck pg_restore -U restorecheck -d restorecheck --no-owner --no-acl --exit-on-error --single-transaction < "$B/pwDEV.dump"
+# Compare aggregate fingerprints (docs/regression-checklist.md, Database), then: docker rm -f pw-restorecheck
 ```
 
 Docker builds skip tests (`-DskipTests`), so a successful image build does not mean tests passed. `./mvnw test` runs in the WSL host's timezone, while the API container runs in UTC. See `docs/regression-checklist.md` for the manual checks that go with UI or API changes. CPU temperature is unavailable under WSL/Docker Desktop (`/sys/class/thermal/thermal_zone0/temp` does not exist); the API logs this and continues.
@@ -187,7 +202,7 @@ Known issues are triaged in [`docs/tech-debt.md`](docs/tech-debt.md). Most impor
 
 | File | Purpose |
 | --- | --- |
-| [`docs/integration-plan.md`](docs/integration-plan.md) | Agreed roadmap for the Memorycard games dashboard and the site redesign, with phase status. Start here in a new session. |
+| [`docs/integration-plan.md`](docs/integration-plan.md) | Agreed roadmap for Memorycard and the `/memorycard` dashboard (the site redesign is deferred), with phase status. Start here in a new session. |
 | [`docs/decisions.md`](docs/decisions.md) | Decision log: what was agreed, and what is still open and when it is due. |
 | [`docs/baseline.md`](docs/baseline.md) | Verified local baseline (versions, commands, results) recorded in Phase 0. |
 | [`docs/regression-checklist.md`](docs/regression-checklist.md) | Manual and scripted regression checks for features the upcoming work touches. |
@@ -197,4 +212,4 @@ Known issues are triaged in [`docs/tech-debt.md`](docs/tech-debt.md). Most impor
 
 ### Verification status of this README
 
-Verified locally on 2026-12-02 (Phase 0): the local setup and everyday commands, `docker compose config --quiet`, `docker compose up -d --build`, the health and ping checks, client `npm ci`/build/lint, backend `./mvnw test`, `bash -n` on all scripts, and `scripts/deploy-backend.sh --dry-run`. Not yet verified: everything that touches the Pi or GHCR (`deploy-frontend.sh` in any mode, `deploy-backend.sh --build`/`--publish`, the Pi-side commands, backups, and rollbacks).
+Verified locally on 2026-12-02 (Phase 0): the local setup and everyday commands, `docker compose config --quiet`, `docker compose up -d --build`, the health and ping checks, client `npm ci`/build/lint, backend `./mvnw test`, `bash -n` on all scripts, and `scripts/deploy-backend.sh --dry-run`. Verified locally on 2026-12-03 (Phase 4a.1): the Testcontainers backend suite, the database backup and restore drill above, and applying V4 to pwDEV through normal API startup. Not yet verified: everything that touches the Pi or GHCR (`deploy-frontend.sh` in any mode, `deploy-backend.sh --build`/`--publish`, the Pi-side commands, backups, and rollbacks).
