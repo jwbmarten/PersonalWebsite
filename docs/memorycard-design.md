@@ -165,35 +165,44 @@ Full details, the real-format notes, and the test matrix are in the private repo
 
 ## 6. Data model
 
-**Decision D6:** relational common columns plus validated JSONB per-game details. One additive migration, `V4__games.sql`; never edit V1–V3. Discord IDs are `BIGINT` in the database and **strings** in JSON, because they exceed JavaScript's safe integers. The final DDL comes after the Phase 3 dry run.
+**Decision D6:** relational common columns plus validated JSONB per-game details, in one additive migration, `V4__games.sql`. V1–V3 are never edited. Discord IDs are positive `BIGINT`s in the database and **strings** in JSON, because they exceed JavaScript's safe integers.
 
-**Refined in Phase 4a.1** ([`decisions.md`](decisions.md) D21–D23). The main changes:
+**As built in Phase 4a.1 Checkpoint B** ([`decisions.md`](decisions.md) D21–D24). The migration itself is authoritative. Changes from the Phase 1 direction:
 - deletions are a separate tombstone table instead of `deleted_at`;
 - `revision_at` is a generated column;
-- composite foreign keys protect message/player and game/puzzle-kind consistency;
+- composite foreign keys keep each message consistent with its player, and each game with its puzzle kind;
 - `submitted_at` and `label` are dropped;
+- `retained_at` and `position` are added to results;
 - `game_recaps` moves to Phase 4b.
 
-The table below is updated to match the V4 actually built in Checkpoint B.
+**Tables:**
 
 | Table | Purpose and key columns |
 | --- | --- |
-| `games` | `slug` PK; `display_name`; `puzzle_kind` (`date` \| `number` \| `challenge`); `primary_metric` (`score` \| `attempts`); `higher_is_better`; `max_score`; `max_attempts`; `puzzle_epoch`; `epoch_status`; `details_version`; `sort_order`; `active` |
-| `game_players` | `discord_user_id` UNIQUE; `is_public` (default **false**); `public_name`; `public_slug` UNIQUE; `consent_updated_at`. CHECK: a public player has both a name and a slug. |
-| `game_channels` | `discord_channel_id`; `role` (`legacy` \| `scores`; role names, not Discord channel names); a non-identifying `label`; `window_start` (inclusive); `window_end` (exclusive); `reactions_since`; `checkpoint_message_id`; `frozen_at` |
-| `game_messages` | `discord_message_id` PK; channel; player; `posted_at`; `edited_at`; `revision_at` = coalesce(edited, posted) of the last applied payload; `deleted_at` (permanent tombstone); `parse_issues` JSONB (`[{game, position, severity, reason}]`, codes only); `parser_set_version` |
-| `game_results` | One message's contribution to one (game, puzzle): `puzzle_key`; `puzzle_date` (NULL for number games); `puzzle_number`; `score`; `max_score`; `solved`; `attempts`; `max_attempts`; `details` JSONB; `parser_version`; `submitted_at` (= `posted_at`); `removed_at`; `excluded_at` and `excluded_reason`. UNIQUE (message, game, puzzle_key). |
-| `game_processing_failures` | Message ID, channel, error code, attempts, first and last failure, `resolved_at`. No content. |
-| `game_recaps` | (recap_date, channel) PK; `status` (`claimed` \| `posted` \| `skipped_empty` \| `missed`); claim token and time; Discord message ID |
-| View `counted_game_results` | Latest-wins selection (§7, R1–R2), with the Tradle date derived from the epoch |
-| Views `maptap_rounds`, `geohistory_rounds` | `jsonb_array_elements … WITH ORDINALITY` → (result, round number, score or symbol) |
+| `games` | **Columns:**<br>• `slug` (PK); `display_name`;<br>• `puzzle_kind`: `date` \| `number` \| `challenge`;<br>• `primary_metric`: `score` \| `attempts`; `higher_is_better`;<br>• nominal `max_score` and `max_attempts`, for display only; they never constrain results;<br>• `puzzle_epoch` and `epoch_status` (`assumed` \| `observed` \| `confirmed`): number games only, always set together;<br>• `details_version`; `sort_order`; `active`.<br>**Seeds:**<br>• MapTap and GeoHistory: date puzzles, scored, nominal maximum 1,000;<br>• Tradle: numbered puzzles, attempts, nominal maximum 6, epoch 2022-03-07 (`observed`). |
+| `game_players` | • A surrogate `id` (PK) and a unique `discord_user_id`.<br>• `is_public`, which defaults to **false**.<br>• `public_name`: trimmed, 1–40 characters.<br>• `public_slug`: unique; lowercase words joined by hyphens.<br>• `consent_updated_at`.<br>CHECK: a public player has a name, a slug and a consent time. |
+| `game_channels` | • `discord_channel_id` (PK).<br>• `role`: `legacy` \| `scores`. These are role names, not Discord channel names.<br>• `window_start` (inclusive) and `window_end` (exclusive); either may be open.<br>• `reactions_since`; `checkpoint_message_id`; `frozen_at`. |
+| `game_messages` | • `discord_message_id` (PK); the channel; the player.<br>• `posted_at`; `edited_at` (never before `posted_at`).<br>• `revision_at`, a generated column: `coalesce(edited_at, posted_at)`.<br>• `parse_issues`: a JSONB array of `{game, position, severity, reason}`, with reason codes only.<br>• `parser_set_version`. |
+| `game_message_deletions` | `discord_message_id` (PK), `observed_at` and `recorded_at`. A permanent tombstone with no foreign key, so it can precede its message (D22). |
+| `game_results` | One message's contribution to one (game, puzzle). UNIQUE (message, game, `puzzle_key`).<br>**Consistency:**<br>• `player_id`: a composite FK keeps it equal to the message's author;<br>• `game` and `puzzle_kind`: a composite FK to the catalog.<br>**Puzzle identity:**<br>• `puzzle_key` must equal the typed identity;<br>• date games: `puzzle_date` as `YYYY-MM-DD`, years 1–9999;<br>• number games: `puzzle_number` in decimal, 1–999,999.<br>**Position:** `position` (≥ 0) is the block position from the last successful parse. It is not unique and never used for precedence.<br>**Values:** either `score` and `max_score`, or `solved`, `attempts` and `max_attempts`. A failure uses every attempt.<br>**Other columns:**<br>• `details`, a JSONB object;<br>• `parser_version`;<br>• `retained_at` (§7 R3, R8);<br>• `removed_at`;<br>• `excluded_at` and `excluded_reason`. |
+| `game_processing_failures` | `discord_message_id` (PK), the channel, `error_code` (a format-checked code), `attempts`, the first and last failure times, and `resolved_at`. No content. |
+| View `counted_game_results` | The latest-wins selection (§7: R1, R2, R5). Tradle's date is derived from the epoch. |
+| Views `maptap_rounds`, `geohistory_rounds` | `jsonb_array_elements … WITH ORDINALITY` over the counted results: result, round number, then the score and emoji, or the symbol and tier. |
+
+**Deferred to Phase 4b:** `game_recaps`, with (recap_date, channel) as the PK; `status` (`claimed` \| `posted` \| `skipped_empty` \| `missed`); the claim token and time; and the Discord message ID.
 
 **What goes in `details` (v1):**
 - MapTap: `{"rounds":[{"score":90,"emoji":"🔥"}, …5]}`
 - GeoHistory: `{"rounds":[{"symbol":"🟢","tier":"great"}, …5]}`. The tier is `perfect`, `great`, `ballpark`, `off`, `zero`, or `null` for an unknown symbol.
 - Tradle: `{"grid":["🟩🟨⬜⬜⬜", …]}`
 
-A Java validator per game checks the exact shape and ranges. The database adds `jsonb_typeof = 'object'` and a size limit.
+**Validation of `details`:**
+- A Java validator per game (Phase 4a.2) checks the exact shape and ranges.
+- The database checks only type and size:
+  - `details` is an object of at most 4,096 bytes;
+  - `parse_issues` is an array of at most 65,536 bytes.
+
+**Limits of these checks.** The size limits and the `error_code` format check are basic database safeguards, **not complete privacy validation**. Phase 4a.2's validators enforce the payload shapes and the reason-code contract. They also keep out raw text, Memorycard's local-only `detail`, and commentary.
 
 **Why this shape:**
 - Everything that is ranked or filtered uses typed columns, so `CHECK`s and indexes work.
@@ -203,7 +212,12 @@ A Java validator per game checks the exact shape and ranges. The database adds `
 - A generic "rounds" table would not fit Tradle's guess grid.
 - The trade-off: JSONB is validated in application code rather than by column types. That is acceptable with a single writer, and `details_version` is there for shape changes.
 
-**Indexes:** results by (game, puzzle_date) and by (player, game, puzzle_key), both restricted to active rows; messages by (channel, message ID). Statistics are computed on read, with no caches or materialized views.
+**Indexes:**
+- Results: the latest-wins index on (game, player, puzzle_key, message ID descending), restricted to rows that are neither removed nor excluded.
+- Messages: (channel, message ID).
+- A (game, puzzle_date) index waits for a demonstrated need.
+
+Statistics are computed on read, with no caches or materialized views.
 
 **Not stored (D4):**
 - Message bodies, commentary, matched raw text, and unrelated messages.
@@ -222,13 +236,13 @@ A Java validator per game checks the exact shape and ranges. The database adds `
 | Rule | |
 | --- | --- |
 | **R1 Latest wins (D2)** | For each (game, player, puzzle_key), the counted submission is the active one with the greatest Discord message ID (snowflakes are time-ordered). Within a message, the later position wins. Ordering uses the **original posting time**: an edit corrects its own submission and does not make it newer. |
-| **R2 Active** | `removed_at`, `excluded_at` and the message's `deleted_at` are all NULL. |
-| **R3 Whole-message replace** | The bot sends a message's complete parse: its results and its error issues. In one transaction: (a) **stale guard**: an older revision than the stored one does nothing (`stale`), the same or a newer revision is applied (the same revision is how reprocessing with improved parsers works); (b) a deleted message stays deleted (`deleted`); (c) incoming results are upserted by (game, puzzle_key); (d) every other active submission (g, p) of the message is **removed**, unless **game g has an error issue in this revision**, in which case it is **retained** and flagged; (e) `parse_issues` and the revision are stored, and any processing-failure record is resolved. |
+| **R2 Active** | `removed_at` and `excluded_at` are NULL, and the message has no deletion tombstone (`game_message_deletions`). |
+| **R3 Whole-message replace** | The bot sends a message's complete parse: its results and its error issues. In one transaction: (a) **stale guard**: an older revision than the stored one does nothing (`stale`), the same or a newer revision is applied (the same revision is how reprocessing with improved parsers works); (b) a deleted message stays deleted (`deleted`); (c) incoming results are upserted by (game, puzzle_key), which clears `removed_at` and `retained_at` but never `excluded_at`; (d) every other active submission (g, p) of the message is **removed**, unless **game g has an error issue in this revision**, in which case it is **retained**: `retained_at` is set, keeping the first time if it is already set (D24); (e) `parse_issues` and the revision are stored, and any processing-failure record is resolved. |
 | **R4 Failures never erase** | An error issue for a game keeps the message's earlier submissions for that game. Whole-message failures (a bot exception, the API down) never reach the server. Only a successful parse that no longer contains a result removes it. |
-| **R5 Deletion** | Sets `deleted_at`. The view falls back to the player's previous active submission for that puzzle, if any, so the counted state always matches the newest result still visible in Discord. |
+| **R5 Deletion** | Records a permanent tombstone (D22), which also suppresses a message stored after it. The view falls back to the player's previous active submission for that puzzle, if any, so the counted state always matches the newest result still visible in Discord. |
 | **R6 Idempotency** | Duplicate delivery or a replay returns `unchanged`. Older messages can't displace newer ones (R1). Out-of-order edits are `stale`. Both channels share player identities and rules. |
 | **R7 Exclusion** | An owner-only manual exclusion, with a reason, for history that can no longer be read from Discord. |
-| **R8 Reaction sets (amendment A1)** | After each message is reconciled, the server reports three sets of games: **active** (any active submission from the message); **confirmed** (every result the current revision recognized for that game was stored, at least one exists, and there is no error issue for that game); **retained** (earlier submissions kept because of an error issue; needs review). Reactions follow **confirmed** only. |
+| **R8 Reaction sets (amendment A1)** | After each message is reconciled, the server reports three sets of games: **active** (any active submission from the message); **confirmed** (every result the current revision recognized for that game was stored, at least one exists, and there is no error issue for that game); **retained** (earlier submissions kept because of an error issue, i.e. rows with `retained_at`; needs review). Reactions follow **confirmed** only. After R3, a message's active rows with `retained_at` NULL are exactly the current revision's stored results, so **confirmed** means: such a row exists for the game, and the game has no error issue. |
 
 **Several puzzles of one game in a message (amendment A2):**
 - Two MapTap dates in one message coexist.
@@ -236,6 +250,9 @@ A Java validator per game checks the exact shape and ranges. The database adds `
 - An edit that changes one result's date replaces only that result.
 - A broken block keeps every unmatched submission of that game in the message, because the bot can't tell which puzzle was broken.
 - Removing all of a game's blocks removes all of that game's submissions from the message.
+- **Positions:** each result stores the `position` from its last successful parse.
+  - A retained result may keep a position from an earlier revision, which a block in the current revision can reuse.
+  - Warning positions in the current `parse_issues` therefore belong to the current revision's results, and are never matched blindly to retained ones.
 
 **Worked example:**
 1. A message holds all three games, and all three are stored. It gets 🗺️ 📜 💵.
@@ -497,7 +514,7 @@ These are computed in SQL over `counted_game_results` for the chosen population 
 - **Ranking value:**
   - MapTap and GeoHistory: `score`, higher is better.
   - Tradle: `attempts` if solved, otherwise `max_attempts + 1` (7), lower is better.
-  - This is computed in the view, so changing the failure penalty needs no data migration.
+  - This is computed at read time by Phase 4b's queries; it is not stored and not part of V4's views. Changing the failure penalty therefore needs no data migration.
 - **Rank:** standard competition ranking, so ties share a rank and the next is skipped (1, 1, 3). All Tradle failures tie for last.
 - **Competitive puzzle:** at least 2 participants and at least one eligible winner.
   - A Tradle where everyone failed has **no winner** and is not competitive.

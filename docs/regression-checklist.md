@@ -6,6 +6,7 @@ Run the relevant parts before every review checkpoint that touches the frontend,
 
 ```bash
 docker compose up -d --build                  # or just site_api after Java changes
+                                              # NB: rebuilding site_api applies new Flyway migrations to pwDEV. In 4a.1, V4 is applied to pwDEV only with explicit authorization at the final verification checkpoint (approving or committing V4 is not that authorization)
 (cd client && npm run build && npm run lint)  # lint: no new problems beyond the baseline's 14
 (cd client && npm test)                       # date/time helper tests (Node's built-in runner)
 (cd services/api && ./mvnw test -Dtest='*ControllerTest')   # web-layer tests; no database or Docker needed

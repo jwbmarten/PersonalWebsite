@@ -204,15 +204,35 @@ Phase 4a is split into five checkpoints. Each one ends at a review, and each com
   - Java persistence records and focused `JdbcTemplate` repositories, using explicit SQL.
   - Testcontainers PostgreSQL tests (decision 8), including moving the existing context test off the development database.
 - **Internal checkpoints:**
-  - **A:** documentation sync and the test foundation (implemented; awaiting review).
-  - **B:** the V4 migration and its tests. The SQL is reviewed before V4 is applied to the local development database.
+  - **A:** documentation sync and the test foundation (complete 2026-12-03).
+  - **B:** the V4 migration and its tests (complete 2026-12-03: reviewed, approved and committed; not yet applied to pwDEV). The schema clarifications are D24.
   - **C:** the persistence layer and its tests.
+- **Applying V4 to pwDEV needs its own authorization.** Approving or committing V4 does not authorize applying it to pwDEV.
+  - Rebuilding `site_api` (`docker compose up -d --build`) applies every new migration to pwDEV.
+  - So `site_api` is not rebuilt, or restarted in any way that applies V4, until the owner explicitly authorizes it during the 4a.1 final verification checkpoint.
+  - That remains true after V4 has been reviewed and committed.
 - **Not included:** endpoints, authentication, validation of game details, reconciliation logic, Caddy or Compose changes.
 
 #### 4a.2 Internal ingestion API, authentication, validation and reconciliation
 - **Authentication:** the token filter, with `MEMORYCARD_INGEST_TOKEN` passed through Compose, and the Caddy `/api/internal/*` block. The block lands before any ingestion endpoint can reach a deployed image.
 - **Endpoints** (simplified where possible): messages, deletions, channel registration, players and visibility, exclusion, and the game catalog.
-- **Validation:** per-game `details` validators and rejection reason codes.
+- **Validation** (D24: V4's database checks are basic safeguards only, so these are required here):
+  - **Per-game metrics:**
+    - each game uses its catalog metric (score or attempts);
+    - integers must fit `INTEGER`;
+    - Tradle `#0` is rejected with a reason code;
+    - Tradle `max_attempts` is 1–9;
+    - every rejection is a reason code, never a database error.
+  - **Per-game `details` shapes:**
+    - MapTap: 5 rounds, each a score of 0–100 and one bounded-length emoji;
+    - GeoHistory: 5 symbols, each with a known tier or `null`;
+    - Tradle: grid rows of 5 squares.
+    - Payloads with the wrong shape are rejected, because the round views assume valid shapes.
+  - **Privacy-safe issue and failure contracts:**
+    - `parse_issues` entries are exactly `{game, position, severity, reason}`, with reasons from a known set of codes;
+    - raw text, commentary and Memorycard's local-only `detail` are never accepted;
+    - processing-failure codes are codes only.
+  - **Public names:** the owner's player endpoint normalizes and validates them, for example NFC and Unicode whitespace trimming. The database rejects only ASCII whitespace and the no-break space at either end.
 - **Reconciliation:** transactional whole-message reconciliation (R1–R8, including the amendments for confirmed sets and several puzzles of one game).
 - **Tests:** MockMvc for authentication, validation and the absence of IDs; Testcontainers for R1–R8, idempotency and tombstones.
 
