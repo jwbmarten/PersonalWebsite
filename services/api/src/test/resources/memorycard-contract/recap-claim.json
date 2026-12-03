@@ -1,0 +1,52 @@
+{
+  "claimed": {
+    "state": "claimed",
+    "status": "claimed",
+    "claimToken": "00000000-0000-4000-8000-000000000001",
+    "firstClaimedAt": "2026-11-29T13:00:00Z",
+    "leasedUntil": "2026-11-29T13:10:00Z",
+    "sendAttempted": false,
+    "takeover": false
+  },
+  "busy": {
+    "state": "busy",
+    "status": "claimed",
+    "leasedUntil": "2026-11-29T13:10:00Z"
+  },
+  "sending": {
+    "recapDate": "2026-11-28",
+    "channelId": "1574801768448000000",
+    "status": "sending",
+    "firstClaimedAt": "2026-11-29T13:00:00Z",
+    "claimedAt": "2026-11-29T13:00:00Z",
+    "leasedUntil": "2026-11-29T13:10:00Z",
+    "claimCount": 1,
+    "sendStartedAt": "2026-11-29T13:00:00Z"
+  },
+  "takeover": {
+    "state": "claimed",
+    "status": "claimed",
+    "claimToken": "00000000-0000-4000-8000-000000000002",
+    "firstClaimedAt": "2026-11-29T13:00:00Z",
+    "leasedUntil": "2026-11-29T13:40:00Z",
+    "sendAttempted": true,
+    "takeover": true
+  },
+  "posted": {
+    "recapDate": "2026-11-28",
+    "channelId": "1574801768448000000",
+    "status": "posted",
+    "firstClaimedAt": "2026-11-29T13:00:00Z",
+    "claimedAt": "2026-11-29T13:30:00Z",
+    "leasedUntil": "2026-11-29T13:40:00Z",
+    "claimCount": 2,
+    "sendStartedAt": "2026-11-29T13:00:00Z",
+    "messageId": "1574801768448000999",
+    "completedAt": "2026-11-29T13:30:00Z"
+  },
+  "done": {
+    "state": "done",
+    "status": "posted",
+    "messageId": "1574801768448000999"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "recapDate": "2026-11-28",
+  "reportingZone": "America/New_York",
+  "games": [
+    {
+      "game": "maptap",
+      "name": "MapTap",
+      "puzzleKey": "2026-11-28",
+      "participants": 2,
+      "competitive": true,
+      "group": {
+        "average": 884.0,
+        "median": 884.0
+      },
+      "entries": [
+        {
+          "rank": 1,
+          "winner": true,
+          "discordUserId": "1001",
+          "score": 884,
+          "maxScore": 1000
+        },
+        {
+          "rank": 1,
+          "winner": true,
+          "discordUserId": "1002",
+          "score": 884,
+          "maxScore": 1000
+        }
+      ]
+    },
+    {
+      "game": "geohistory",
+      "name": "GeoHistory",
+      "puzzleKey": "2026-11-28",
+      "participants": 1,
+      "competitive": false,
+      "group": {
+        "average": 911.0,
+        "median": 911.0
+      },
+      "entries": [
+        {
+          "rank": 1,
+          "winner": false,
+          "discordUserId": "1001",
+          "score": 911,
+          "maxScore": 1000
+        }
+      ]
+    },
+    {
+      "game": "tradle",
+      "name": "Tradle",
+      "puzzleKey": "1728",
+      "participants": 2,
+      "competitive": true,
+      "group": {
+        "solved": 2,
+        "failed": 0,
+        "solveRate": 100.0,
+        "solvedAverage": 2.5,
+        "adjustedAverage": 2.5
+      },
+      "entries": [
+        {
+          "rank": 1,
+          "winner": true,
+          "discordUserId": "1002",
+          "solved": true,
+          "attempts": 2,
+          "maxAttempts": 6
+        },
+        {
+          "rank": 2,
+          "winner": false,
+          "discordUserId": "1001",
+          "solved": true,
+          "attempts": 3,
+          "maxAttempts": 6
+        }
+      ]
+    }
+  ]
+}

@@ -16,18 +16,26 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import com.jake.api.gamestats.StatsException;
+
 /**
  * Errors from the internal controllers as {@code {"error": code, "message": text}}. The text is
  * fixed: never the input, a Jackson message or a database message, which can quote values. An
  * unexpected exception is logged by class name and SQLState only.
  */
-@RestControllerAdvice(assignableTypes = {IngestController.class, AdminController.class})
+@RestControllerAdvice(assignableTypes = {IngestController.class, AdminController.class,
+        InternalStatsController.class})
 public class InternalErrorHandler {
 
     private static final Logger log = LoggerFactory.getLogger(InternalErrorHandler.class);
 
     @ExceptionHandler(InternalApiException.class)
     ResponseEntity<Map<String, String>> refused(InternalApiException e) {
+        return body(e.status(), e.code(), e.getMessage());
+    }
+
+    @ExceptionHandler(StatsException.class)
+    ResponseEntity<Map<String, String>> statsRefused(StatsException e) {
         return body(e.status(), e.code(), e.getMessage());
     }
 

@@ -1,0 +1,542 @@
+package com.jake.api.gamestats;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.ToLongFunction;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.jake.api.model.games.Game;
+import com.jake.api.model.games.PuzzleId;
+import com.jake.api.model.games.ResultMetric;
+
+/**
+ * Every competition statistic of design §13 (decisions D8, D10), computed from the counted
+ * results of one game for an already-chosen population. Pure and deterministic: no database,
+ * no clock ("today" is a parameter), explicit ordering everywhere, and half-up rounding to one
+ * decimal place. The website and the Discord recaps share it, so their rules cannot drift apart.
+ *
+ * <p>Rules:
+ * <ul>
+ *   <li><b>Ranking:</b> scores by the game's direction; attempts by solved first, then fewer
+ *       guesses. Every failure ties for last, whatever its maximum. Standard competition ranking
+ *       (1, 1, 3). Equal entries are listed in {@code playerOrder}, then by internal player ID.</li>
+ *   <li><b>Competitive puzzle:</b> at least 2 participants and a rank-1 entry that succeeded.
+ *       Every rank-1 entry of a competitive puzzle is a winner.</li>
+ *   <li><b>Only submitted results exist:</b> a missing result is never a failure or a loss.</li>
+ *   <li><b>Failure-adjusted values:</b> a failure counts as that result's {@code maxAttempts + 1}
+ *       (7 for X/6), so any valid maximum (1–9) is handled.</li>
+ * </ul>
+ *
+ * @param <P> the player view returned in results (public or internal)
+ */
+public final class StatsCalculator<P> {
+
+    public static final int DIFFICULTY_MIN_PARTICIPANTS = 3;
+    public static final int FORM_RESULTS = 10;
+    public static final int ROLLING_WINDOW = 7;
+    public static final int EXTREMES = 5;
+    public static final Stats.EligibilityRule ELIGIBILITY = new Stats.EligibilityRule(5, new BigDecimal("0.25"));
+
+    /** MapTap's published round weights (design §3). */
+    static final int[] MAPTAP_WEIGHTS = {1, 1, 2, 3, 3};
+    static final int MAPTAP_ROUND_MAX = 100;
+    /** GeoHistory tiers in display order; a null tier (unknown symbol) is counted as "unknown". */
+    static final List<String> TIER_ORDER = List.of("perfect", "great", "ballpark", "off", "zero", "unknown");
+
+    private static final long FAILED_KEY = 1_000;
+
+    private final Game game;
+    private final Comparator<StatsRow<P>> entryOrder;
+    private final Comparator<P> playerOrder;
+
+    public StatsCalculator(Game game, Comparator<P> playerOrder) {
+        this.game = game;
+        this.playerOrder = playerOrder;
+        this.entryOrder = Comparator.<StatsRow<P>>comparingLong(this::rankKey)
+                .thenComparing(StatsRow::player, playerOrder)
+                .thenComparingLong(StatsRow::playerId);
+    }
+
+    // --- Ranking -----------------------------------------------------------------------------
+
+    /** Lower is better. */
+    long rankKey(StatsRow<P> row) {
+        return switch (row.metric()) {
+            case ResultMetric.Score s -> game.higherIsBetter() ? -s.score() : s.score();
+            case ResultMetric.Attempts a -> a.solved() ? a.attempts() : FAILED_KEY;
+        };
+    }
+
+    private record Ranked<P>(StatsRow<P> row, int rank, boolean winner) {
+    }
+
+    private record RankedPuzzle<P>(PuzzleId puzzle, LocalDate puzzleDate, List<Ranked<P>> entries,
+                                   boolean competitive, Integer margin) {
+        int participants() {
+            return entries.size();
+        }
+    }
+
+    private RankedPuzzle<P> rank(List<StatsRow<P>> rows) {
+        List<StatsRow<P>> sorted = rows.stream().sorted(entryOrder).toList();
+        int[] ranks = competitionRanks(sorted, this::rankKey);
+        boolean competitive = sorted.size() >= 2 && sorted.get(0).succeeded();
+        List<Ranked<P>> entries = new ArrayList<>(sorted.size());
+        int firstPlace = 0;
+        for (int i = 0; i < sorted.size(); i++) {
+            entries.add(new Ranked<>(sorted.get(i), ranks[i], competitive && ranks[i] == 1));
+            if (ranks[i] == 1) {
+                firstPlace++;
+            }
+        }
+        Integer margin = null;
+        if (competitive) {
+            margin = firstPlace >= 2 ? 0
+                    : Math.abs(sorted.get(0).adjustedValue() - sorted.get(1).adjustedValue());
+        }
+        StatsRow<P> first = sorted.get(0);
+        return new RankedPuzzle<>(first.puzzle(), first.puzzleDate(), entries, competitive, margin);
+    }
+
+    static <T> int[] competitionRanks(List<T> sorted, ToLongFunction<T> key) {
+        int[] ranks = new int[sorted.size()];
+        for (int i = 0; i < sorted.size(); i++) {
+            ranks[i] = i > 0 && key.applyAsLong(sorted.get(i)) == key.applyAsLong(sorted.get(i - 1)) ? ranks[i - 1] : i + 1;
+        }
+        return ranks;
+    }
+
+    /** The rows grouped by puzzle, in puzzle order (date or number). */
+    private List<List<StatsRow<P>>> byPuzzle(List<StatsRow<P>> rows) {
+        Map<PuzzleId, List<StatsRow<P>>> groups = new LinkedHashMap<>();
+        rows.stream().sorted(Comparator.comparingLong(StatsRow<P>::ordinal))
+                .forEach(row -> groups.computeIfAbsent(row.puzzle(), p -> new ArrayList<>()).add(row));
+        return new ArrayList<>(groups.values());
+    }
+
+    // --- Boards ------------------------------------------------------------------------------
+
+    /** The board of one puzzle; {@code rows} must all belong to it and be non-empty. */
+    public Stats.Board<P> board(List<StatsRow<P>> rows) {
+        RankedPuzzle<P> ranked = rank(rows);
+        List<Stats.BoardEntry<P>> entries = ranked.entries().stream().map(entry -> {
+            StatsRow<P> row = entry.row();
+            return switch (row.metric()) {
+                case ResultMetric.Score s -> new Stats.BoardEntry<>(entry.rank(), row.player(), entry.winner(),
+                        s.score(), s.maxScore(), null, null, null, row.details());
+                case ResultMetric.Attempts a -> new Stats.BoardEntry<>(entry.rank(), row.player(), entry.winner(),
+                        null, null, a.solved(), a.attempts(), a.maxAttempts(), row.details());
+            };
+        }).toList();
+        return new Stats.Board<>(game.slug(), ranked.puzzle().key(), ranked.puzzleDate(), ranked.participants(),
+                ranked.competitive(), ranked.margin(), groupStats(rows), entries);
+    }
+
+    /** One board per puzzle, in puzzle order. */
+    public List<Stats.Board<P>> boards(List<StatsRow<P>> rows) {
+        return byPuzzle(rows).stream().map(this::board).toList();
+    }
+
+    Stats.GroupStats groupStats(List<StatsRow<P>> rows) {
+        if (rows.get(0).isAttempts()) {
+            int solved = (int) rows.stream().filter(StatsRow::succeeded).count();
+            return new Stats.GroupStats(null, null, solved, rows.size() - solved, percent(solved, rows.size()),
+                    mean(rows.stream().filter(StatsRow::succeeded).mapToLong(StatsRow::adjustedValue).sum(), solved),
+                    mean(sum(rows), rows.size()));
+        }
+        return new Stats.GroupStats(mean(sum(rows), rows.size()), median(rows), null, null, null, null, null);
+    }
+
+    // --- Puzzle lists and difficulty ---------------------------------------------------------
+
+    public Stats.PuzzleList<P> puzzles(List<StatsRow<P>> rows, LocalDate from, LocalDate to) {
+        List<Stats.PuzzleSummary<P>> summaries = new ArrayList<>();
+        Map<String, Long> ordinals = new HashMap<>();
+        for (List<StatsRow<P>> puzzleRows : byPuzzle(rows)) {
+            RankedPuzzle<P> ranked = rank(puzzleRows);
+            Stats.GroupStats group = groupStats(puzzleRows);
+            List<P> winners = ranked.entries().stream().filter(Ranked::winner).map(e -> e.row().player()).toList();
+            summaries.add(new Stats.PuzzleSummary<>(ranked.puzzle().key(), ranked.puzzleDate(), ranked.participants(),
+                    ranked.competitive(), group.average(), group.solveRate(), group.adjustedAverage(), winners,
+                    ranked.participants() >= DIFFICULTY_MIN_PARTICIPANTS));
+            ordinals.put(ranked.puzzle().key(), puzzleRows.get(0).ordinal());
+        }
+        List<Stats.PuzzleSummary<P>> rated = summaries.stream().filter(Stats.PuzzleSummary::difficultyRated).toList();
+        Comparator<Stats.PuzzleSummary<P>> byOrdinal = Comparator.comparingLong(s -> ordinals.get(s.puzzleKey()));
+        Comparator<Stats.PuzzleSummary<P>> harder = harderFirst();
+        List<String> hardest = rated.stream().sorted(harder.thenComparing(byOrdinal))
+                .limit(EXTREMES).map(Stats.PuzzleSummary::puzzleKey).toList();
+        List<String> easiest = rated.stream().sorted(harder.reversed().thenComparing(byOrdinal))
+                .limit(EXTREMES).map(Stats.PuzzleSummary::puzzleKey).toList();
+        return new Stats.PuzzleList<>(game.slug(), from, to, summaries, hardest, easiest);
+    }
+
+    /** Hardest first: a lower group average (scored, higher is better) or a lower solve rate, then more guesses. */
+    private Comparator<Stats.PuzzleSummary<P>> harderFirst() {
+        if (game.primaryMetric() == Game.PrimaryMetric.ATTEMPTS) {
+            return Comparator.<Stats.PuzzleSummary<P>, BigDecimal>comparing(Stats.PuzzleSummary::solveRate)
+                    .thenComparing(Stats.PuzzleSummary::adjustedAverage, Comparator.reverseOrder());
+        }
+        Comparator<Stats.PuzzleSummary<P>> byAverage = Comparator.comparing(Stats.PuzzleSummary::average);
+        return game.higherIsBetter() ? byAverage : byAverage.reversed();
+    }
+
+    // --- Leaderboards ------------------------------------------------------------------------
+
+    /**
+     * @param rangeRows the population's results in the range
+     * @param allRows   the population's results of all time, for current streaks
+     * @param today     today in the reporting zone
+     */
+    public Stats.Leaderboard<P> leaderboard(List<StatsRow<P>> rangeRows, List<StatsRow<P>> allRows, LocalDate today,
+                                            LocalDate from, LocalDate to) {
+        Map<Long, Integer> wins = new HashMap<>();
+        Map<Long, Integer> competitivePlayed = new HashMap<>();
+        List<List<StatsRow<P>>> puzzles = byPuzzle(rangeRows);
+        for (List<StatsRow<P>> puzzleRows : puzzles) {
+            RankedPuzzle<P> ranked = rank(puzzleRows);
+            if (ranked.competitive()) {
+                for (Ranked<P> entry : ranked.entries()) {
+                    competitivePlayed.merge(entry.row().playerId(), 1, Integer::sum);
+                    if (entry.winner()) {
+                        wins.merge(entry.row().playerId(), 1, Integer::sum);
+                    }
+                }
+            }
+        }
+        int available = puzzles.size();
+        int minPlayed = minPlayed(available, ELIGIBILITY);
+        Map<Long, List<StatsRow<P>>> allByPlayer = byPlayer(allRows);
+
+        List<Stats.LeaderboardEntry<P>> eligible = new ArrayList<>();
+        List<Stats.LeaderboardEntry<P>> ineligible = new ArrayList<>();
+        for (Map.Entry<Long, List<StatsRow<P>>> player : byPlayer(rangeRows).entrySet()) {
+            List<StatsRow<P>> rows = player.getValue();
+            long playerId = player.getKey();
+            List<StatsRow<P>> history = allByPlayer.getOrDefault(playerId, rows);
+            int played = rows.size();
+            int competitive = competitivePlayed.getOrDefault(playerId, 0);
+            int won = wins.getOrDefault(playerId, 0);
+            List<StatsRow<P>> recent = rows.subList(Math.max(0, played - FORM_RESULTS), played);
+            Stats.Streak streak = new Stats.Streak(currentRun(history, false, today), longestRun(rows, false));
+            Stats.AttemptsStats attempts = rows.get(0).isAttempts()
+                    ? attemptsStats(rows, new Stats.Streak(currentRun(history, true, today), longestRun(rows, true)))
+                    : null;
+            Stats.LeaderboardEntry<P> entry = new Stats.LeaderboardEntry<>(null, rows.get(0).player(),
+                    played >= minPlayed, played, mean(sum(rows), played), best(rows), won, competitive,
+                    competitive == 0 ? null : percent(won, competitive),
+                    new Stats.Form(recent.size(), mean(sum(recent), recent.size()), mean(sum(rows), played)),
+                    streak, attempts);
+            (entry.eligible() ? eligible : ineligible).add(entry);
+        }
+
+        Comparator<Stats.LeaderboardEntry<P>> byAverage = Comparator.comparing(Stats.LeaderboardEntry::average);
+        if (game.higherIsBetter()) {
+            byAverage = byAverage.reversed();
+        }
+        Comparator<Stats.LeaderboardEntry<P>> byPlayer = Comparator.comparing(Stats.LeaderboardEntry::player, playerOrder);
+        // Best average first. Averages always have one decimal place, so the unscaled value is an
+        // exact rank key: players with the same displayed average share a rank.
+        eligible.sort(byAverage.thenComparing(byPlayer));
+        int[] ranks = competitionRanks(eligible, e -> e.average().unscaledValue().longValueExact()
+                * (game.higherIsBetter() ? -1 : 1));
+        ineligible.sort(Comparator.<Stats.LeaderboardEntry<P>>comparingInt(Stats.LeaderboardEntry::played).reversed()
+                .thenComparing(byAverage).thenComparing(byPlayer));
+
+        List<Stats.LeaderboardEntry<P>> players = new ArrayList<>(eligible.size() + ineligible.size());
+        for (int i = 0; i < eligible.size(); i++) {
+            Stats.LeaderboardEntry<P> e = eligible.get(i);
+            players.add(new Stats.LeaderboardEntry<>(ranks[i], e.player(), true, e.played(), e.average(), e.best(),
+                    e.wins(), e.competitivePlayed(), e.winPercent(), e.form(), e.streak(), e.attempts()));
+        }
+        players.addAll(ineligible);
+        return new Stats.Leaderboard<>(game.slug(), from, to, available, minPlayed, ELIGIBILITY, players);
+    }
+
+    /** {@code min(available, max(minimum, ceil(fraction × available)))} (D10). */
+    static int minPlayed(int available, Stats.EligibilityRule rule) {
+        int share = rule.fraction().multiply(BigDecimal.valueOf(available)).setScale(0, RoundingMode.CEILING).intValueExact();
+        return Math.min(available, Math.max(rule.minimum(), share));
+    }
+
+    /** Players' rows in puzzle order, grouped by internal player ID (ordered by ID for determinism). */
+    private Map<Long, List<StatsRow<P>>> byPlayer(List<StatsRow<P>> rows) {
+        Map<Long, List<StatsRow<P>>> players = new TreeMap<>();
+        rows.stream().sorted(Comparator.comparingLong(StatsRow<P>::ordinal))
+                .forEach(row -> players.computeIfAbsent(row.playerId(), id -> new ArrayList<>()).add(row));
+        return players;
+    }
+
+    private static <P> Stats.Best best(List<StatsRow<P>> rows) {
+        if (rows.get(0).isAttempts()) {
+            int fewest = Integer.MAX_VALUE;
+            int count = 0;
+            for (StatsRow<P> row : rows) {
+                if (row.succeeded()) {
+                    int attempts = row.adjustedValue();
+                    if (attempts < fewest) {
+                        fewest = attempts;
+                        count = 0;
+                    }
+                    if (attempts == fewest) {
+                        count++;
+                    }
+                }
+            }
+            return count == 0 ? null : new Stats.Best(fewest, count);
+        }
+        int highest = rows.stream().mapToInt(StatsRow::adjustedValue).max().orElseThrow();
+        return new Stats.Best(highest, (int) rows.stream().filter(r -> r.adjustedValue() == highest).count());
+    }
+
+    // --- Streaks -----------------------------------------------------------------------------
+
+    /**
+     * The longest run of consecutive puzzles in {@code rows} (puzzle order). With
+     * {@code solvedOnly}, a failure breaks the run as a missed puzzle does.
+     */
+    static <P> int longestRun(List<StatsRow<P>> rows, boolean solvedOnly) {
+        int best = 0;
+        int run = 0;
+        long previous = Long.MIN_VALUE;
+        for (StatsRow<P> row : rows) {
+            if (solvedOnly && !row.succeeded()) {
+                run = 0;
+            } else {
+                run = run > 0 && row.ordinal() == previous + 1 ? run + 1 : 1;
+                best = Math.max(best, run);
+            }
+            previous = row.ordinal();
+        }
+        return best;
+    }
+
+    /**
+     * The run that ends at the player's last puzzle, if it is still current: the last puzzle is
+     * dated New York yesterday or later (a Berlin MapTap or a UTC Tradle day can already be
+     * "tomorrow"). Null when the last puzzle has no date (a number game without an epoch).
+     */
+    static <P> Integer currentRun(List<StatsRow<P>> rows, boolean solvedOnly, LocalDate today) {
+        StatsRow<P> last = rows.get(rows.size() - 1);
+        if (last.puzzleDate() == null) {
+            return null;
+        }
+        if (last.puzzleDate().isBefore(today.minusDays(1))) {
+            return 0;
+        }
+        int run = 0;
+        long previous = Long.MIN_VALUE;
+        for (StatsRow<P> row : rows) {
+            if (solvedOnly && !row.succeeded()) {
+                run = 0;
+            } else {
+                run = run > 0 && row.ordinal() == previous + 1 ? run + 1 : 1;
+            }
+            previous = row.ordinal();
+        }
+        return run;
+    }
+
+    // --- Attempts games ----------------------------------------------------------------------
+
+    static <P> Stats.AttemptsStats attemptsStats(List<StatsRow<P>> rows, Stats.Streak solveStreak) {
+        int maxSeen = 0;
+        int solved = 0;
+        int firstGuess = 0;
+        long solvedGuesses = 0;
+        Map<Integer, Integer> byAttempts = new HashMap<>();
+        for (StatsRow<P> row : rows) {
+            ResultMetric.Attempts a = (ResultMetric.Attempts) row.metric();
+            maxSeen = Math.max(maxSeen, a.maxAttempts());
+            if (a.solved()) {
+                solved++;
+                solvedGuesses += a.attempts();
+                byAttempts.merge(a.attempts(), 1, Integer::sum);
+                if (a.attempts() == 1) {
+                    firstGuess++;
+                }
+            }
+        }
+        List<Stats.Count> distribution = new ArrayList<>(maxSeen + 1);
+        for (int attempts = 1; attempts <= maxSeen; attempts++) {
+            distribution.add(new Stats.Count(Integer.toString(attempts), byAttempts.getOrDefault(attempts, 0)));
+        }
+        int failed = rows.size() - solved;
+        distribution.add(new Stats.Count("X", failed));
+        return new Stats.AttemptsStats(solved, failed, percent(solved, rows.size()), mean(solvedGuesses, solved),
+                firstGuess, distribution, solveStreak);
+    }
+
+    // --- Player history ----------------------------------------------------------------------
+
+    /** One player's results in the range, with their rank on each puzzle among the population. */
+    public Stats.History<P> history(List<StatsRow<P>> rangeRows, long playerId, P player, LocalDate from, LocalDate to) {
+        List<Stats.HistoryPoint> points = new ArrayList<>();
+        List<Integer> values = new ArrayList<>();
+        for (List<StatsRow<P>> puzzleRows : byPuzzle(rangeRows)) {
+            RankedPuzzle<P> ranked = rank(puzzleRows);
+            for (Ranked<P> entry : ranked.entries()) {
+                if (entry.row().playerId() != playerId) {
+                    continue;
+                }
+                StatsRow<P> row = entry.row();
+                values.add(row.adjustedValue());
+                List<Integer> window = values.subList(Math.max(0, values.size() - ROLLING_WINDOW), values.size());
+                BigDecimal rolling = mean(window.stream().mapToLong(Integer::longValue).sum(), window.size());
+                points.add(switch (row.metric()) {
+                    case ResultMetric.Score s -> new Stats.HistoryPoint(row.puzzle().key(), row.puzzleDate(), s.score(),
+                            s.maxScore(), null, null, null, entry.rank(), ranked.participants(), entry.winner(), rolling);
+                    case ResultMetric.Attempts a -> new Stats.HistoryPoint(row.puzzle().key(), row.puzzleDate(), null,
+                            null, a.solved(), a.attempts(), a.maxAttempts(), entry.rank(), ranked.participants(),
+                            entry.winner(), rolling);
+                });
+            }
+        }
+        return new Stats.History<>(game.slug(), player, from, to, ROLLING_WINDOW, points);
+    }
+
+    // --- Round and symbol breakdowns ---------------------------------------------------------
+
+    public Stats.Breakdown<P> breakdown(List<StatsRow<P>> rows, LocalDate from, LocalDate to) {
+        Stats.MapTapRounds<P> maptap = null;
+        Stats.GeoHistorySymbols geohistory = null;
+        Stats.AttemptsStats attempts = null;
+        if (!rows.isEmpty()) {
+            if ("maptap".equals(game.slug())) {
+                maptap = mapTapRounds(rows);
+            } else if ("geohistory".equals(game.slug())) {
+                geohistory = geoHistorySymbols(rows);
+            }
+            if (rows.get(0).isAttempts()) {
+                attempts = attemptsStats(rows, null);
+            }
+        }
+        return new Stats.Breakdown<>(game.slug(), from, to, rows.size(), maptap, geohistory, attempts);
+    }
+
+    private Stats.MapTapRounds<P> mapTapRounds(List<StatsRow<P>> rows) {
+        int rounds = MAPTAP_WEIGHTS.length;
+        long[] sums = new long[rounds];
+        long[] losses = new long[rounds];
+        int[] perfect = new int[rounds];
+        int[] counts = new int[rounds];
+        for (StatsRow<P> row : rows) {
+            int[] scores = roundScores(row.details());
+            for (int i = 0; i < rounds && i < scores.length; i++) {
+                sums[i] += scores[i];
+                losses[i] += (long) (MAPTAP_ROUND_MAX - scores[i]) * MAPTAP_WEIGHTS[i];
+                counts[i]++;
+                if (scores[i] == MAPTAP_ROUND_MAX) {
+                    perfect[i]++;
+                }
+            }
+        }
+        List<Stats.MapTapRound> perRound = new ArrayList<>(rounds);
+        for (int i = 0; i < rounds; i++) {
+            perRound.add(new Stats.MapTapRound(i + 1, MAPTAP_WEIGHTS[i], mean(sums[i], counts[i]), perfect[i],
+                    mean(losses[i], counts[i])));
+        }
+        List<Stats.PlayerRounds<P>> players = new ArrayList<>();
+        for (List<StatsRow<P>> playerRows : byPlayer(rows).values()) {
+            long[] playerSums = new long[rounds];
+            int[] playerCounts = new int[rounds];
+            for (StatsRow<P> row : playerRows) {
+                int[] scores = roundScores(row.details());
+                for (int i = 0; i < rounds && i < scores.length; i++) {
+                    playerSums[i] += scores[i];
+                    playerCounts[i]++;
+                }
+            }
+            List<BigDecimal> averages = new ArrayList<>(rounds);
+            for (int i = 0; i < rounds; i++) {
+                averages.add(mean(playerSums[i], playerCounts[i]));
+            }
+            players.add(new Stats.PlayerRounds<>(playerRows.get(0).player(), playerRows.size(), averages));
+        }
+        players.sort(Comparator.comparing(Stats.PlayerRounds::player, playerOrder));
+        return new Stats.MapTapRounds<>(perRound, players);
+    }
+
+    private static int[] roundScores(JsonNode details) {
+        JsonNode rounds = details.path("rounds");
+        int[] scores = new int[rounds.size()];
+        for (int i = 0; i < scores.length; i++) {
+            scores[i] = rounds.get(i).path("score").asInt();
+        }
+        return scores;
+    }
+
+    private static <P> Stats.GeoHistorySymbols geoHistorySymbols(List<StatsRow<P>> rows) {
+        Map<String, Integer> symbols = new HashMap<>();
+        Map<String, Integer> tiers = new HashMap<>();
+        List<Map<String, Integer>> roundSymbols = new ArrayList<>();
+        List<Map<String, Integer>> roundTiers = new ArrayList<>();
+        for (StatsRow<P> row : rows) {
+            JsonNode rounds = row.details().path("rounds");
+            for (int i = 0; i < rounds.size(); i++) {
+                while (roundSymbols.size() <= i) {
+                    roundSymbols.add(new HashMap<>());
+                    roundTiers.add(new HashMap<>());
+                }
+                JsonNode round = rounds.get(i);
+                String symbol = round.path("symbol").asText();
+                JsonNode tierNode = round.path("tier");
+                String tier = tierNode.isTextual() ? tierNode.asText() : "unknown";
+                symbols.merge(symbol, 1, Integer::sum);
+                tiers.merge(tier, 1, Integer::sum);
+                roundSymbols.get(i).merge(symbol, 1, Integer::sum);
+                roundTiers.get(i).merge(tier, 1, Integer::sum);
+            }
+        }
+        List<Stats.RoundSymbols> perRound = new ArrayList<>();
+        for (int i = 0; i < roundSymbols.size(); i++) {
+            perRound.add(new Stats.RoundSymbols(i + 1, symbolCounts(roundSymbols.get(i)), tierCounts(roundTiers.get(i))));
+        }
+        return new Stats.GeoHistorySymbols(symbolCounts(symbols), tierCounts(tiers), perRound);
+    }
+
+    /** Most frequent first, then by symbol. */
+    private static List<Stats.Count> symbolCounts(Map<String, Integer> counts) {
+        return counts.entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .map(e -> new Stats.Count(e.getKey(), e.getValue())).toList();
+    }
+
+    /** Every tier in display order, including zero counts, so the shape is stable. */
+    private static List<Stats.Count> tierCounts(Map<String, Integer> counts) {
+        return TIER_ORDER.stream().map(tier -> new Stats.Count(tier, counts.getOrDefault(tier, 0))).toList();
+    }
+
+    // --- Arithmetic --------------------------------------------------------------------------
+
+    private static <P> long sum(List<StatsRow<P>> rows) {
+        return rows.stream().mapToLong(StatsRow::adjustedValue).sum();
+    }
+
+    /** The mean, half-up to one decimal; null for no values. */
+    static BigDecimal mean(long sum, long count) {
+        return count == 0 ? null
+                : BigDecimal.valueOf(sum).divide(BigDecimal.valueOf(count), 1, RoundingMode.HALF_UP);
+    }
+
+    /** A percentage, half-up to one decimal; null for an empty whole. */
+    static BigDecimal percent(long part, long whole) {
+        return whole == 0 ? null
+                : BigDecimal.valueOf(part * 100).divide(BigDecimal.valueOf(whole), 1, RoundingMode.HALF_UP);
+    }
+
+    private static <P> BigDecimal median(List<StatsRow<P>> rows) {
+        int[] values = rows.stream().mapToInt(StatsRow::adjustedValue).sorted().toArray();
+        int middle = values.length / 2;
+        return values.length % 2 == 1 ? BigDecimal.valueOf(values[middle]).setScale(1)
+                : mean((long) values[middle - 1] + values[middle], 2);
+    }
+}

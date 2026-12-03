@@ -22,11 +22,13 @@ import com.jake.api.model.games.GameResult;
 import com.jake.api.model.games.NewGameChannel;
 import com.jake.api.model.games.ProcessingFailure;
 import com.jake.api.model.games.ResultMetric;
+import com.jake.api.gamestats.GamesTime;
 import com.jake.api.repo.games.GameChannelRepository;
 import com.jake.api.repo.games.GameFailureRepository;
 import com.jake.api.repo.games.GameMessageRepository;
 import com.jake.api.repo.games.GamePlayerRepository;
 import com.jake.api.repo.games.GameResultRepository;
+import com.jake.api.repo.games.GameRecapRepository;
 import com.jake.api.repo.games.GameStatusRepository;
 
 /**
@@ -52,10 +54,11 @@ public class AdminService {
     private final GameResultRepository results;
     private final GameFailureRepository failures;
     private final GameStatusRepository status;
+    private final GameRecapRepository recaps;
 
     public AdminService(IngestService ingest, GameChannelRepository channels, GamePlayerRepository players,
                         GameMessageRepository messages, GameResultRepository results, GameFailureRepository failures,
-                        GameStatusRepository status) {
+                        GameStatusRepository status, GameRecapRepository recaps) {
         this.ingest = ingest;
         this.channels = channels;
         this.players = players;
@@ -63,6 +66,7 @@ public class AdminService {
         this.results = results;
         this.failures = failures;
         this.status = status;
+        this.recaps = recaps;
     }
 
     // --- Catalog -----------------------------------------------------------------------------
@@ -77,7 +81,7 @@ public class AdminService {
         return new AdminApi.Games(games, new AdminApi.ReasonCodeLists(
                 ReasonCodes.PARSER_ERRORS.stream().sorted().toList(),
                 ReasonCodes.PARSER_WARNINGS.stream().sorted().toList(),
-                ReasonCodes.REJECTIONS.stream().sorted().toList()));
+                ReasonCodes.REJECTIONS.stream().sorted().toList()), GamesTime.REPORTING_ZONE.getId());
     }
 
     // --- Channels ----------------------------------------------------------------------------
@@ -339,7 +343,8 @@ public class AdminService {
         }).toList();
         GameStatusRepository.Totals totals = status.totals(ATTENTION_ATTEMPTS);
         return new AdminApi.Status(perChannel, totals.countedResults(), totals.activeResults(), totals.tombstones(),
-                totals.openFailures(), totals.failuresNeedingAttention());
+                totals.openFailures(), totals.failuresNeedingAttention(),
+                recaps.findUnresolved().stream().map(RecapService::recap).toList());
     }
 
     // --- Helpers -----------------------------------------------------------------------------

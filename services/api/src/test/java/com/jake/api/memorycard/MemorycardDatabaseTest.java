@@ -30,7 +30,7 @@ import com.jake.api.games.GamesTestData;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, TestClock.Config.class})
 @TestPropertySource(properties = "MEMORYCARD_INGEST_TOKEN=" + MemorycardDatabaseTest.TOKEN)
 @ResourceLock("games-schema-data")
 abstract class MemorycardDatabaseTest {
@@ -42,9 +42,11 @@ abstract class MemorycardDatabaseTest {
     @Autowired PostgreSQLContainer<?> postgres;
     @Autowired IngestService ingest;
     @Autowired AdminService admin;
+    @Autowired TestClock clock;
 
     @BeforeEach
     void freshGameTables() {
+        clock.reset();
         GamesTestData.resetGameTables(jdbc, dataSource, postgres);
         admin.registerChannel(SCORES_CHANNEL, new AdminApi.ChannelRegistration("scores", null, null, null));
         admin.registerChannel(LEGACY_CHANNEL, new AdminApi.ChannelRegistration("legacy",

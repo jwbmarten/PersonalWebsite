@@ -1,0 +1,157 @@
+package com.jake.api.gamestats;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.JsonNode;
+
+/**
+ * What {@link StatsCalculator} produces, and the JSON shape of the statistics endpoints. Each
+ * record is generic in the player view {@code P}: the public API uses {@code {slug, name}} and
+ * never anything else; internal endpoints use a view with internal identifiers. Fields that do
+ * not apply to a game's metric are null and left out of the JSON.
+ *
+ * <p>Calendar dates are puzzle dates ({@code YYYY-MM-DD}), never shifted by a time zone.
+ * Averages and percentages are rounded half-up to one decimal place.
+ */
+public final class Stats {
+
+    private Stats() {
+    }
+
+    // --- One puzzle --------------------------------------------------------------------------
+
+    /**
+     * A puzzle's board. {@code competitive}: at least two participants and at least one winner
+     * (a Tradle everyone failed has none). {@code winningMargin}: null unless competitive; 0
+     * when first place is tied; for attempts games, guesses, with a failure counted as
+     * {@code maxAttempts + 1}.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Board<P>(String game, String puzzleKey, LocalDate puzzleDate, int participants, boolean competitive,
+                           Integer winningMargin, GroupStats group, List<BoardEntry<P>> entries) {
+    }
+
+    /** Competition rank (1, 1, 3); every failure ties for last. {@code details} is the validated share detail. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record BoardEntry<P>(int rank, P player, boolean winner, Integer score, Integer maxScore, Boolean solved,
+                                Integer attempts, Integer maxAttempts, JsonNode details) {
+    }
+
+    /**
+     * Scored games: {@code average} and {@code median}. Attempts games: {@code solveRate} (a
+     * percentage), {@code solvedAverage} (guesses of solvers only) and {@code adjustedAverage}
+     * (failures counted as {@code maxAttempts + 1}).
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record GroupStats(BigDecimal average, BigDecimal median, Integer solved, Integer failed,
+                             BigDecimal solveRate, BigDecimal solvedAverage, BigDecimal adjustedAverage) {
+    }
+
+    // --- Puzzle lists ------------------------------------------------------------------------
+
+    /** {@code difficultyRated}: at least {@link StatsCalculator#DIFFICULTY_MIN_PARTICIPANTS} participants. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PuzzleSummary<P>(String puzzleKey, LocalDate puzzleDate, int participants, boolean competitive,
+                                   BigDecimal average, BigDecimal solveRate, BigDecimal adjustedAverage,
+                                   List<P> winners, boolean difficultyRated) {
+    }
+
+    /** {@code hardest} and {@code easiest}: puzzle keys of rated puzzles, at most five each. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PuzzleList<P>(String game, LocalDate from, LocalDate to, List<PuzzleSummary<P>> puzzles,
+                                List<String> hardest, List<String> easiest) {
+    }
+
+    // --- Leaderboards ------------------------------------------------------------------------
+
+    /** The eligibility rule (D10, amendment A4): {@code min(available, max(minimum, ceil(fraction × available)))}. */
+    public record EligibilityRule(int minimum, BigDecimal fraction) {
+    }
+
+    /**
+     * {@code available}: distinct puzzles in the range with at least one result of the
+     * population. Eligible players are ranked first; ineligible ones stay listed, unranked.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Leaderboard<P>(String game, LocalDate from, LocalDate to, int available, int minPlayed,
+                                 EligibilityRule rule, List<LeaderboardEntry<P>> players) {
+    }
+
+    /**
+     * {@code average}: the score, or the failure-adjusted guesses. {@code winPercent}: wins over
+     * competitive puzzles played; null if none. A missed puzzle never counts against a player.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record LeaderboardEntry<P>(Integer rank, P player, boolean eligible, int played, BigDecimal average,
+                                      Best best, int wins, int competitivePlayed, BigDecimal winPercent, Form form,
+                                      Streak streak, AttemptsStats attempts) {
+    }
+
+    /** The personal best value (highest score, or fewest guesses when solved) and how often it was reached. */
+    public record Best(int value, int count) {
+    }
+
+    /** Recent form: the mean of the last {@link StatsCalculator#FORM_RESULTS} results against the overall mean. */
+    public record Form(int results, BigDecimal recent, BigDecimal overall) {
+    }
+
+    /**
+     * Consecutive puzzles (dates, or numbers). {@code longest} is within the range; {@code current}
+     * uses the player's whole history and is 0 unless the last puzzle is dated New York yesterday
+     * or later; it is null when a number game has no epoch to date it.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Streak(Integer current, int longest) {
+    }
+
+    /** Attempts games only. {@code distribution} keys are "1" to the largest maximum seen, then "X". */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record AttemptsStats(int solved, int failed, BigDecimal solveRate, BigDecimal solvedAverage,
+                                int firstGuessSolves, List<Count> distribution, Streak solveStreak) {
+    }
+
+    public record Count(String key, int count) {
+    }
+
+    // --- Player history ----------------------------------------------------------------------
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record History<P>(String game, P player, LocalDate from, LocalDate to, int rollingWindow,
+                             List<HistoryPoint> points) {
+    }
+
+    /** {@code rollingAverage}: the mean of this and up to six earlier results (failure-adjusted). */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record HistoryPoint(String puzzleKey, LocalDate puzzleDate, Integer score, Integer maxScore, Boolean solved,
+                               Integer attempts, Integer maxAttempts, int rank, int participants, boolean winner,
+                               BigDecimal rollingAverage) {
+    }
+
+    // --- Round and symbol breakdowns ---------------------------------------------------------
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Breakdown<P>(String game, LocalDate from, LocalDate to, int results, MapTapRounds<P> maptap,
+                               GeoHistorySymbols geohistory, AttemptsStats attempts) {
+    }
+
+    /** Per-round statistics and a players × rounds heatmap of averages. */
+    public record MapTapRounds<P>(List<MapTapRound> rounds, List<PlayerRounds<P>> players) {
+    }
+
+    /** {@code perfect}: rounds scored exactly 100 (never inferred from the emoji). */
+    public record MapTapRound(int round, int weight, BigDecimal average, int perfect, BigDecimal averageWeightedLoss) {
+    }
+
+    public record PlayerRounds<P>(P player, int results, List<BigDecimal> averages) {
+    }
+
+    /** Symbol and tier counts, overall and per round. An unknown symbol's tier is "unknown". No values are invented. */
+    public record GeoHistorySymbols(List<Count> symbols, List<Count> tiers, List<RoundSymbols> rounds) {
+    }
+
+    public record RoundSymbols(int round, List<Count> symbols, List<Count> tiers) {
+    }
+}

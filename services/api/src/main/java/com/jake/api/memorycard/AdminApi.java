@@ -17,7 +17,8 @@ public final class AdminApi {
 
     // --- Catalog ---------------------------------------------------------------------------
 
-    public record Games(List<GameEntry> games, ReasonCodeLists reasonCodes) {
+    /** {@code reportingZone}: the games reporting zone; Memorycard's recap zone must match it. */
+    public record Games(List<GameEntry> games, ReasonCodeLists reasonCodes, String reportingZone) {
     }
 
     public record GameEntry(String slug, String displayName, String puzzleKind, String primaryMetric, boolean active) {
@@ -92,7 +93,12 @@ public final class AdminApi {
                                 Instant reactionsSince, Instant frozenAt) {
     }
 
+    /**
+     * {@code unresolvedRecaps}: recaps still claimed or sending. One whose lease has expired means
+     * a holder stopped without finishing; Memorycard resolves it only when it can establish whether
+     * the recap was posted.
+     */
     public record Status(List<ChannelStatus> channels, long countedResults, long activeResults, long tombstones,
-                         long openFailures, long failuresNeedingAttention) {
+                         long openFailures, long failuresNeedingAttention, List<RecapApi.Recap> unresolvedRecaps) {
     }
 }

@@ -1,0 +1,456 @@
+package com.jake.api.gamestats;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Random;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.jake.api.model.games.Game;
+import com.jake.api.model.games.PuzzleId;
+import com.jake.api.model.games.PuzzleKind;
+import com.jake.api.model.games.ResultMetric;
+
+/**
+ * Every statistics definition of design §13 (D8, D10) on synthetic results, without a database.
+ * Players are plain names here; the real views are tested in {@code GameStatsDatabaseTest}.
+ */
+class StatsCalculatorTest {
+
+    static final ObjectMapper JSON = new ObjectMapper();
+    static final LocalDate EPOCH = LocalDate.of(2022, 3, 7);
+    static final Game MAPTAP = new Game("maptap", "MapTap", PuzzleKind.DATE, Game.PrimaryMetric.SCORE, true, 1000,
+            null, null, null, 1, 1, true);
+    static final Game GEOHISTORY = new Game("geohistory", "GeoHistory", PuzzleKind.DATE, Game.PrimaryMetric.SCORE, true,
+            1000, null, null, null, 1, 2, true);
+    static final Game TRADLE = new Game("tradle", "Tradle", PuzzleKind.NUMBER, Game.PrimaryMetric.ATTEMPTS, false,
+            null, 6, EPOCH, Game.EpochStatus.OBSERVED, 1, 3, true);
+    static final LocalDate D1 = LocalDate.of(2026, 11, 1);
+
+    static StatsCalculator<String> calculator(Game game) {
+        return new StatsCalculator<>(game, Comparator.<String>naturalOrder());
+    }
+
+    static long id(String name) {
+        return name.charAt(0);
+    }
+
+    static StatsRow<String> score(String player, LocalDate date, int score) {
+        return new StatsRow<>(id(player), player, PuzzleId.ofDate(date), date, new ResultMetric.Score(score, 1000),
+                JSON.createObjectNode());
+    }
+
+    static StatsRow<String> maptap(String player, LocalDate date, int... rounds) {
+        ObjectNode details = JSON.createObjectNode();
+        ArrayNode array = details.putArray("rounds");
+        int total = 0;
+        int[] weights = StatsCalculator.MAPTAP_WEIGHTS;
+        for (int i = 0; i < rounds.length; i++) {
+            array.addObject().put("score", rounds[i]).put("emoji", "🎯");
+            total += rounds[i] * weights[i];
+        }
+        return new StatsRow<>(id(player), player, PuzzleId.ofDate(date), date, new ResultMetric.Score(total, 1000),
+                details);
+    }
+
+    static StatsRow<String> geohistory(String player, LocalDate date, String... symbolsAndTiers) {
+        ObjectNode details = JSON.createObjectNode();
+        ArrayNode array = details.putArray("rounds");
+        for (int i = 0; i < symbolsAndTiers.length; i += 2) {
+            ObjectNode round = array.addObject().put("symbol", symbolsAndTiers[i]);
+            if (symbolsAndTiers[i + 1] == null) {
+                round.putNull("tier");
+            } else {
+                round.put("tier", symbolsAndTiers[i + 1]);
+            }
+        }
+        return new StatsRow<>(id(player), player, PuzzleId.ofDate(date), date, new ResultMetric.Score(500, 1000),
+                details);
+    }
+
+    static StatsRow<String> tradle(String player, int number, Integer attempts, int max) {
+        boolean solved = attempts != null;
+        return new StatsRow<>(id(player), player, PuzzleId.ofNumber(number), EPOCH.plusDays(number - 1L),
+                new ResultMetric.Attempts(solved, solved ? attempts : max, max), JSON.createObjectNode());
+    }
+
+    // --- Boards ------------------------------------------------------------------------------
+
+    @Nested
+    class Boards {
+
+        @Test
+        void tiesShareARankAndTheNextIsSkipped() {
+            Stats.Board<String> board = calculator(MAPTAP).board(List.of(
+                    score("Cy", D1, 800), score("Al", D1, 900), score("Bo", D1, 900), score("Di", D1, 700)));
+            assertThat(board.entries()).extracting(Stats.BoardEntry::player, Stats.BoardEntry::rank,
+                    Stats.BoardEntry::winner).containsExactly(
+                    tuple("Al", 1, true), tuple("Bo", 1, true), tuple("Cy", 3, false), tuple("Di", 4, false));
+            assertThat(board.competitive()).isTrue();
+            assertThat(board.winningMargin()).isZero();
+            assertThat(board.participants()).isEqualTo(4);
+        }
+
+        @Test
+        void aSingleWinnerHasAMarginOverTheBestNonWinner() {
+            Stats.Board<String> board = calculator(MAPTAP).board(List.of(
+                    score("Al", D1, 833), score("Bo", D1, 821), score("Cy", D1, 821)));
+            assertThat(board.winningMargin()).isEqualTo(12);
+            assertThat(board.entries()).extracting(Stats.BoardEntry::rank).containsExactly(1, 2, 2);
+        }
+
+        @Test
+        void aSingleParticipantHasAResultButNoWin() {
+            Stats.Board<String> board = calculator(MAPTAP).board(List.of(score("Al", D1, 990)));
+            assertThat(board.competitive()).isFalse();
+            assertThat(board.winningMargin()).isNull();
+            assertThat(board.entries()).extracting(Stats.BoardEntry::rank, Stats.BoardEntry::winner)
+                    .containsExactly(tuple(1, false));
+        }
+
+        @Test
+        void aTradleEveryoneFailedHasNoWinnerAndIsNotCompetitive() {
+            Stats.Board<String> board = calculator(TRADLE).board(List.of(
+                    tradle("Al", 1700, null, 6), tradle("Bo", 1700, null, 6), tradle("Cy", 1700, null, 6)));
+            assertThat(board.competitive()).isFalse();
+            assertThat(board.winningMargin()).isNull();
+            assertThat(board.entries()).extracting(Stats.BoardEntry::rank, Stats.BoardEntry::winner)
+                    .containsOnly(tuple(1, false));
+            assertThat(board.group().solveRate()).isEqualByComparingTo("0");
+            assertThat(board.group().solvedAverage()).isNull();
+            assertThat(board.group().adjustedAverage()).isEqualByComparingTo("7.0");
+        }
+
+        @Test
+        void solvesRankAboveFailuresWhichAllTieForLast() {
+            Stats.Board<String> board = calculator(TRADLE).board(List.of(
+                    tradle("Cy", 1700, null, 6), tradle("Al", 1700, 4, 6), tradle("Bo", 1700, null, 6)));
+            assertThat(board.entries()).extracting(Stats.BoardEntry::player, Stats.BoardEntry::rank,
+                    Stats.BoardEntry::winner, Stats.BoardEntry::solved).containsExactly(
+                    tuple("Al", 1, true, true), tuple("Bo", 2, false, false), tuple("Cy", 2, false, false));
+            assertThat(board.winningMargin()).isEqualTo(3); // X counts as 7: 7 - 4
+            assertThat(board.group().solveRate()).isEqualByComparingTo("33.3");
+            assertThat(board.group().solvedAverage()).isEqualByComparingTo("4.0");
+            assertThat(board.group().adjustedAverage()).isEqualByComparingTo("6.0");
+        }
+
+        @Test
+        void anyValidMaximumOfAttemptsIsHandled() {
+            // 7/9 solved still beats an X/6 failure, and each failure counts as its own maximum + 1.
+            Stats.Board<String> board = calculator(TRADLE).board(List.of(
+                    tradle("Al", 1700, null, 6), tradle("Bo", 1700, 7, 9), tradle("Cy", 1700, null, 9)));
+            assertThat(board.entries()).extracting(Stats.BoardEntry::player, Stats.BoardEntry::rank)
+                    .containsExactly(tuple("Bo", 1), tuple("Al", 2), tuple("Cy", 2));
+            assertThat(board.winningMargin()).isZero(); // 7 guesses against X/6 counted as 7
+            assertThat(board.group().adjustedAverage()).isEqualByComparingTo("8.0"); // (7 + 7 + 10) / 3
+        }
+
+        @Test
+        void groupAverageAndMedianRoundHalfUp() {
+            Stats.Board<String> board = calculator(MAPTAP).board(List.of(
+                    score("Al", D1, 803), score("Bo", D1, 804), score("Cy", D1, 800), score("Di", D1, 810)));
+            assertThat(board.group().average()).isEqualByComparingTo("804.3"); // 804.25 half-up
+            assertThat(board.group().median()).isEqualByComparingTo("803.5");
+            assertThat(board.group().average().scale()).isEqualTo(1);
+        }
+
+        @Test
+        void theResultIsTheSameWhateverTheInputOrder() {
+            List<StatsRow<String>> rows = new ArrayList<>(List.of(score("Al", D1, 900), score("Bo", D1, 900),
+                    score("Cy", D1, 850), score("Di", D1, 700), score("Ed", D1, 850)));
+            Stats.Board<String> expected = calculator(MAPTAP).board(rows);
+            Random random = new Random(7);
+            for (int i = 0; i < 10; i++) {
+                Collections.shuffle(rows, random);
+                assertThat(calculator(MAPTAP).board(rows)).isEqualTo(expected);
+            }
+            assertThat(expected.entries()).extracting(Stats.BoardEntry::player)
+                    .containsExactly("Al", "Bo", "Cy", "Ed", "Di");
+        }
+    }
+
+    // --- Leaderboards ------------------------------------------------------------------------
+
+    @Nested
+    class Leaderboards {
+
+        @Test
+        void eligibilityFollowsTheAmendedRule() {
+            Stats.EligibilityRule rule = StatsCalculator.ELIGIBILITY;
+            assertThat(StatsCalculator.minPlayed(0, rule)).isZero();
+            assertThat(StatsCalculator.minPlayed(3, rule)).isEqualTo(3);
+            assertThat(StatsCalculator.minPlayed(5, rule)).isEqualTo(5);
+            assertThat(StatsCalculator.minPlayed(20, rule)).isEqualTo(5);
+            assertThat(StatsCalculator.minPlayed(21, rule)).isEqualTo(6); // ceil(5.25)
+            assertThat(StatsCalculator.minPlayed(100, rule)).isEqualTo(25);
+        }
+
+        @Test
+        void winsCountOnlyCompetitivePuzzlesAndMissedPuzzlesNeverCountAgainst() {
+            List<StatsRow<String>> rows = new ArrayList<>();
+            // Day 1: Al beats Bo. Day 2: Al and Bo tie. Day 3: Al alone (not competitive).
+            // Day 4: Bo beats Cy (Al missed it). Days 5-6: Bo alone.
+            rows.add(score("Al", D1, 900));
+            rows.add(score("Bo", D1, 800));
+            rows.add(score("Al", D1.plusDays(1), 850));
+            rows.add(score("Bo", D1.plusDays(1), 850));
+            rows.add(score("Al", D1.plusDays(2), 999));
+            rows.add(score("Bo", D1.plusDays(3), 700));
+            rows.add(score("Cy", D1.plusDays(3), 600));
+            rows.add(score("Bo", D1.plusDays(4), 700));
+            rows.add(score("Bo", D1.plusDays(5), 700));
+            Stats.Leaderboard<String> board = calculator(MAPTAP).leaderboard(rows, rows, D1.plusDays(5), null, null);
+
+            assertThat(board.available()).isEqualTo(6);
+            assertThat(board.minPlayed()).isEqualTo(5);
+            Stats.LeaderboardEntry<String> al = entry(board, "Al");
+            assertThat(al.played()).isEqualTo(3);
+            assertThat(al.wins()).isEqualTo(2);
+            assertThat(al.competitivePlayed()).isEqualTo(2);
+            assertThat(al.winPercent()).isEqualByComparingTo("100.0");
+            assertThat(al.eligible()).isFalse();
+            assertThat(al.rank()).isNull();
+            Stats.LeaderboardEntry<String> bo = entry(board, "Bo");
+            assertThat(bo.wins()).isEqualTo(2); // the tie and day 4
+            assertThat(bo.competitivePlayed()).isEqualTo(3);
+            assertThat(bo.winPercent()).isEqualByComparingTo("66.7");
+            assertThat(bo.eligible()).isTrue();
+            assertThat(bo.rank()).isEqualTo(1);
+            Stats.LeaderboardEntry<String> cy = entry(board, "Cy");
+            assertThat(cy.winPercent()).isEqualByComparingTo("0.0");
+            // Eligible first, then the ineligible by games played.
+            assertThat(board.players()).extracting(Stats.LeaderboardEntry::player).containsExactly("Bo", "Al", "Cy");
+        }
+
+        @Test
+        void eligiblePlayersWithTheSameAverageShareARank() {
+            List<StatsRow<String>> rows = new ArrayList<>();
+            for (int day = 0; day < 5; day++) {
+                rows.add(score("Al", D1.plusDays(day), 800));
+                rows.add(score("Bo", D1.plusDays(day), 800));
+                rows.add(score("Cy", D1.plusDays(day), 700));
+            }
+            Stats.Leaderboard<String> board = calculator(MAPTAP).leaderboard(rows, rows, D1, null, null);
+            assertThat(board.players()).extracting(Stats.LeaderboardEntry::player, Stats.LeaderboardEntry::rank)
+                    .containsExactly(tuple("Al", 1), tuple("Bo", 1), tuple("Cy", 3));
+            assertThat(entry(board, "Al").winPercent()).isEqualByComparingTo("100.0");
+        }
+
+        @Test
+        void tradleAveragesAreFailureAdjustedAndLowerIsBetter() {
+            List<StatsRow<String>> rows = new ArrayList<>();
+            for (int i = 0; i < 5; i++) {
+                rows.add(tradle("Al", 1700 + i, 3, 6));
+                rows.add(tradle("Bo", 1700 + i, i == 0 ? null : 2, 6));
+            }
+            Stats.Leaderboard<String> board = calculator(TRADLE).leaderboard(rows, rows, EPOCH.plusDays(1704), null, null);
+            Stats.LeaderboardEntry<String> al = entry(board, "Al");
+            Stats.LeaderboardEntry<String> bo = entry(board, "Bo");
+            assertThat(al.average()).isEqualByComparingTo("3.0");
+            assertThat(bo.average()).isEqualByComparingTo("3.0"); // (7 + 2 × 4) / 5
+            assertThat(board.players()).extracting(Stats.LeaderboardEntry::rank).containsExactly(1, 1);
+            assertThat(bo.best()).isEqualTo(new Stats.Best(2, 4));
+            assertThat(bo.attempts().failed()).isEqualTo(1);
+            assertThat(bo.attempts().solveRate()).isEqualByComparingTo("80.0");
+            assertThat(bo.attempts().solvedAverage()).isEqualByComparingTo("2.0");
+            assertThat(bo.attempts().distribution()).extracting(Stats.Count::key, Stats.Count::count).containsExactly(
+                    tuple("1", 0), tuple("2", 4), tuple("3", 0), tuple("4", 0), tuple("5", 0), tuple("6", 0),
+                    tuple("X", 1));
+            assertThat(bo.wins()).isEqualTo(4);
+            assertThat(al.wins()).isEqualTo(1); // the puzzle Bo failed
+        }
+
+        @Test
+        void aPlayerWhoNeverSolvedHasNoPersonalBest() {
+            List<StatsRow<String>> rows = List.of(tradle("Al", 1700, null, 6));
+            assertThat(entry(calculator(TRADLE).leaderboard(rows, rows, EPOCH, null, null), "Al").best()).isNull();
+        }
+
+        @Test
+        void recentFormIsTheLastTenResultsAgainstTheOverallMean() {
+            List<StatsRow<String>> rows = new ArrayList<>();
+            for (int day = 0; day < 12; day++) {
+                rows.add(score("Al", D1.plusDays(day), day < 2 ? 0 : 900));
+            }
+            Stats.Form form = entry(calculator(MAPTAP).leaderboard(rows, rows, D1, null, null), "Al").form();
+            assertThat(form.results()).isEqualTo(10);
+            assertThat(form.recent()).isEqualByComparingTo("900.0");
+            assertThat(form.overall()).isEqualByComparingTo("750.0");
+        }
+
+        @Test
+        void personalBestCountsHowOftenItWasReached() {
+            List<StatsRow<String>> rows = List.of(score("Al", D1, 950), score("Al", D1.plusDays(1), 950),
+                    score("Al", D1.plusDays(2), 900));
+            assertThat(entry(calculator(MAPTAP).leaderboard(rows, rows, D1, null, null), "Al").best())
+                    .isEqualTo(new Stats.Best(950, 2));
+        }
+    }
+
+    // --- Streaks -----------------------------------------------------------------------------
+
+    @Nested
+    class Streaks {
+
+        @Test
+        void aMissedPuzzleBreaksTheParticipationStreak() {
+            List<StatsRow<String>> rows = List.of(score("Al", D1, 1), score("Al", D1.plusDays(1), 1),
+                    score("Al", D1.plusDays(2), 1), score("Al", D1.plusDays(4), 1), score("Al", D1.plusDays(5), 1));
+            assertThat(StatsCalculator.longestRun(rows, false)).isEqualTo(3);
+            assertThat(StatsCalculator.currentRun(rows, false, D1.plusDays(5))).isEqualTo(2);
+            assertThat(StatsCalculator.currentRun(rows, false, D1.plusDays(6))).isEqualTo(2); // yesterday's still counts
+            assertThat(StatsCalculator.currentRun(rows, false, D1.plusDays(7))).isZero();
+        }
+
+        @Test
+        void aPuzzleDatedTomorrowInNewYorkKeepsTheStreakCurrent() {
+            // A Berlin MapTap, or a UTC Tradle day, can already be the next New York date.
+            List<StatsRow<String>> rows = List.of(score("Al", D1, 1), score("Al", D1.plusDays(1), 1));
+            assertThat(StatsCalculator.currentRun(rows, false, D1)).isEqualTo(2);
+        }
+
+        @Test
+        void aFailureBreaksTheSolveStreakButNotParticipation() {
+            List<StatsRow<String>> rows = List.of(tradle("Al", 1700, 3, 6), tradle("Al", 1701, 4, 6),
+                    tradle("Al", 1702, null, 6), tradle("Al", 1703, 2, 6));
+            LocalDate today = EPOCH.plusDays(1702);
+            assertThat(StatsCalculator.longestRun(rows, false)).isEqualTo(4);
+            assertThat(StatsCalculator.longestRun(rows, true)).isEqualTo(2);
+            assertThat(StatsCalculator.currentRun(rows, true, today)).isEqualTo(1);
+            assertThat(StatsCalculator.currentRun(rows.subList(0, 3), true, today)).isZero();
+        }
+
+        @Test
+        void aNumberGameWithoutAnEpochHasNoCurrentStreak() {
+            StatsRow<String> undated = new StatsRow<>(1, "Al", PuzzleId.ofNumber(5), null,
+                    new ResultMetric.Attempts(true, 2, 6), JSON.createObjectNode());
+            assertThat(StatsCalculator.currentRun(List.of(undated), false, D1)).isNull();
+            assertThat(StatsCalculator.longestRun(List.of(undated), false)).isEqualTo(1);
+        }
+
+        @Test
+        void currentStreaksUseTheWholeHistoryAndLongestUsesTheRange() {
+            List<StatsRow<String>> all = new ArrayList<>();
+            for (int day = 0; day < 6; day++) {
+                all.add(score("Al", D1.plusDays(day), 500));
+            }
+            List<StatsRow<String>> range = all.subList(4, 6);
+            Stats.Streak streak = entry(calculator(MAPTAP).leaderboard(range, all, D1.plusDays(5), D1.plusDays(4),
+                    D1.plusDays(5)), "Al").streak();
+            assertThat(streak.current()).isEqualTo(6);
+            assertThat(streak.longest()).isEqualTo(2);
+        }
+    }
+
+    // --- Lists, history and breakdowns -------------------------------------------------------
+
+    @Nested
+    class Breakdowns {
+
+        @Test
+        void difficultyRatesOnlyPuzzlesWithAtLeastThreeParticipants() {
+            List<StatsRow<String>> rows = new ArrayList<>();
+            rows.addAll(List.of(score("Al", D1, 900), score("Bo", D1, 900), score("Cy", D1, 900)));
+            LocalDate hard = D1.plusDays(1);
+            rows.addAll(List.of(score("Al", hard, 300), score("Bo", hard, 400), score("Cy", hard, 500)));
+            LocalDate pair = D1.plusDays(2);
+            rows.addAll(List.of(score("Al", pair, 100), score("Bo", pair, 100)));
+            Stats.PuzzleList<String> list = calculator(MAPTAP).puzzles(rows, null, null);
+            assertThat(list.puzzles()).extracting(Stats.PuzzleSummary::puzzleKey, Stats.PuzzleSummary::difficultyRated)
+                    .containsExactly(tuple("2026-11-01", true), tuple("2026-11-02", true), tuple("2026-11-03", false));
+            assertThat(list.hardest()).containsExactly("2026-11-02", "2026-11-01");
+            assertThat(list.easiest()).containsExactly("2026-11-01", "2026-11-02");
+            assertThat(list.puzzles().get(0).winners()).containsExactly("Al", "Bo", "Cy");
+        }
+
+        @Test
+        void tradleDifficultyUsesTheSolveRate() {
+            List<StatsRow<String>> rows = List.of(
+                    tradle("Al", 1700, 2, 6), tradle("Bo", 1700, 3, 6), tradle("Cy", 1700, null, 6),
+                    tradle("Al", 1701, 5, 6), tradle("Bo", 1701, null, 6), tradle("Cy", 1701, null, 6));
+            Stats.PuzzleList<String> list = calculator(TRADLE).puzzles(rows, null, null);
+            assertThat(list.hardest()).containsExactly("1701", "1700");
+            assertThat(list.puzzles().get(0).solveRate()).isEqualByComparingTo("66.7");
+        }
+
+        @Test
+        void historyHasRanksAndARollingAverage() {
+            List<StatsRow<String>> rows = new ArrayList<>();
+            for (int day = 0; day < 9; day++) {
+                rows.add(score("Al", D1.plusDays(day), 100 * (day + 1)));
+                rows.add(score("Bo", D1.plusDays(day), 450));
+            }
+            Stats.History<String> history = calculator(MAPTAP).history(rows, id("Al"), "Al", null, null);
+            assertThat(history.points()).hasSize(9);
+            assertThat(history.points().get(0)).extracting(Stats.HistoryPoint::rank, Stats.HistoryPoint::winner,
+                    Stats.HistoryPoint::participants).containsExactly(2, false, 2);
+            assertThat(history.points().get(8).winner()).isTrue();
+            assertThat(history.points().get(1).rollingAverage()).isEqualByComparingTo("150.0");
+            assertThat(history.points().get(8).rollingAverage()).isEqualByComparingTo("600.0"); // days 3-9
+        }
+
+        @Test
+        void mapTapRoundsUseTheRoundScoresAndWeights() {
+            List<StatsRow<String>> rows = List.of(maptap("Al", D1, 100, 90, 80, 70, 100),
+                    maptap("Bo", D1, 100, 50, 60, 100, 0));
+            Stats.MapTapRounds<String> rounds = calculator(MAPTAP).breakdown(rows, null, null).maptap();
+            assertThat(rounds.rounds()).extracting(Stats.MapTapRound::round, Stats.MapTapRound::weight,
+                    Stats.MapTapRound::perfect).containsExactly(tuple(1, 1, 2), tuple(2, 1, 0), tuple(3, 2, 0),
+                    tuple(4, 3, 1), tuple(5, 3, 1));
+            assertThat(rounds.rounds().get(1).average()).isEqualByComparingTo("70.0");
+            assertThat(rounds.rounds().get(4).averageWeightedLoss()).isEqualByComparingTo("150.0"); // (0 + 300) / 2
+            assertThat(rounds.players()).extracting(Stats.PlayerRounds::player).containsExactly("Al", "Bo");
+            assertThat(rounds.players().get(1).averages().get(3)).isEqualByComparingTo("100.0");
+        }
+
+        @Test
+        void geoHistoryCountsSymbolsAndTiersWithoutInventingValues() {
+            List<StatsRow<String>> rows = List.of(
+                    geohistory("Al", D1, "🟢", "great", "📜", "perfect", "🟡", "ballpark", "🔴", "off", "❓", null),
+                    geohistory("Bo", D1, "🟢", "great", "🟢", "great", "🟡", "ballpark", "🔴", "off", "🔴", "off"));
+            Stats.GeoHistorySymbols symbols = calculator(GEOHISTORY).breakdown(rows, null, null).geohistory();
+            assertThat(symbols.symbols()).extracting(Stats.Count::key, Stats.Count::count).containsExactly(
+                    // Most frequent first, then by code point (U+1F534 before U+1F7E2).
+                    tuple("🔴", 3), tuple("🟢", 3), tuple("🟡", 2), tuple("❓", 1), tuple("📜", 1));
+            assertThat(symbols.tiers()).extracting(Stats.Count::key, Stats.Count::count).containsExactly(
+                    tuple("perfect", 1), tuple("great", 3), tuple("ballpark", 2), tuple("off", 3), tuple("zero", 0),
+                    tuple("unknown", 1));
+            assertThat(symbols.rounds()).hasSize(5);
+            assertThat(symbols.rounds().get(4).tiers()).extracting(Stats.Count::key, Stats.Count::count)
+                    .contains(tuple("unknown", 1), tuple("off", 1));
+        }
+
+        @Test
+        void tradleDistributionCoversTheLargestMaximumSeen() {
+            List<StatsRow<String>> rows = List.of(tradle("Al", 1700, 1, 6), tradle("Bo", 1700, 8, 8),
+                    tradle("Cy", 1700, null, 6));
+            Stats.AttemptsStats attempts = calculator(TRADLE).breakdown(rows, null, null).attempts();
+            assertThat(attempts.distribution()).extracting(Stats.Count::key).containsExactly(
+                    "1", "2", "3", "4", "5", "6", "7", "8", "X");
+            assertThat(attempts.firstGuessSolves()).isEqualTo(1);
+            assertThat(attempts.failed()).isEqualTo(1);
+            assertThat(attempts.solveStreak()).isNull();
+        }
+
+        @Test
+        void anEmptyRangeHasAnEmptyBreakdown() {
+            Stats.Breakdown<String> breakdown = calculator(MAPTAP).breakdown(List.of(), D1, D1);
+            assertThat(breakdown.results()).isZero();
+            assertThat(breakdown.maptap()).isNull();
+        }
+    }
+
+    static Stats.LeaderboardEntry<String> entry(Stats.Leaderboard<String> board, String player) {
+        return board.players().stream().filter(e -> e.player().equals(player)).findFirst().orElseThrow();
+    }
+}
