@@ -1,10 +1,13 @@
 package com.jake.api.games;
 
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Future;
 
 import javax.sql.DataSource;
 
@@ -13,8 +16,16 @@ import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jake.api.model.games.NewGameMessage;
+import com.jake.api.model.games.NewGameResult;
+import com.jake.api.model.games.PuzzleId;
+import com.jake.api.model.games.ResultMetric;
 import com.zaxxer.hikari.HikariDataSource;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -78,6 +89,58 @@ final class GamesTestData {
         assertThatThrownBy(statement::run)
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining(constraint);
+    }
+
+    /**
+     * Waits (bounded) until some session of the test database is blocked on a lock, and checks
+     * that {@code waiter} is still running: the evidence that it is waiting for another
+     * transaction rather than finished or failed.
+     */
+    static void awaitLockWait(JdbcTemplate jdbc, Future<?> waiter, Duration timeout) throws InterruptedException {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (System.nanoTime() < deadline) {
+            assertThat(waiter.isDone()).as("the second transaction finished instead of waiting").isFalse();
+            Integer waiting = jdbc.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity
+                    WHERE datname = current_database() AND wait_event_type = 'Lock'""", Integer.class);
+            if (waiting != null && waiting > 0) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("No session blocked on a lock within " + timeout);
+    }
+
+    // --- Repository inputs (synthetic) ------------------------------------------------------
+
+    /** Parses test JSON. Test input only; the repositories use Spring's ObjectMapper. */
+    static JsonNode json(String text) {
+        try {
+            return new ObjectMapper().readTree(text);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException(e);
+        }
+    }
+
+    static NewGameMessage newMessage(long messageId, long channelId, long playerId, OffsetDateTime postedAt) {
+        return new NewGameMessage(messageId, channelId, playerId, postedAt.toInstant(), null, List.of(), "0.1.0");
+    }
+
+    static NewGameResult newMapTap(long messageId, long playerId, LocalDate date, int score) {
+        return new NewGameResult(messageId, playerId, "maptap", PuzzleId.ofDate(date), 0,
+                new ResultMetric.Score(score, 1000), json(MAPTAP_DETAILS), "maptap/1");
+    }
+
+    static NewGameResult newGeoHistory(long messageId, long playerId, LocalDate date, int score) {
+        return new NewGameResult(messageId, playerId, "geohistory", PuzzleId.ofDate(date), 0,
+                new ResultMetric.Score(score, 1000), json(GEOHISTORY_DETAILS), "geohistory/1");
+    }
+
+    /** A Tradle result out of 6; a failure records all 6 attempts. */
+    static NewGameResult newTradle(long messageId, long playerId, int number, boolean solved, int attempts) {
+        return new NewGameResult(messageId, playerId, "tradle", PuzzleId.ofNumber(number), 0,
+                new ResultMetric.Attempts(solved, attempts, 6),
+                json(ResultRow.tradle(messageId, playerId, number, solved, attempts).details()), "tradle/1");
     }
 
     // --- Inserts ---------------------------------------------------------------------------

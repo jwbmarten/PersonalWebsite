@@ -219,6 +219,12 @@ Full details, the real-format notes, and the test matrix are in the private repo
 
 Statistics are computed on read, with no caches or materialized views.
 
+**Java persistence (Phase 4a.1 Checkpoint C, [`decisions.md`](decisions.md) D25):**
+- Records in `com.jake.api.model.games` and six focused `NamedParameterJdbcTemplate` repositories in `com.jake.api.repo.games`, all with explicit SQL.
+- `puzzle_key` is always generated from a typed date or number identity. Challenge games have no Java support yet.
+- A result upsert clears `retained_at` and `removed_at` but keeps exclusions and tombstones, so a refreshed result can still be inactive.
+- The repositories are building blocks. The reconciliation rules in §7 are implemented by the Phase 4a.2 service, in one transaction per message.
+
 **Not stored (D4):**
 - Message bodies, commentary, matched raw text, and unrelated messages.
 - Discord display names. Recaps use mentions instead.

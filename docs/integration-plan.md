@@ -206,7 +206,8 @@ Phase 4a is split into five checkpoints. Each one ends at a review, and each com
 - **Internal checkpoints:**
   - **A:** documentation sync and the test foundation (complete 2026-12-03).
   - **B:** the V4 migration and its tests (complete 2026-12-03: reviewed, approved and committed; not yet applied to pwDEV). The schema clarifications are D24.
-  - **C:** the persistence layer and its tests.
+  - **C:** the persistence layer and its tests (complete 2026-12-03: reviewed, approved and committed). The decisions are D25.
+  - Completing C does **not** authorize applying V4 to pwDEV. That still needs its own authorization at the 4a.1 final verification checkpoint (below).
 - **Applying V4 to pwDEV needs its own authorization.** Approving or committing V4 does not authorize applying it to pwDEV.
   - Rebuilding `site_api` (`docker compose up -d --build`) applies every new migration to pwDEV.
   - So `site_api` is not rebuilt, or restarted in any way that applies V4, until the owner explicitly authorizes it during the 4a.1 final verification checkpoint.
@@ -233,7 +234,16 @@ Phase 4a is split into five checkpoints. Each one ends at a review, and each com
     - raw text, commentary and Memorycard's local-only `detail` are never accepted;
     - processing-failure codes are codes only.
   - **Public names:** the owner's player endpoint normalizes and validates them, for example NFC and Unicode whitespace trimming. The database rejects only ASCII whitespace and the no-break space at either end.
-- **Reconciliation:** transactional whole-message reconciliation (R1–R8, including the amendments for confirmed sets and several puzzles of one game).
+- **Reconciliation:** transactional whole-message reconciliation (R1–R8, including the amendments for confirmed sets and several puzzles of one game), built on the Checkpoint C repositories (D25). Requirements carried over from D25:
+  - **One transaction per message:** lock the message (`findByIdForUpdate`), then apply the stale guard against the locked `revision_at`.
+  - **Run under READ COMMITTED**, which player creation assumes.
+  - **Deadlocks and serialization failures:** the consistent lock order reduces deadlock risk but does not rule deadlocks out, so these failures need handling, for example a bounded retry of the whole message.
+  - **The tombstone race:** a deletion can commit while the same message is being reconciled. Resolve how deletion events, ingestion outcomes and confirmation reactions interact; the counted view's suppression alone does not make the response correct.
+  - **Timestamps:** DB `now()` is the transaction start time. Never use it for precedence or stale-revision decisions.
+  - **Revision precision:** PostgreSQL stores microseconds. Stale-guard comparisons must use the stored precision.
+  - **Privacy-safe logging:** errors are logged with sanitized diagnostics only, without payloads, message content or Discord user IDs.
+    - Java records' generated `toString()` prints every field, so persistence records and request DTOs are never logged wholesale.
+    - JDBC/PostgreSQL exceptions and their nested causes can contain database values, so raw database exception messages and exception chains that may hold private data are not logged indiscriminately.
 - **Tests:** MockMvc for authentication, validation and the absence of IDs; Testcontainers for R1–R8, idempotency and tombstones.
 
 #### 4a.3 Memorycard API client, live events and reactions
