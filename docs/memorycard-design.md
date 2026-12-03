@@ -339,6 +339,55 @@ An X/6 failure is a valid result and is confirmed.
 | `POST /results/{id}/exclude` | Manual exclusion (R7) |
 | `GET /status` | Per-channel checkpoint (the newest processed message), the newest stored result (a separate marker), open failures, needs-review count, totals |
 
+### 8.1 As built (Milestone 1, 2026-12-03)
+
+The direction above holds, with these specifics and deviations. Code: `com.jake.api.memorycard`. Decisions: D26–D28.
+
+**Security, in three layers:**
+- **Token filter** on `/internal/**`, matched case-insensitively and with repeated slashes collapsed. An unset token, or one shorter than 32 characters, disables the API: every path answers 404. A missing or wrong token gets 401 with `WWW-Authenticate: Bearer` and no detail.
+- **Proxied requests are refused:** a request carrying `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded`, `CF-Connecting-IP` or `CF-Ray` gets 404, even with a valid token. Caddy always adds `X-Forwarded-For`, so a request routed through Caddy can never reach these endpoints, whatever the path encoding. Memorycard calls the API directly and sends none of them.
+- **Caddy** answers 404 for `/api/internal*` before proxying `/api/*`. `scripts/check-caddy-internal-block.sh` runs a throwaway Caddy with the repository Caddyfile and checks 13 path variants (case, encoding, dot and double-slash forms).
+- **Compose:** `docker-compose.yml` passes `MEMORYCARD_INGEST_TOKEN` (empty means disabled, production's state until Phase 8). The dev-only `docker-compose.override.yml` publishes `127.0.0.1:8080` so that the bot can run on the host; the merged production configuration publishes no port.
+
+**Conventions:**
+- Discord IDs are decimal strings of positive 64-bit values (`invalid_id`, 400, otherwise).
+- Instants are ISO-8601 UTC. Memorycard sends microseconds; the server truncates to microseconds before comparing or storing (D27).
+- Requests are read strictly: unknown properties (such as `detail`, `text` or `content`), type coercion, duplicate keys and trailing data are all a 400 `malformed_request`. Error bodies are `{"error": code, "message": fixed text}` and never echo the input.
+- `PUT /messages` takes an optional `force` (for a frozen channel); each outcome carries `react` (D27).
+
+**Endpoints** (all under `/internal/memorycard`):
+
+| Endpoint | Notes |
+| --- | --- |
+| `PUT /messages` | At most 100 messages and 1 MiB; one transaction per message, with a bounded retry (3 attempts) on deadlocks and lock failures |
+| `POST /messages/deletions` | `{channelId, messageIds, observedAt, force}`; outcome per ID: `deleted`, `already_deleted`, `not_stored` or `channel_mismatch` |
+| `GET /messages?channelId&afterId&beforeId&limit` | Stored, undeleted messages strictly between the bounds, oldest first (limit 1–1000, default 500): revision, the three game sets, needs-review and `react` |
+| `GET /messages/{id}` | Owner diagnostics: issues, results with their IDs (for exclusion) and the game sets. No content exists to return. |
+| `GET /games` | The catalog plus the reason codes the server accepts (`errors`, `warnings`, `rejections`). Memorycard refuses to go live if they do not cover every code its parsers emit. |
+| `GET /channels`, `GET /channels/{id}` | Configuration and checkpoint |
+| `PUT /channels/{id}` | Insert-only registration `{role, windowStart, windowEnd, reactionsSince}`; `role_conflict` (409) if registered with another role, otherwise unchanged (`created: false`) |
+| `PUT /channels/{id}/checkpoint` | Monotonic unless `force` (`checkpoint_regression`, 409) |
+| `PUT /channels/{id}/reactions-since`, `POST /channels/{id}/freeze` | `null` clears `reactions_since`; freezing keeps the first time |
+| `GET /players`, `PUT /players/{discordUserId}` | Visibility, public name (NFC, Unicode-trimmed, 1–40 code points, no control or format characters except ZWJ) and slug (`slug_taken`, 409) |
+| `POST /results/{id}/exclude` `{reason}`, `POST /results/{id}/include` | R7; the first exclusion time is kept |
+| `POST /failures`, `GET /failures?open=true` | The failure ledger (codes only); 5 or more attempts is flagged as needing attention |
+| `GET /status` | Per channel: checkpoint, newest result's message, messages, needs-review, `reactions_since`, freeze; totals and failures |
+
+**Validation** (`ResultValidator`): every problem with a result is a **rejection** with a reason code (R4), never a database error:
+- **Catalog and metrics:** `unknown_game`, `game_inactive`, `invalid_puzzle`, `puzzle_number_out_of_range` (Tradle #0), `puzzle_date_in_future` (after the UTC posting date + 1), `metric_mismatch`, `score_out_of_range`, `attempts_out_of_range` (Tradle `maxAttempts` 1–9), `invalid_parser_version`.
+- **`invalid_details`:** MapTap is exactly 5 `{score 0–100, emoji}`; GeoHistory exactly 5 `{symbol, tier}` with a known tier or null; Tradle has one row per attempt of exactly 5 squares (🟩🟨⬜⬛, variation selectors ignored); no extra keys; at most 3,072 bytes. An emoji or symbol is 1–16 code points with no letters, digits, whitespace, control or private-use characters, so it cannot carry text.
+- **Issues and warnings:** an issue is exactly `{game, position, severity: "error", reason}` and a warning is a code. Every code must be one the parsers can emit (the contract test keeps both repositories in step).
+
+**Per-message errors** (status `error`; the rest of the batch continues): `invalid_message` and `unknown_reason_code` (always a Memorycard bug), `channel_not_registered`, `channel_frozen`, `outside_channel_window`, `message_conflict`, `internal_error`, and the retryable `lock_conflict`.
+
+**HTTP errors:** 400 for a structurally broken request; 401; 404 (disabled, proxied, or an unknown resource); 409 for conflicts (role, slug, checkpoint, a deletion in a frozen channel); 413 for more than 100 messages or 1 MiB; 503 when the database is unreachable. Memorycard retries 5xx and connection failures after 2, 8 and 30 seconds, and never retries a 4xx.
+
+**Deviations from the direction above:**
+- **A frozen channel is a per-message error** (`channel_frozen`) in `PUT /messages`, not a 409 for the whole batch, so one frozen message cannot block the others. Deletions in a frozen channel still answer 409.
+- **A 400 batch is split by Memorycard** into single messages; a single message the server refuses is recorded in the failure ledger as `api_<code>`. In practice content problems are per-message errors, so a 400 means a structural bug.
+- **`ignored` carries `revisionAt` and `react`** like the other statuses; its game sets are empty.
+- **Logging:** message IDs, statuses, reason codes, exception classes and SQLStates only. Records, payloads, user IDs and database exception messages are never logged; tests check this.
+
 ## 9. Public API (`/api/games/**`)
 
 The API is served by Spring at `/games/**` with `Cache-Control: no-cache`. The dashboard route is **`/memorycard`**.

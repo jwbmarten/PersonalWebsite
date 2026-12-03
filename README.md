@@ -7,7 +7,7 @@ Personal portfolio and recommendation/analytics site, hosted on a Raspberry Pi v
 | Path | Purpose |
 | --- | --- |
 | `client/` | React/Vite frontend. `npm run build` writes `client/dist`, which Caddy serves. |
-| `services/api/` | Spring Boot API (Maven wrapper, `Dockerfile`). Flyway migrations in `src/main/resources/db/migration/`. V4 adds the Memorycard games schema; its JDBC persistence layer is in `model.games` and `repo.games` (no games endpoints yet). |
+| `services/api/` | Spring Boot API (Maven wrapper, `Dockerfile`). Flyway migrations in `src/main/resources/db/migration/`. V4 adds the Memorycard games schema; its JDBC persistence layer is in `model.games` and `repo.games`. The token-protected internal Memorycard API is in `memorycard` (`/internal/memorycard/**`, never served through Caddy; disabled unless `MEMORYCARD_INGEST_TOKEN` is set). No public games endpoints yet. |
 | `caddy/Caddyfile` | Serves `/srv` (= `client/dist`) as a SPA; `handle_path /api/*` strips `/api` and proxies to `site_api:8080`. |
 | `docker-compose.yml` | Base services: `caddy`, `site_api`, `postgres`. |
 | `docker-compose.override.yml` | Local development only (loaded automatically by plain `docker compose`). Publishes Postgres on 5432. |

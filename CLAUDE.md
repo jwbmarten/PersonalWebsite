@@ -26,6 +26,7 @@
 ## Backend and infrastructure notes
 
 - Spring controllers map routes without the `/api` prefix (`/ping`, `/uptime`, `/track`, `/randomSong`, `/randomMovie`, `/stats/*`, `/system/*`). Actuator exposes only `/actuator/health` (via Caddy: `/api/actuator/health`), which is the readiness check.
+- `/internal/memorycard/**` is Memorycard's internal API: bearer token `MEMORYCARD_INGEST_TOKEN` (unset or under 32 characters means 404), refused when proxy headers are present, and blocked in Caddy. Never route it publicly; check with `bash scripts/check-caddy-internal-block.sh` after any Caddyfile change. Never log its request records or database exception messages.
 - `application.properties` contains only the app name; all datasource settings come from Compose environment variables. There are no profile-specific properties files, so `SPRING_PROFILES_ACTIVE` currently changes nothing.
 - `/track` stores path, `CF-IPCountry`, `CF-Connecting-IP`, referrer, user agent and Cloudflare ray in `page_views`; locally those headers are absent. Stats endpoints must never return IPs.
 - System metrics are sampled every 30 s into an in-memory buffer (120 samples) from `/sys/class/thermal` and `/proc/meminfo`; history resets on restart.

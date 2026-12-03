@@ -25,7 +25,8 @@ For visual changes, keep the previous `.baseline/screenshots/` by copying the fo
 
 - `flyway_schema_history` lists every migration as successful, and the checksums of earlier versions are unchanged.
 - Existing website data is unchanged. Compare aggregate fingerprints taken before and after the migration, inside a read-only transaction: per table, `count(*)`, `max(id)` and `md5(string_agg(md5(t::text), '' ORDER BY id))`. For `page_views`, bound the query by the earlier `max(id)` and report newer rows only as path counts. Never select IPs, user agents, referrers or whole rows.
-- Until 4a.2/4b add them, `/api/games*`, `/api/internal/*` and actuator paths other than `health` return 404 through Caddy.
+- Until 4b adds them, `/api/games*` and actuator paths other than `health` return 404 through Caddy.
+- `/api/internal/*` always returns 404 through Caddy, including path variants: `bash scripts/check-caddy-internal-block.sh` (a throwaway Caddy with the repository Caddyfile; it never touches the running stack).
 
 ## Manual
 
