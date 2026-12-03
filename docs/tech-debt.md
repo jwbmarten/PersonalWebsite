@@ -44,7 +44,6 @@ None of these block local development. **All of them must be done, or explicitly
 | No `prefers-reduced-motion` handling | Motion fades, marquee, nav animations | Required by the new design system (Phase 5/6). |
 | Single 1.1 MB JS bundle | No route-level code splitting; Recharts ships on every page | Route `lazy()` for chart pages (Phase 5 prep, decision 10). |
 | Touch devices get no chart tooltips | `MetricChart`/`SiteStats` set `pointerEvents: none` on coarse pointers (the scroll fix) | Keep the scroll fix. Consider tap-friendly alternatives during the redesign. |
-| Backend tests need the live dev database | The only test is `ApiApplicationTests.contextLoads` against `pwDEV` | Testcontainers in Phase 4 (decision 8). |
 | Limited frontend tests | Pure helpers are tested with Node's built-in runner (`npm test`, no dependencies). There are no component or browser tests. | Vitest or Testing Library only if approved (decision 10). The screenshot and smoke scripts cover integration. |
 | Invisible Home nav still intercepts clicks | `Home.tsx`: the nav fades to opacity 0 but stays fixed at `z-50` | Fix in the shell redesign (Phase 6). |
 | Mobile nav focuses the hamburger on every page load | `NavBar.tsx` lines 59–66 (the close-focus effect runs on mount) | Phase 6. |
@@ -58,6 +57,7 @@ None of these block local development. **All of them must be done, or explicitly
 | API image: no `.dockerignore`, no Maven dependency cache layer, runs as root | Slow QEMU builds; harden later. |
 | No Compose healthchecks | The API relies on `restart: unless-stopped` while Postgres starts. |
 | Dead code and assets | `MovieRecCard`, `NameCard`, `ProgrammingLogos`, unused CSS (`.btn`, `.typing`), unused fonts and images in `src/assets`, `Projects` placeholder (decision 12). |
+| Testcontainers version override | `services/api/pom.xml` pins `testcontainers.version` to 1.21.4, because the 1.21.3 managed by Spring Boot 3.5.6 cannot talk to Docker Engine 29+. | Remove the override when Spring Boot is upgraded to 3.5.9 or later, which manages 1.21.4 itself. Not a reason to upgrade on its own. |
 | Pre-existing lint problems (12 errors, 2 warnings) | Listed in [`baseline.md`](baseline.md). Fix opportunistically when touching those files; don't add new ones. |
 | `esbuild` postinstall not run by npm 11 (`allowScripts` warning) | Builds work. If it ever breaks, review it with `npm install-scripts ls`. |
 | Production `client/dist` may still contain old `*:Zone.Identifier` files from earlier deploys | Check, and optionally remove by hand, during a deploy; the deploy script never deletes remote files. |
@@ -67,6 +67,7 @@ None of these block local development. **All of them must be done, or explicitly
 
 | Date | Issue | Fix |
 | --- | --- | --- |
+| 2026-12-03 | Backend tests needed the live dev database: `ApiApplicationTests.contextLoads` ran Flyway against pwDEV | Testcontainers PostgreSQL (decision 8). The full `./mvnw test` uses a disposable container, and `@ServiceConnection` overrides any `SPRING_DATASOURCE_*` setting. Controller tests stay database- and Docker-free. |
 | 2026-12-02 | `/stats` "Visits per day" labeled each day as the previous date west of UTC. The blog post date had the same bug. | `formatCalendarDate` in `client/src/lib/dates.ts` formats calendar dates in UTC. Tests: `client/tests/dates.test.ts`. |
 | 2026-12-02 | `/status` charts showed UTC times labeled as local time | `SystemMetricSample.timestamp` is now an `Instant` (serialized `...Z`, millisecond precision). The frontend `parseInstant` also treats legacy zone-less values as UTC, so either half of the fix works on its own. Tests: `SystemMetricsControllerTest` and the frontend date tests. |
 | 2026-12-02 | `/stats/traffic-by-day` bucketed by the JVM/session timezone (UTC in the container, America/New_York in local `./mvnw test`) | Explicit `at time zone 'UTC'` in the SQL. Test: `StatsControllerTest`. |

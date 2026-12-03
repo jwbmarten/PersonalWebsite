@@ -28,6 +28,13 @@
 	</scm>
 	<properties>
 		<java.version>21</java.version>
+		<!--
+			Testcontainers 1.21.3 (managed by Spring Boot 3.5.6) asks Docker for API version 1.32,
+			which Docker Engine 29+ rejects (its minimum is 1.40 or higher), so no container starts.
+			1.21.4 fixes this and is the version Spring Boot itself manages from 3.5.9. Test scope
+			only. Remove this override once the Boot-managed version is 1.21.4 or later.
+		-->
+		<testcontainers.version>1.21.4</testcontainers.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -74,6 +81,22 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- Disposable PostgreSQL for tests (decision 8). Versions come from the Spring Boot BOM (Testcontainers pinned above). -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>postgresql</artifactId>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>

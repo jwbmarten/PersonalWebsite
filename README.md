@@ -61,13 +61,13 @@ bash scripts/smoke-local.sh --track # also POSTs one /api/track row (refuses non
 # or it finds a Playwright headless shell under ~/.cache/ms-playwright. Writes local /api/track rows.
 node scripts/capture-screenshots.mjs
 
-# Web-layer controller tests (@WebMvcTest) need no database:
+# Web-layer controller tests (@WebMvcTest) need no database and no Docker:
 (cd services/api && ./mvnw test -Dtest='*ControllerTest')
 
-# The full suite also runs a @SpringBootTest context-load test. It needs a real database and runs
-# Flyway against it, so point it at the local dev database only, never production.
-(cd services/api && SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/pwDEV \
-  SPRING_DATASOURCE_USERNAME=devuser SPRING_DATASOURCE_PASSWORD=devpass ./mvnw test)
+# The full suite needs Docker. Database tests (including the @SpringBootTest context-load test) run
+# Flyway against a disposable PostgreSQL 15 container started by Testcontainers. They never use the
+# dev or production database, and SPRING_DATASOURCE_* variables are ignored.
+(cd services/api && ./mvnw test)
 ```
 
 Docker builds skip tests (`-DskipTests`), so a successful image build does not mean tests passed. `./mvnw test` runs in the WSL host's timezone, while the API container runs in UTC. See `docs/regression-checklist.md` for the manual checks that go with UI or API changes. CPU temperature is unavailable under WSL/Docker Desktop (`/sys/class/thermal/thermal_zone0/temp` does not exist); the API logs this and continues.

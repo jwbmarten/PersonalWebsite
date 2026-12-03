@@ -73,6 +73,8 @@ Phases 2, 3a and 3b ran in the private Memorycard repository, where their detail
 | 2026-12-02 | **Group authorization confirmed** by the owner for the historical scan (closes former 20). The **legacy-channel access was revoked** after the dry run. Any future access (the Phase 4a.5 rehearsal, the Phase 8 import) needs separate approval and is revoked again afterwards. |
 | 2026-12-02 | **Phase 3b complete.** The read-only dry run of the real server's history found:<br>• 695 messages scanned; 364 valid results (MapTap 167, GeoHistory 123, Tradle 74) over 41 consecutive puzzle dates.<br>• Zero malformed shares, internal parser errors or warnings, and no other share formats. **No parser change was needed.**<br>• **MapTap:** the ×1, ×1, ×2, ×3, ×3 weighting is verified on all 167 results. Round emoji are overlapping score bands, so they are never read as fixed values.<br>• **Tradle epoch:** the formula #n = 2022-03-07 + (n − 1) days is verified for #1696–#1733. Extrapolation beyond that range is provisional, and the epoch stays correctable in the catalog.<br>• **Tradle reset:** midnight UTC is strongly supported, but the exact rollover was not directly observed.<br>• **Tradle squares:** 🟩 🟨 ⬜ seen; ⬛ is still accepted but has never been seen.<br>• **GeoHistory:** 📜 remains provisional. A perfect round of 100 is consistent with the data but not established.<br>• **Late window:** no late submissions were seen. The 120-day window is retained; the data does not show that a shorter one would be enough.<br>• **Not exercised:** real history did not test duplicates or deletions enough, so synthetic and integration tests remain the evidence for them. |
 | 2026-12-03 | **Phase 4a is split into five checkpoints:** 4a.1 the database schema and persistence; 4a.2 the internal ingestion API, authentication, validation and transactional reconciliation; 4a.3 the Python API client, live Discord events and reactions; 4a.4 checkpoints, retries, catch-up, edits, deletions and recovery; 4a.5 the complete local integration test and historical import rehearsal. Each checkpoint is reviewed. No production Discord activity is authorized by any of them. |
+| 2026-12-03 | **Testcontainers PostgreSQL** is the backend database test dependency, with versions managed by the Spring Boot parent apart from the override below (closes former 8). It covers the new games tests and the existing context test, so `./mvnw test` never touches the development or production database. Isolation comes from `@ServiceConnection`, which is applied before Flyway runs. The upgrade test uses its own disposable container. |
+| 2026-12-03 | **Testcontainers 1.21.4 override:** the pom pins `testcontainers.version` to 1.21.4 (test scope only).<br>• **Why:** the 1.21.3 managed by Spring Boot 3.5.6 requests Docker API 1.32, which Docker Engine 29+ rejects, so no container could start.<br>• **Why this version:** 1.21.4 fixes this and is what Spring Boot itself manages from 3.5.9 onwards.<br>• **Scope:** no Spring Boot or other dependency upgrade, and no machine-specific Docker or Testcontainers configuration.<br>• **Removal:** when Spring Boot is upgraded to 3.5.9 or later (tracked in [`tech-debt.md`](tech-debt.md) C). |
 
 ### Phase 4a.1 (owner-reviewed plan, approved 2026-12-03)
 
@@ -86,11 +88,10 @@ These refine the Phase 1 design direction in [`memorycard-design.md`](memorycard
 
 ## Open
 
-The numbers of former decisions are kept so that existing references stay valid. Former 1, 2, 3, 4, 5, 7 and 16 (the reporting timezone) are closed (see D1–D5 and D16 above). Former 6, 17 and 20 are closed (see Phases 2 and 3 above).
+The numbers of former decisions are kept so that existing references stay valid. Former 1, 2, 3, 4, 5, 7 and 16 (the reporting timezone) are closed (see D1–D5 and D16 above). Former 6, 8, 17 and 20 are closed (see Phases 2 and 3 above).
 
 | # | Decision | Options / current lean | Due |
 | --- | --- | --- | --- |
-| 8 | Testcontainers as a backend test dependency | Recommended (isolated from the dev DB) | Phase 4a |
 | 9 | Fonts, palette, light/dark, headline, logo | Explore 2–3 directions together | D1 |
 | 10 | Vitest, route-level code splitting, Tailwind 4.x upgrade | Decide with Phase 5 prep | Phase 5 |
 | 11 | Ship `/memorycard` before the full redesign? | Open | Phase 5 |

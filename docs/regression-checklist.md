@@ -8,7 +8,8 @@ Run the relevant parts before every review checkpoint that touches the frontend,
 docker compose up -d --build                  # or just site_api after Java changes
 (cd client && npm run build && npm run lint)  # lint: no new problems beyond the baseline's 14
 (cd client && npm test)                       # date/time helper tests (Node's built-in runner)
-(cd services/api && ./mvnw test -Dtest='*ControllerTest')   # web-layer tests; no database needed
+(cd services/api && ./mvnw test -Dtest='*ControllerTest')   # web-layer tests; no database or Docker needed
+(cd services/api && ./mvnw test)                            # full suite; needs Docker (Testcontainers PostgreSQL, never pwDEV)
 bash scripts/smoke-local.sh                   # API endpoints, input validation, SPA routes, no IPs in stats
 node scripts/capture-screenshots.mjs          # screenshots, console errors, AnalyticsPing
 ```
