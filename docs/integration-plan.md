@@ -19,9 +19,9 @@ Living roadmap for Memorycard and its `/memorycard` page on this site. (It origi
 | 3b Real-history dry run (read-only) | **Complete** 2026-12-02; legacy-channel access revoked afterwards |
 | D1 Design exploration | **Deferred** indefinitely with the redesign |
 | 4a.1 Database schema and persistence | **Complete** 2026-12-03; V4 applied to local pwDEV only; not deployed |
-| 4a.2 Internal ingestion API and reconciliation | **Implemented** 2026-12-03 (Milestone 1); awaiting review; drills deferred |
-| 4a.3 Python API client, live events, reactions | **Implemented** 2026-12-03 (Milestone 1); awaiting review; drills deferred |
-| 4a.4 Checkpoints, retries, catch-up, recovery | **Implemented** 2026-12-03 (Milestone 1); awaiting review; drills deferred |
+| 4a.2 Internal ingestion API and reconciliation | **Implemented and verified** 2026-12-03 (Milestone 1, approved); test-server drills passed |
+| 4a.3 Python API client, live events, reactions | **Implemented and verified** 2026-12-03 (Milestone 1, approved); test-server drills passed |
+| 4a.4 Checkpoints, retries, catch-up, recovery | **Implemented and verified** 2026-12-03 (Milestone 1, approved); test-server drills passed |
 | 4a.5 Local integration test and import rehearsal | Not started |
 | 4b Statistics API and daily recaps | Not started |
 | 5 `/memorycard` dashboard (within the existing site) | Not started |
@@ -274,10 +274,11 @@ Phase numbers are kept so that existing references stay valid; the remaining wor
   - website: the full backend suite (Testcontainers), including concurrency (both orders of the tombstone race), retries, log privacy and the contract;
   - Caddy: `scripts/check-caddy-internal-block.sh` (throwaway container) passes; against the previous Caddyfile it fails with 13 leaks;
   - Memorycard: pytest, ruff, and Memorycard's `scripts/e2e_local.sh`, which runs fake Discord objects through the real parser, client and API on a disposable PostgreSQL and API on 127.0.0.1. It shows creation with 3 confirmations, a duplicate (`unchanged`), a corrupt edit (Tradle retained, 💵 withdrawn) and its fix, a `stale` revision, a newer post and its deletion, and catch-up after an outage with the checkpoint held, then advanced. Counted rows match.
-- **Deferred, each needing the owner's authorization:**
-  - the test-server Discord drills (Memorycard's private `docs/discord-operations.md` §8), including a corrupt edit and its fix;
-  - recreating the local `site_api` and `caddy` with the new image, token and port (no new migration is involved);
-  - a smoke test through the running local Caddy.
+- **Verified with the owner's authorization (2026-12-03):**
+  - **Local stack:** `site_api` and `caddy` recreated with the new image, a development token and the loopback port; Flyway history unchanged (V1–V4). Smoke passed. Directly, the internal API answers 200 with the token, 401 without it or with a wrong one, and 404 with a forwarding header. Through the running Caddy, every internal variant answers 404, even with the token. The token is absent from the logs.
+  - **Caddy check:** the stub upstream now logs every request, and the script fails unless it received only the expected public requests. That proves blocked requests never reach it.
+  - **Test-server drills** (Memorycard's private `docs/discord-operations.md` §8), run against a disposable API and database, never pwDEV. Covered: reactions, a corrupt edit and its fix, removing and re-adding a game by edit, another user's reaction kept, a deletion restoring the earlier submission, catch-up after the bot was offline, a database outage, and a reaction-permission failure. All passed, with no message text in either log. Not exercised by hand (automated tests only): bulk delete, and a kill in the middle of a backlog.
+  - **Fix found during review:** permanently refused messages were re-sent every sync pass. They are now held until the message is edited or reprocessed; transient failures are still retried.
 - **Not done here:** the import rehearsal (4a.5), statistics, recaps and the dashboard.
 
 #### 4a.3 Memorycard API client, live events and reactions
