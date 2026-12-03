@@ -20,9 +20,10 @@ import com.jake.api.TestcontainersConfiguration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Upgrading an existing V3 database (the state of the development and production databases
- * today) to V4 keeps the website's data. Uses its own disposable container and the Flyway API
- * directly, with no Spring context, so it can stop at V3 first.
+ * Upgrading keeps existing data: V3 (production today) to V4 keeps the website's data, and V4
+ * with games data (the local development database today) to V5 keeps every games row. Uses its
+ * own disposable containers and the Flyway API directly, with no Spring context, so it can stop
+ * at an earlier version first.
  */
 class GamesMigrationUpgradeTest {
 
@@ -52,10 +53,10 @@ class GamesMigrationUpgradeTest {
                 assertThat(musicBefore).isPositive();
                 assertThat(moviesBefore).isPositive();
 
-                MigrateResult toLatest = flyway(postgres, "latest").migrate();
-                assertThat(toLatest.initialSchemaVersion).isEqualTo("3");
-                assertThat(toLatest.targetSchemaVersion).isEqualTo("4");
-                assertThat(toLatest.migrationsExecuted).isEqualTo(1);
+                MigrateResult toV4 = flyway(postgres, "4").migrate();
+                assertThat(toV4.initialSchemaVersion).isEqualTo("3");
+                assertThat(toV4.targetSchemaVersion).isEqualTo("4");
+                assertThat(toV4.migrationsExecuted).isEqualTo(1);
 
                 assertThat(jdbc.queryForList("SELECT * FROM page_views ORDER BY id")).isEqualTo(visitsBefore);
                 assertThat(count(jdbc, "music_recommendation")).isEqualTo(musicBefore);
@@ -72,6 +73,53 @@ class GamesMigrationUpgradeTest {
                 }
             }
         }
+    }
+
+    @Test
+    void upgradesAV4DatabaseWithGamesDataToV5WithoutTouchingIt() throws SQLException {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(TestcontainersConfiguration.POSTGRES_IMAGE)) {
+            postgres.start();
+            assertThat(flyway(postgres, "4").migrate().targetSchemaVersion).isEqualTo("4");
+
+            try (Connection connection = DriverManager.getConnection(
+                    postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
+                JdbcTemplate jdbc = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
+                assertThat(tableExists(jdbc, "game_recaps")).isFalse();
+
+                // Synthetic games data, as the local development database has after V4.
+                jdbc.update("INSERT INTO game_channels (discord_channel_id, role) VALUES (11, 'scores')");
+                jdbc.update("INSERT INTO game_players (discord_user_id) VALUES (101)");
+                Long playerId = jdbc.queryForObject("SELECT id FROM game_players", Long.class);
+                jdbc.update("""
+                        INSERT INTO game_messages (discord_message_id, discord_channel_id, player_id, posted_at,
+                                                   parse_issues, parser_set_version)
+                        VALUES (1001, 11, ?, ?, '[]', '0.2.0')""", playerId, VISIT_AT);
+                jdbc.update("""
+                        INSERT INTO game_results (discord_message_id, player_id, game, puzzle_kind, puzzle_key,
+                                                  puzzle_number, position, solved, attempts, max_attempts,
+                                                  details, parser_version)
+                        VALUES (1001, ?, 'tradle', 'number', '1700', 1700, 0, true, 3, 6,
+                                '{"grid":["🟩🟨⬜⬜⬜","🟩🟩🟨⬜⬜","🟩🟩🟩🟩🟩"]}', 'tradle/1')""", playerId);
+                Map<String, List<Map<String, Object>>> before = gamesData(jdbc);
+
+                MigrateResult toV5 = flyway(postgres, "latest").migrate();
+                assertThat(toV5.initialSchemaVersion).isEqualTo("4");
+                assertThat(toV5.targetSchemaVersion).isEqualTo("5");
+                assertThat(toV5.migrationsExecuted).isEqualTo(1);
+
+                assertThat(gamesData(jdbc)).isEqualTo(before);
+                assertThat(count(jdbc, "game_recaps")).isZero();
+                assertThat(jdbc.queryForObject("SELECT count(*) FROM counted_game_results", Integer.class)).isEqualTo(1);
+            }
+        }
+    }
+
+    private static Map<String, List<Map<String, Object>>> gamesData(JdbcTemplate jdbc) {
+        Map<String, List<Map<String, Object>>> data = new java.util.LinkedHashMap<>();
+        for (String table : List.of("games", "game_channels", "game_players", "game_messages", "game_results")) {
+            data.put(table, jdbc.queryForList("SELECT * FROM " + table + " ORDER BY 1"));
+        }
+        return data;
     }
 
     private static Flyway flyway(PostgreSQLContainer<?> postgres, String target) {

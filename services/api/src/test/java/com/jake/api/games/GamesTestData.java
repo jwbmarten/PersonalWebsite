@@ -80,7 +80,7 @@ public final class GamesTestData {
             throw new IllegalStateException("Refusing to TRUNCATE: not connected to the disposable test container");
         }
         jdbc.execute("""
-                TRUNCATE game_results, game_message_deletions, game_processing_failures,
+                TRUNCATE game_recaps, game_results, game_message_deletions, game_processing_failures,
                          game_messages, game_channels, game_players RESTART IDENTITY""");
     }
 

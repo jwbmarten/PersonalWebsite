@@ -28,10 +28,10 @@ class GamesMigrationTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    void flywayAppliesV1ThroughV4() {
+    void flywayAppliesV1ThroughV5() {
         List<String> versions = jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class);
-        assertThat(versions).containsExactly("1", "2", "3", "4");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE NOT success", Integer.class))
                 .isZero();
     }
@@ -44,7 +44,7 @@ class GamesMigrationTest {
                 ORDER BY table_name""", String.class);
         assertThat(tables).containsExactly(
                 "game_channels", "game_message_deletions", "game_messages", "game_players",
-                "game_processing_failures", "game_results", "games");
+                "game_processing_failures", "game_recaps", "game_results", "games");
 
         List<String> views = jdbc.queryForList("""
                 SELECT table_name FROM information_schema.views
