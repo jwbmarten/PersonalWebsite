@@ -26,9 +26,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The stub answers every request with the path it saw, so a leak is unmistakable.
+# The stub answers every request with the path it saw, so a leak is unmistakable, and logs every
+# request it receives, so the script can also prove that blocked requests never arrived.
 cat > "$tmp/Stubfile" <<'EOF'
 :8080 {
+  log {
+    output stdout
+    format json
+  }
   respond "UPSTREAM {uri}" 200
 }
 EOF
@@ -76,6 +81,21 @@ for path in /api/internal /api/internal/ /api/internal/memorycard/messages /api/
 done
 check /api/ping 200 yes
 check /api/stats/summary 200 yes
+
+# Every request the upstream ever received must be one of the ordinary, proxied paths (Caddy
+# strips /api). Anything else, including the readiness pings, would show up here.
+sleep 0.5  # let the stub flush its access log
+received=$(docker logs "$stub" 2>/dev/null | grep -o '"uri":"[^"]*"' | sed 's/"uri":"//; s/"$//' | sort | uniq -c)
+echo "Requests received by the upstream:"
+echo "$received" | sed 's/^/  /'
+unexpected=$(echo "$received" | awk '{print $2}' | grep -v -x -e '/ping' -e '/stats/summary' || true)
+if [[ -z "$received" ]]; then
+  echo "  FAIL  the upstream logged no requests at all: cannot prove the block"; failures=$((failures + 1))
+elif [[ -n "$unexpected" ]]; then
+  echo "  FAIL  the upstream received: $unexpected"; failures=$((failures + 1))
+else
+  echo "  ok    no blocked request reached the upstream"
+fi
 
 if (( failures )); then
   echo "$failures check(s) failed"
