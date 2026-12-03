@@ -76,11 +76,13 @@ for path in /api/internal /api/internal/ /api/internal/memorycard/messages /api/
             /api/x/../internal/memorycard/messages /api/%69nternal/memorycard/messages \
             /api/INTERNAL/memorycard/messages /api/Internal/memorycard/messages \
             /api/internal%2Fmemorycard%2Fmessages "/api/internal;x/memorycard/messages" \
-            "/api/internal/memorycard/messages?x=1"; do
+            "/api/internal/memorycard/messages?x=1" /api/internal/memorycard/recaps/2026-11-28/claim \
+            /api/internal/memorycard/stats/maptap/leaderboard; do
   check "$path" 404 no
 done
 check /api/ping 200 yes
 check /api/stats/summary 200 yes
+check /api/games/maptap/leaderboard 200 yes
 
 # Every request the upstream ever received must be one of the ordinary, proxied paths (Caddy
 # strips /api). Anything else, including the readiness pings, would show up here.
@@ -88,7 +90,7 @@ sleep 0.5  # let the stub flush its access log
 received=$(docker logs "$stub" 2>/dev/null | grep -o '"uri":"[^"]*"' | sed 's/"uri":"//; s/"$//' | sort | uniq -c)
 echo "Requests received by the upstream:"
 echo "$received" | sed 's/^/  /'
-unexpected=$(echo "$received" | awk '{print $2}' | grep -v -x -e '/ping' -e '/stats/summary' || true)
+unexpected=$(echo "$received" | awk '{print $2}' | grep -v -x -e '/ping' -e '/stats/summary' -e '/games/maptap/leaderboard' || true)
 if [[ -z "$received" ]]; then
   echo "  FAIL  the upstream logged no requests at all: cannot prove the block"; failures=$((failures + 1))
 elif [[ -n "$unexpected" ]]; then
