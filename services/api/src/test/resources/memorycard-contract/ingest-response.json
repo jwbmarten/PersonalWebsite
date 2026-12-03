@@ -1,0 +1,54 @@
+{
+  "messages": [
+    {
+      "messageId": "1576357016371200000",
+      "status": "created",
+      "activeGames": ["maptap", "geohistory", "tradle"],
+      "confirmedGames": ["maptap", "geohistory", "tradle"],
+      "retainedGames": [],
+      "rejected": [],
+      "revisionAt": "2026-11-28T22:00:00Z",
+      "react": false
+    },
+    {
+      "messageId": "1576357058314240000",
+      "status": "created",
+      "activeGames": ["maptap"],
+      "confirmedGames": ["maptap"],
+      "retainedGames": [],
+      "rejected": [],
+      "revisionAt": "2026-11-28T22:00:10Z",
+      "react": true
+    },
+    {
+      "messageId": "1576357100257280000",
+      "status": "created",
+      "activeGames": ["tradle"],
+      "confirmedGames": ["tradle"],
+      "retainedGames": [],
+      "rejected": [],
+      "revisionAt": "2026-11-28T22:00:50.500Z",
+      "react": true
+    },
+    {
+      "messageId": "1576357142200320000",
+      "status": "ignored",
+      "activeGames": [],
+      "confirmedGames": [],
+      "retainedGames": [],
+      "rejected": [],
+      "revisionAt": "2026-11-28T22:01:30Z",
+      "react": true
+    },
+    {
+      "messageId": "1576357184143360000",
+      "status": "created",
+      "activeGames": [],
+      "confirmedGames": [],
+      "retainedGames": [],
+      "rejected": [],
+      "revisionAt": "2026-11-28T22:00:40Z",
+      "react": true
+    }
+  ]
+}

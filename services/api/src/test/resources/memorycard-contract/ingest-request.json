@@ -1,0 +1,212 @@
+{
+  "parserSetVersion": "contract",
+  "force": false,
+  "messages": [
+    {
+      "messageId": "1576357016371200000",
+      "channelId": "1574801768448000000",
+      "authorId": "1001",
+      "postedAt": "2026-11-28T22:00:00.000000Z",
+      "editedAt": null,
+      "results": [
+        {
+          "game": "maptap",
+          "position": 0,
+          "puzzle": {
+            "date": "2026-11-28"
+          },
+          "score": 884,
+          "maxScore": 1000,
+          "details": {
+            "rounds": [
+              {
+                "score": 86,
+                "emoji": "🎓"
+              },
+              {
+                "score": 100,
+                "emoji": "🎯"
+              },
+              {
+                "score": 97,
+                "emoji": "🔥"
+              },
+              {
+                "score": 86,
+                "emoji": "🎓"
+              },
+              {
+                "score": 82,
+                "emoji": "🌟"
+              }
+            ]
+          },
+          "parserVersion": "maptap/1",
+          "warnings": []
+        },
+        {
+          "game": "geohistory",
+          "position": 1,
+          "puzzle": {
+            "date": "2026-11-28"
+          },
+          "score": 911,
+          "maxScore": 1000,
+          "details": {
+            "rounds": [
+              {
+                "symbol": "🟡",
+                "tier": "ballpark"
+              },
+              {
+                "symbol": "🟡",
+                "tier": "ballpark"
+              },
+              {
+                "symbol": "🟢",
+                "tier": "great"
+              },
+              {
+                "symbol": "🟢",
+                "tier": "great"
+              },
+              {
+                "symbol": "🟡",
+                "tier": "ballpark"
+              }
+            ]
+          },
+          "parserVersion": "geohistory/1",
+          "warnings": []
+        },
+        {
+          "game": "tradle",
+          "position": 2,
+          "puzzle": {
+            "number": 1728
+          },
+          "solved": true,
+          "attempts": 3,
+          "maxAttempts": 6,
+          "details": {
+            "grid": [
+              "🟩🟩🟩⬜⬜",
+              "🟩🟩🟩🟩🟨",
+              "🟩🟩🟩🟩🟩"
+            ]
+          },
+          "parserVersion": "tradle/1",
+          "warnings": []
+        }
+      ],
+      "issues": []
+    },
+    {
+      "messageId": "1576357058314240000",
+      "channelId": "1574801768448000000",
+      "authorId": "1002",
+      "postedAt": "2026-11-28T22:00:10.000000Z",
+      "editedAt": null,
+      "results": [
+        {
+          "game": "maptap",
+          "position": 0,
+          "puzzle": {
+            "date": "2026-11-28"
+          },
+          "score": 884,
+          "maxScore": 1000,
+          "details": {
+            "rounds": [
+              {
+                "score": 86,
+                "emoji": "🎓"
+              },
+              {
+                "score": 100,
+                "emoji": "🎯"
+              },
+              {
+                "score": 97,
+                "emoji": "🔥"
+              },
+              {
+                "score": 86,
+                "emoji": "🎓"
+              },
+              {
+                "score": 82,
+                "emoji": "🌟"
+              }
+            ]
+          },
+          "parserVersion": "maptap/1",
+          "warnings": []
+        }
+      ],
+      "issues": [
+        {
+          "game": "tradle",
+          "position": 1,
+          "severity": "error",
+          "reason": "grid_row_count"
+        }
+      ]
+    },
+    {
+      "messageId": "1576357100257280000",
+      "channelId": "1574801768448000000",
+      "authorId": "1002",
+      "postedAt": "2026-11-28T22:00:20.000000Z",
+      "editedAt": "2026-11-28T22:00:50.500000Z",
+      "results": [
+        {
+          "game": "tradle",
+          "position": 1,
+          "puzzle": {
+            "number": 1728
+          },
+          "solved": true,
+          "attempts": 2,
+          "maxAttempts": 6,
+          "details": {
+            "grid": [
+              "🟩🟩🟩🟩🟨",
+              "🟩🟩🟩🟩🟩"
+            ]
+          },
+          "parserVersion": "tradle/1",
+          "warnings": [
+            "duplicate_in_message"
+          ]
+        }
+      ],
+      "issues": []
+    },
+    {
+      "messageId": "1576357142200320000",
+      "channelId": "1574801768448000000",
+      "authorId": "1001",
+      "postedAt": "2026-11-28T22:00:30.000000Z",
+      "editedAt": "2026-11-28T22:01:30.000000Z",
+      "results": [],
+      "issues": []
+    },
+    {
+      "messageId": "1576357184143360000",
+      "channelId": "1574801768448000000",
+      "authorId": "1001",
+      "postedAt": "2026-11-28T22:00:40.000000Z",
+      "editedAt": null,
+      "results": [],
+      "issues": [
+        {
+          "game": "tradle",
+          "position": 0,
+          "severity": "error",
+          "reason": "grid_row_count"
+        }
+      ]
+    }
+  ]
+}

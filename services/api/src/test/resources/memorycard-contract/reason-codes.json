@@ -1,0 +1,26 @@
+{
+  "errors": [
+    "attempts_exceed_max",
+    "early_all_green_row",
+    "final_score_range",
+    "grid_row_count",
+    "grid_row_width",
+    "grid_symbol",
+    "invalid_date",
+    "missing_final_score",
+    "parser_exception",
+    "puzzle_date_out_of_window",
+    "round_count",
+    "round_score_range",
+    "score_exceeds_max",
+    "score_line",
+    "solved_row_not_green"
+  ],
+  "warnings": [
+    "duplicate_in_message",
+    "puzzle_number_unexpected",
+    "tier_bounds_mismatch",
+    "unknown_round_symbol",
+    "weighted_sum_mismatch"
+  ]
+}
