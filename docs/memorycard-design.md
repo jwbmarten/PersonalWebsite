@@ -390,7 +390,7 @@ The direction above holds, with these specifics and deviations. Code: `com.jake.
 
 ## 9. Public API (`/api/games/**`)
 
-The API is served by Spring at `/games/**` with `Cache-Control: no-cache`. The dashboard route is **`/memorycard`**.
+The API is served by Spring at `/games/**` with `Cache-Control: no-store` (as built, §9.1). The dashboard route is **`/memorycard`**.
 
 **Rules for every public endpoint:**
 - Results come from **public players only** (§12).
@@ -414,6 +414,28 @@ The API is served by Spring at `/games/**` with `Cache-Control: no-cache`. The d
  "entries":[{"rank":1,"player":{"slug":"falcon","name":"Falcon"},"winner":true,"score":833,
              "rounds":[{"score":95,"emoji":"🏅"}, "…"]}]}
 ```
+
+### 9.1 As built (Milestone 2, 2026-12-03)
+
+`PublicGamesController` serves `/games/**` (through Caddy: `/api/games/**`). Decisions D29–D32.
+
+- **Every response** is `Cache-Control: no-store` (not `no-cache`), so withdrawing consent leaves no reusable cached copy.
+- **Population:** `GameStatsRepository` selects `counted_game_results` joined to `game_players` with `p.is_public` in SQL, so hidden players are removed **before** any calculation. They change nothing public: participant counts, ranks, wins, margins, averages, `available`, difficulty and "latest puzzle". A puzzle only hidden players played does not exist publicly. Players appear as `{slug, name}` only, ties ordered by name (case-insensitive), then slug.
+- **Endpoints:**
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /games` | `{games, reportingZone}`; each game: slug, name, puzzle kind, metric, direction, nominal maximum, latest public puzzle (no emoji, D38) |
+| `GET /games/daily?date=` | `{date, boards}`: every game with a public result on that puzzle date (Tradle via its epoch) |
+| `GET /games/{game}/puzzles?from&to` | Per puzzle: participants, competitive, group statistics, winners, difficulty flag; hardest and easiest (≥ 3 participants) |
+| `GET /games/{game}/puzzles/{key\|latest}` | `Board`: participants, competitive, `winningMargin`, `group`, entries (rank, player, winner, value, maximum, `details`) |
+| `GET /games/{game}/leaderboard?from&to` | `available`, `minPlayed`, the rule, and per player: rank (eligible only), eligible, played, average, best, wins, competitive played, win %, form, streak; for Tradle the distribution and solve streak |
+| `GET /games/{game}/players/{slug}/history?from&to` | The player's series and a rolling 7-result average |
+| `GET /games/{game}/rounds?from&to` | MapTap per-round averages, perfect rounds and weighted loss (overall and per player); GeoHistory symbol and tier distributions (overall and per round); Tradle's distribution |
+
+- **Ranges:** both `from` and `to`, or neither (all time). Dates are strict `YYYY-MM-DD`; `from ≤ to`; an explicit range spans at most 366 days.
+- **Errors:** `{error, message}` with fixed text that never echoes the input: 400 `invalid_date`, `invalid_range` or `invalid_parameter`; one 404 `player_not_found` for both an unknown and a hidden slug; 404 `game_not_found`, `puzzle_not_found`; 503 when the database is down.
+- **Internal counterparts** (population ALL, token-guarded, §8): `GET /internal/memorycard/stats/{game}/leaderboard` (players by internal ID and Discord ID) and the recap data (§11.1).
 
 ## 10. Discord integration
 
@@ -533,6 +555,37 @@ The bot never gets Manage Messages (removing its own reactions doesn't need it),
 - **Snapshot:** recaps are never edited after late submissions. The dashboard is live. Editing recaps is **deferred**.
 - Recaps include **all** participants, regardless of public visibility.
 
+### 11.1 As built (Milestone 2, 2026-12-03)
+
+**Import (4a.5):**
+- `memorycard import --channel legacy` is the live, **resumable** import: the registered window, from the channel's checkpoint, saved every 100 messages; read-only on Discord and never reacting (D36). `reprocess` remains the full idempotent rescan.
+- `GET /internal/memorycard/channels/{id}/summary` returns the channel's registered window, stored and needs-review message counts, open failures, and its counted results (latest wins among the channel's own active results, all players) per game, per puzzle and per player (Discord ID). Memorycard's `import verify` compares it with the dry run's private summary and refuses a different window.
+- The real rehearsal targets the disposable drill database, not pwDEV (D37). A synthetic rehearsal runs in Memorycard's `scripts/e2e_local.sh`.
+
+**Recaps (4b):** V5 adds `game_recaps`, one row per (recap date, scores channel). Decisions D33–D35.
+
+| Column | Meaning |
+| --- | --- |
+| `status` | `claimed` → `sending` → `posted`, or `skipped_empty` / `missed` |
+| `claim_token`, `claimed_at`, `leased_until`, `claim_count` | The current holder and its 10-minute lease |
+| `first_claimed_at` | The first claim, kept across takeovers: recovery searches from it |
+| `send_started_at` | Set when a holder was allowed to send, kept once set |
+| `discord_message_id`, `completed_at` | The posted message; set when finished |
+
+Named checks keep it consistent: `posted` ⇔ a message ID; open (`claimed`/`sending`) ⇔ no `completed_at`; `sending` has a send start; `skipped_empty` never has one; `claimed_at ≥ first_claimed_at` and `leased_until > claimed_at`.
+
+| Endpoint (internal) | Behaviour |
+| --- | --- |
+| `GET /recaps/{date}` | `{recapDate, reportingZone, games}`: per game with results on that puzzle date, in catalog order: participants, competitive, group statistics, and entries (rank, winner, `discordUserId`, value, maximum), population ALL. Read-only, so it also serves previews. |
+| `POST /recaps/{date}/claim {channelId}` | `claimed` with a token (new, or a **takeover** after the lease expired, with `firstClaimedAt` and `sendAttempted`); `busy` with the lease end; `done` with the final status and message ID |
+| `POST /recaps/{date}/sending {channelId, claimToken}` | Moves to `sending` and renews the lease; 409 `claim_superseded`, `claim_expired` or `recap_finished` |
+| `PUT /recaps/{date} {channelId, claimToken, status, messageId}` | `posted` needs a message ID and is accepted from **any** holder while open (it reports a real message); the same ID again is idempotent; a different one is 409 `recap_already_posted` and logged. `skipped_empty` and `missed` need the current token; `skipped_empty` is refused after a send began (`recap_send_attempted`). |
+| `GET /recaps/{date}/state?channelId` | The stored row (for status and tests) |
+
+**Claim guards** (409): the channel must be the registered `scores` channel (`recap_channel_not_scores`), not frozen (`recap_channel_frozen`), with `reactions_since` set (`recaps_not_enabled`); the date must be **New York yesterday** by the server clock and not before New York's date at `reactions_since` (`recap_date_not_allowed`). There are no historical or backlog recaps, and a day the bot was offline entirely is never recorded as `missed`.
+
+**Guarantee:** best-effort at-most-once, never exactly-once across Discord and PostgreSQL. Memorycard's side (lease-bounded sends, a marker search that fails closed, a nonce, the transport guard) is in its `docs/discord-operations.md` §7 and §13. The owner's `status` lists unresolved (open, expired) recaps.
+
 ## 12. Privacy and visibility
 
 **Decision D7.**
@@ -564,7 +617,7 @@ The bot never gets Manage Messages (removing its own reactions doesn't need it),
 
 ## 13. Statistics and competition rules
 
-These are computed in SQL over `counted_game_results` for the chosen population (D8, D10).
+These are computed over `counted_game_results` for the chosen population (D8, D10); as built, SQL selects and filters, and a Java calculator computes (§13.1, D29).
 
 - **Ranking value:**
   - MapTap and GeoHistory: `score`, higher is better.
@@ -611,6 +664,15 @@ These are computed in SQL over `counted_game_results` for the chosen population 
   - The rule is to be tuned on real data.
 - **Difficulty (MVP):** group average or solve rate for puzzles with at least 3 participants. A player-normalized difficulty is **deferred**.
 - **Corrections:** everything is recomputed on read, so late submissions, edits, deletions and exclusions show up everywhere at once. Recaps already posted remain snapshots.
+
+### 13.1 As built (Milestone 2, 2026-12-03)
+
+- **Where:** a pure, database-free `StatsCalculator` over the population-filtered counted rows (D29); SQL keeps the selection and the population filter. Recaps and the public API share it.
+- **Tradle with any limit (1–9):** the ranking value is attempts if solved, else that result's `max_attempts + 1` (7 for X/6). Solved entries rank before failures, and every failure ties for last. The distribution is keyed `1` to the largest maximum seen, then `X`.
+- **Determinism:** averages, medians and percentages are `BigDecimal` rounded half up to one decimal; eligible players are ranked by that rounded average; ties are ordered by public name and slug (PUBLIC) or internal player ID (ALL); every list has an explicit order.
+- **Today:** a `Clock` bean (system UTC) and America/New_York. A streak is current while its last puzzle date is on or after New York yesterday. The same zone is returned to Memorycard (`reportingZone`), which refuses to schedule recaps in another.
+- **Constants** (one place, `StatsCalculator`): eligibility `max(5, 25%)`, form over the last 10 results, rolling window 7, difficulty from 3 participants, 5 hardest and easiest puzzles, MapTap weights ×1 ×1 ×2 ×3 ×3. Eligibility is still to be tuned on real data (open item 19).
+- **Not built:** the round heatmap (a dashboard view of `/rounds`) and player-normalized difficulty (deferred).
 
 ## 14. MVP
 

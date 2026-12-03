@@ -2,7 +2,7 @@
 
 Living roadmap for Memorycard and its `/memorycard` page on this site. (It originally also covered a site redesign, which is now deferred: see [Scope revision](#scope-revision-2026-12-03).) Read this, [`decisions.md`](decisions.md) and [`memorycard-design.md`](memorycard-design.md) at the start of every session, work only on the **current phase**, and stop at its review checkpoint. Nothing is committed, pushed, published, or deployed without the owner's explicit approval.
 
-**Current phase: Milestone 1 (Phases 4a.2–4a.4), implemented locally on 2026-12-03 and awaiting the owner's review.** Local commits only, on `memorycard-m1-ingestion` here and `m1-live-bot` in Memorycard; nothing pushed, merged, applied to pwDEV or deployed. Phase 4a.1 is complete (2026-12-03).
+**Current phase: Milestone 2 (Phases 4a.5 and 4b), implemented locally on 2026-12-03 and awaiting the owner's review.** Local commits only, on `memorycard-m2-stats-recaps` here (stacked on `memorycard-m1-ingestion`) and `m2-import-recaps` in Memorycard (stacked on `m1-live-bot`); nothing pushed, merged, applied to pwDEV or deployed. V5 has run only in Testcontainers and disposable databases. Milestone 1 (4a.2–4a.4) is approved and its test-server drills passed; Phase 4a.1 is complete (2026-12-03).
 - **Phase 0:** complete and merged into `trunk` on 2026-12-02.
 - **Phase 1:** approved with amendments on 2026-12-02; its documentation is final.
 - **Phases 2, 3a and 3b:** complete on 2026-12-02, in the private Memorycard repository. The parsers needed no change after the real-history dry run (summary under Phase 3 below; details in [`decisions.md`](decisions.md)).
@@ -22,8 +22,8 @@ Living roadmap for Memorycard and its `/memorycard` page on this site. (It origi
 | 4a.2 Internal ingestion API and reconciliation | **Implemented and verified** 2026-12-03 (Milestone 1, approved); test-server drills passed |
 | 4a.3 Python API client, live events, reactions | **Implemented and verified** 2026-12-03 (Milestone 1, approved); test-server drills passed |
 | 4a.4 Checkpoints, retries, catch-up, recovery | **Implemented and verified** 2026-12-03 (Milestone 1, approved); test-server drills passed |
-| 4a.5 Local integration test and import rehearsal | Not started |
-| 4b Statistics API and daily recaps | Not started |
+| 4a.5 Local integration test and import rehearsal | **Implemented and verified** 2026-12-03 with synthetic data (Milestone 2, awaiting review); the real rehearsal needs approval |
+| 4b Statistics API and daily recaps | **Implemented and verified** 2026-12-03 (Milestone 2, awaiting review); recap drills, the owner's stats spot check and V5 on pwDEV need approval |
 | 5 `/memorycard` dashboard (within the existing site) | Not started |
 | 6 Site redesign | **Deferred** indefinitely; not a Memorycard dependency |
 | 7 Full local system test and release prep | Not started |
@@ -300,7 +300,7 @@ Phase numbers are kept so that existing references stay valid; the remaining wor
 
 #### 4a.5 Full local integration test and historical import rehearsal
 - **End-to-end:** bot, API and database run locally.
-- **Rehearsal:** the real legacy-channel import into the **local** database. This needs separate approval and temporary access, which is revoked again afterwards.
+- **Rehearsal:** the real legacy-channel import into the **disposable drill database** (D37; originally the local database). This needs separate approval and temporary access, which is revoked again afterwards.
 - **Acceptance:**
   - the rehearsal matches the Phase 3b report, and a re-run is a no-op;
   - `/api/internal/*` returns 404 through Caddy, including path variants;
@@ -318,6 +318,19 @@ Phase numbers are kept so that existing references stay valid; the remaining wor
 **Acceptance:**
 - Statistics on the rehearsal data are spot-checked by the owner.
 - Recap drills pass on the test server.
+
+#### Milestone 2 as built (4a.5 and 4b, 2026-12-03)
+- **Website** (branch `memorycard-m2-stats-recaps`, decisions D29–D38):
+  - `V5__game_recaps.sql` (additive; the only migration) and its fresh and V4-with-data upgrade tests;
+  - `gamestats/`: the Clock and reporting zone, the pure `StatsCalculator`, `GameStatsService`, and the public `/games/**` API with strict validation, fixed error bodies and `no-store` ([`memorycard-design.md`](memorycard-design.md) §9.1, §13.1);
+  - internal recap data, claim, sending and completion; the channel summary for import verification; an all-players leaderboard; unresolved recaps and the reporting zone in the owner endpoints (§11.1);
+  - recap contract fixtures (`recap-data.json`, `recap-claim.json`) shared with Memorycard;
+  - the Caddy check also covers the new internal paths and expects `/api/games/**` to reach the API.
+- **Memorycard** (branch `m2-import-recaps`): the resumable `import --channel legacy`, the private dry-run summary and `import verify`, history read-only on Discord with reactions disabled in code, the recap scheduler, formatter and runner (fail-closed recovery, nonce, strict transport guard), and the owner's `stats leaderboard` and `recap preview` (its private `docs/discord-operations.md` §7 and §13).
+- **Verified locally (2026-12-03):**
+  - website: `./mvnw test` 321 tests, 0 failures (Testcontainers); `*ControllerTest` 28; client `npm run build` and `npm test`; `scripts/check-caddy-internal-block.sh`; `scripts/smoke-local.sh` against the existing stack (unchanged: still the Milestone 1 image, pwDEV at V4);
+  - Memorycard: pytest (740), ruff, the contract sync, and `scripts/e2e_local.sh`, which now also runs a synthetic 208-message legacy rehearsal (interrupted, resumed, verified with zero differences, reprocessed unchanged, frozen, no reactions) and a recap whose post succeeds but whose response is lost (recovered by a takeover's marker search: exactly one post).
+- **Needs separate authorization:** the recap drills on the test server; the real legacy rehearsal into the drill database with the owner's statistics spot check and eligibility tuning (open item 19); applying V5 to pwDEV after a verified backup.
 
 ### Phase 5: `/memorycard` dashboard
 A polished page integrated into the **existing** site design. Design tokens and primitives are added only as far as `/memorycard` needs them; no site-wide design system or restyling of other pages.
