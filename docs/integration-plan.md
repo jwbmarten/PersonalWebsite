@@ -2,20 +2,26 @@
 
 Living roadmap for two coordinated projects. Read this, [`decisions.md`](decisions.md) and [`memorycard-design.md`](memorycard-design.md) at the start of every session, work only on the **current phase**, and stop at its review checkpoint. Nothing is committed, pushed, published, or deployed without the owner's explicit approval.
 
-**Current phase: Phase 2 (next, not started).**
+**Current phase: Phase 4a.1 (database and persistence foundation), in progress.**
 - **Phase 0:** complete and merged into `trunk` on 2026-12-02.
-- **Phase 1:** approved with amendments on 2026-12-02. Its documentation is finalized once the owner has reviewed these docs.
-- **Phase 2** (Memorycard foundation: parsers, no Discord) starts after that review.
+- **Phase 1:** approved with amendments on 2026-12-02; its documentation is final.
+- **Phases 2, 3a and 3b:** complete on 2026-12-02, in the private Memorycard repository. The parsers needed no change after the real-history dry run (summary under Phase 3 below; details in [`decisions.md`](decisions.md)).
+- **Phase 4a** is split into five checkpoints, 4a.1–4a.5, each with its own review.
 - **Nothing has been deployed:** production still runs the pre-Phase-0 release.
 
 | Phase | Status |
 | --- | --- |
 | 0 Baseline (+ correctness pass) | **Complete** 2026-12-02; merged into `trunk`; not deployed |
-| 1 Requirements and architecture | **Approved** 2026-12-02 (with amendments); docs under review |
-| 2 Memorycard foundation (parsers) | Next |
-| 3 Discord read path and real-history dry run | Not started |
-| D1 Design exploration | Not started (can run in parallel with 2–4) |
-| 4a Backend ingestion and live bot | Not started |
+| 1 Requirements and architecture | **Approved** 2026-12-02 (with amendments) |
+| 2 Memorycard foundation (parsers) | **Complete** 2026-12-02 (private repository) |
+| 3a Discord read path, test-server drills | **Complete** 2026-12-02 (private repository) |
+| 3b Real-history dry run (read-only) | **Complete** 2026-12-02; legacy-channel access revoked afterwards |
+| D1 Design exploration | Not started (can run in parallel with 4) |
+| 4a.1 Database schema and persistence | **In progress** |
+| 4a.2 Internal ingestion API and reconciliation | Not started |
+| 4a.3 Python API client, live events, reactions | Not started |
+| 4a.4 Checkpoints, retries, catch-up, recovery | Not started |
+| 4a.5 Local integration test and import rehearsal | Not started |
 | 4b Statistics API and daily recaps | Not started |
 | 5 Design system and `/memorycard` dashboard | Not started |
 | 6 Site redesign | Not started |
@@ -25,7 +31,8 @@ Living roadmap for two coordinated projects. Read this, [`decisions.md`](decisio
 ## Goals
 
 1. **Memorycard**: a Discord bot, in its own **private** repository (`~/dev/discord-memorycard`).
-   - It records friends' daily geography-game results (MapTap, GeoHistory, Tradle; more later) from a dedicated games channel, plus a one-time import of earlier results from the main channel.
+   - It records friends' daily geography-game results (MapTap, GeoHistory, Tradle; more later) from a dedicated **scores channel**, plus a one-time import of earlier results from the **legacy channel** (the original conversation channel).
+   - `scores` and `legacy` are Memorycard's **role names** for the two channels, not their Discord names. Real channel names and IDs are never published in this repository.
    - It confirms each recorded game with a game-specific reaction.
    - It posts a daily recap.
    - It feeds a public statistics dashboard at **`/memorycard`** on this site.
@@ -39,7 +46,7 @@ This repository is **public**. Its docs, tests, and fixtures must never contain 
 ## Architecture (agreed)
 
 ```
-Discord games channel ─▶ Memorycard (Python, uv, discord.py) ──HTTP + bearer token──▶ site_api /internal/memorycard/** (Spring Boot)
+Discord scores channel ─▶ Memorycard (Python, uv, discord.py) ──HTTP + bearer token──▶ site_api /internal/memorycard/** (Spring Boot)
         ▲   reactions, recaps                                   (website Docker network)          │
         └────────────────────────────                                                             ▼
                                    React /memorycard ◀── public /api/games/** ◀── PostgreSQL (existing DB, Flyway)
@@ -113,9 +120,11 @@ The full design is in [`memorycard-design.md`](memorycard-design.md):
 - Updated the date and time rules for games.
 - Wrote the private repository's `docs/requirements.md`, `docs/parsers.md` and `docs/discord-operations.md`.
 
-**Checkpoint:** the owner reviews these docs and approves the documentation commits.
+**Checkpoint (done 2026-12-02):** the owner reviewed these docs and approved the documentation commits.
 
-### Phase 2: Memorycard foundation (private repo; no Discord, no API)
+### Phase 2: Memorycard foundation (complete 2026-12-02; private repo; no Discord, no API)
+**Outcome:** delivered and accepted as specified below. Python 3.13 (Docker `python:3.13-slim`); dependencies `discord.py`, `aiohttp` and `regex`, with `pytest` and `ruff` for development; the CLI uses `argparse`.
+
 **Deliverables:**
 - **Project:** a uv project (Python 3.13 unless decided otherwise), `ruff`, `pytest`, README, CLAUDE.md, `.env.example`, `.gitignore` (covering `.env` and `reports/`), and a Dockerfile (multi-arch `python:3.13-slim`).
 - **Code:**
@@ -139,9 +148,22 @@ The full design is in [`memorycard-design.md`](memorycard-design.md):
 - **Reaction emoji** are unique and stable whether or not FE0F is present.
 - **Checks:** `pytest` and `ruff` are clean; the image builds for amd64 and arm64 (local buildx, not pushed).
 
-### Phase 3: Discord read path and real-history dry run
+### Phase 3: Discord read path and real-history dry run (complete 2026-12-02)
+Run as two checkpoints, both complete on 2026-12-02:
+- **3a:** the Discord read path, `check-access`, dry-run tooling, and read-only drills on the private test server with the development application.
+- **3b:** the authorized, read-only dry run of the real server's history with the production application, after the owner confirmed the group's authorization (2026-12-02).
+
+**Outcome (3b):**
+- 695 messages scanned; 364 valid results (MapTap 167, GeoHistory 123, Tradle 74) over 41 consecutive puzzle dates.
+- Zero malformed shares, internal parser errors or warnings. **No parser change was needed.**
+- Game facts and their remaining uncertainty are recorded in [`decisions.md`](decisions.md) (open item 18) and [`memorycard-design.md`](memorycard-design.md) §3.
+- Real history did not exercise duplicates or deletions enough to replace synthetic and integration tests.
+- The bot's legacy-channel access was **revoked** after the dry run. Any future access (the Phase 4a.5 rehearsal, the Phase 8 import) needs separate approval.
+
+The original deliverables and acceptance criteria follow.
+
 **Deliverables:**
-- **Discord applications:** a development application on a private test server. Then, after the owner confirms the group's authorization, the production application with **read-only** access to the games channel and, temporarily, the main channel.
+- **Discord applications:** a development application on a private test server. Then, after the owner confirms the group's authorization, the production application with **read-only** access to the scores channel and, temporarily, the legacy channel.
 - **Bot:**
   - intents `guilds`, `guild_messages` and `message_content`;
   - a guild and channel allowlist;
@@ -159,8 +181,8 @@ The full design is in [`memorycard-design.md`](memorycard-design.md):
 - **Parser refinement** from the findings.
 
 **Acceptance:**
-- No unexplained failures in the historical and games-channel dry runs; the owner has spot-checked the totals.
-- The Tradle epoch has been confirmed or corrected.
+- No unexplained failures in the legacy- and scores-channel dry runs; the owner has spot-checked the totals.
+- The Tradle epoch has been checked against real data. *Outcome:* the formula (#1 = 2022-03-07) is verified for #1696–#1733; extrapolation beyond that range stays provisional, and the epoch remains correctable in the catalog.
 - Read-path drills on the test server pass.
 
 ### D1: Design exploration (parallel with Phases 2–4)
@@ -170,35 +192,54 @@ The full design is in [`memorycard-design.md`](memorycard-design.md):
 
 **Checkpoint:** the owner chooses and refines a direction. Then `docs/design-system.md` is written.
 
-### Phase 4a: Backend ingestion and live bot
-**Deliverables (website):**
-- Flyway `V4__games.sql`: additive only; never edit V1–V3. The schema is finalized from the Phase 3 report.
-- The token filter.
-- Internal message, deletion, channel and checkpoint, failure, status, player and exclusion endpoints (simplified where possible).
-- The Caddy `/api/internal/*` block.
-- `MEMORYCARD_INGEST_TOKEN` passed through Compose.
-- A dev-only loopback port for the bot running on the host.
+### Phase 4a: Backend ingestion and live bot (five checkpoints)
+Phase 4a is split into five checkpoints. Each one ends at a review, and each commit needs the owner's approval. Together they deliver the original Phase 4a scope.
 
-**Deliverables (Memorycard):**
-- The API client with retry and backoff.
-- Live processing of creates, edits, deletes and bulk deletes.
-- Confirmed-set reaction reconciliation.
-- The checkpoint, catch-up, hourly 72 h reconciliation, and `reprocess`.
-- Its own Compose file on the external network.
+#### 4a.1 Database and persistence foundation (in progress)
+- **Website only:**
+  - Flyway `V4__games.sql`: additive only; never edit V1–V3. It is finalized from the Phase 3 findings and holds:
+    - the game catalog seeds (MapTap, GeoHistory, Tradle);
+    - the tables, constraints and indexes;
+    - the latest-wins and round views.
+  - Java persistence records and focused `JdbcTemplate` repositories, using explicit SQL.
+  - Testcontainers PostgreSQL tests (decision 8), including moving the existing context test off the development database.
+- **Internal checkpoints:**
+  - **A:** documentation sync and the test foundation (implemented; awaiting review).
+  - **B:** the V4 migration and its tests. The SQL is reviewed before V4 is applied to the local development database.
+  - **C:** the persistence layer and its tests.
+- **Not included:** endpoints, authentication, validation of game details, reconciliation logic, Caddy or Compose changes.
 
-**Tests:**
-- Testcontainers (decision 8) and MockMvc on synthetic data, covering:
-  - authentication;
-  - reconciliation rules R1–R8, including the amendments for confirmed sets and several puzzles of one game;
-  - idempotency;
-  - tombstones.
-- The existing endpoints are unchanged (smoke script).
-- Bot tests with fakes.
+#### 4a.2 Internal ingestion API, authentication, validation and reconciliation
+- **Authentication:** the token filter, with `MEMORYCARD_INGEST_TOKEN` passed through Compose, and the Caddy `/api/internal/*` block. The block lands before any ingestion endpoint can reach a deployed image.
+- **Endpoints** (simplified where possible): messages, deletions, channel registration, players and visibility, exclusion, and the game catalog.
+- **Validation:** per-game `details` validators and rejection reason codes.
+- **Reconciliation:** transactional whole-message reconciliation (R1–R8, including the amendments for confirmed sets and several puzzles of one game).
+- **Tests:** MockMvc for authentication, validation and the absence of IDs; Testcontainers for R1–R8, idempotency and tombstones.
 
-**Acceptance:**
-- The test-server drills pass, including a corrupt edit and its fix (the reaction is removed and then restored).
-- The local rehearsal of the real historical import matches the Phase 3 report, and a re-run is a no-op.
-- `/api/internal/*` returns 404 through Caddy.
+#### 4a.3 Memorycard API client, live events and reactions
+- **Memorycard:**
+  - the API client with retry and backoff;
+  - live processing of creates, edits, deletes and bulk deletes in the scores channel;
+  - confirmed-set reaction reconciliation;
+  - its own Compose file on the external network.
+- **Website:** a dev-only loopback port, so the bot can run on the host.
+- **Tests and drills:** bot tests with fakes. The test-server drills pass, including a corrupt edit and its fix (the reaction is removed and then restored).
+
+#### 4a.4 Checkpoints, retries, catch-up and recovery
+- **Website:** the server-side checkpoint, failure ledger and status endpoints, plus the stored-message listing used for reconciliation.
+- **Memorycard:**
+  - catch-up on each gateway session;
+  - the hourly 72 h reconciliation of edits, deletions and reactions;
+  - failure retries;
+  - `reprocess`.
+
+#### 4a.5 Full local integration test and historical import rehearsal
+- **End-to-end:** bot, API and database run locally.
+- **Rehearsal:** the real legacy-channel import into the **local** database. This needs separate approval and temporary access, which is revoked again afterwards.
+- **Acceptance:**
+  - the rehearsal matches the Phase 3b report, and a re-run is a no-op;
+  - `/api/internal/*` returns 404 through Caddy, including path variants;
+  - the existing endpoints are unchanged (smoke script).
 
 ### Phase 4b: Statistics API and daily recaps
 **Deliverables:**
@@ -285,8 +326,8 @@ Every item in [`tech-debt.md`](tech-debt.md) section A is a prerequisite for the
 3. Update the Caddyfile.
 4. Add the ingestion token to the production `.env` (append; never overwrite).
 5. Deliver the Memorycard image, and set its production `.env` (Discord token, ingestion token).
-6. Start the bot with live features off. Run the main-channel import, verify its counts against the dry-run report, **freeze** the history channel, and **revoke** main-channel access (confirm with `check-access`).
-7. Import the games-channel backlog (no reactions).
+6. Start the bot with live features off. Grant temporary legacy-channel access (with approval), run the legacy-channel import, verify its counts against the dry-run report, **freeze** the legacy channel, and **revoke** legacy-channel access (confirm with `check-access`).
+7. Import the scores-channel backlog (no reactions).
 8. Set `reactions_since` and enable the live reactions and the daily recaps.
 9. Publish `/memorycard`, once the consent records are complete.
 
@@ -294,7 +335,7 @@ Every item in [`tech-debt.md`](tech-debt.md) section A is a prerequisite for the
 
 **Received for Phase 1:**
 - example messages for each game;
-- channel facts: the main channel from 2026-10-23, then the dedicated games channel; no threads; players post only their own results;
+- channel facts: the legacy channel from 2026-10-23, then the dedicated scores channel; no threads; players post only their own results;
 - the players' timezones;
 - confirmation of Discord administration rights;
 - agreement to separate development and production applications;
@@ -302,7 +343,8 @@ Every item in [`tech-debt.md`](tech-debt.md) section A is a prerequisite for the
 
 Anonymized examples are kept only in the private repository.
 
+**Received since:** the group's authorization for processing the legacy-channel history, confirmed by the owner on 2026-12-02 before the Phase 3b dry run.
+
 **Still needed:**
-- Before Phase 3: confirmation of the group's authorization for processing the historical channel.
 - Before publishing: each player's public name and visibility.
 - For D1: any further design inspiration.

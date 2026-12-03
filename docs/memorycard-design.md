@@ -4,13 +4,19 @@ The approved Phase 1 design for Memorycard, the Discord bot that records friends
 
 This repository is **public**. Every example here is **synthetic**: invented scores, placeholder IDs, no names. Real (anonymized) examples and the parser details live in the private Memorycard repository (`docs/parsers.md`, `docs/requirements.md`, `docs/discord-operations.md`).
 
+**Channel terminology.** Memorycard knows two channel **roles**:
+- **`scores`:** the dedicated channel for results, monitored continuously.
+- **`legacy`:** the original conversation channel, used only for the one-time historical import.
+
+These are role names, not the channels' Discord names. Real channel names and IDs are never published in this repository. Earlier drafts called the roles `live`/`history`, or the "games" and "main" channels.
+
 **How to read this document.** Each statement is one of:
 
 | Label | Meaning |
 | --- | --- |
 | **Requirement** | Confirmed by the owner |
 | **Decision** | Approved design choice (D-numbers in [`decisions.md`](decisions.md)) |
-| **Provisional** | An assumption to be checked, usually in the Phase 3 historical dry run |
+| **Provisional** | An assumption that the available evidence does not establish (see §3 for what the Phase 3b dry run settled) |
 | **Deferred** | Deliberately left for a later phase or release |
 
 The schema and API below are an approved **design direction**, not a contract to implement word for word. A simpler implementation that meets the requirements is preferred, and meaningful deviations are flagged for review.
@@ -20,8 +26,8 @@ The schema and API below are an approved **design direction**, not a contract to
 **Requirements:**
 - About 5–6 regular players.
 - Initial games: MapTap, GeoHistory, Tradle. Adding a game must be straightforward.
-- A dedicated games channel is monitored continuously.
-- A one-time import covers the earlier results in the main conversation channel.
+- A dedicated scores channel is monitored continuously.
+- A one-time import covers the earlier results in the legacy channel (the original conversation channel).
 - Game-specific confirmation reactions.
 - Automated daily Discord recaps.
 - A public dashboard showing player-approved nicknames only.
@@ -35,15 +41,15 @@ The schema and API below are an approved **design direction**, not a contract to
 ## 2. Architecture
 
 ```
-Discord games channel ─▶ Memorycard (Python, uv, discord.py)
-                           │  parse, react, recap
-                           │  HTTP + bearer token, Docker network only
-                           ▼
-                        site_api /internal/memorycard/**  (Spring Boot)
-                           │  validate, reconcile, compute stats
-                           ▼
-                        PostgreSQL (existing DB, Flyway V4+)
-                           ▲
+Discord scores channel ─▶ Memorycard (Python, uv, discord.py)
+                            │  parse, react, recap
+                            │  HTTP + bearer token, Docker network only
+                            ▼
+                         site_api /internal/memorycard/**  (Spring Boot)
+                            │  validate, reconcile, compute stats
+                            ▼
+                         PostgreSQL (existing DB, Flyway V4+)
+                            ▲
 React /memorycard ◀── public /api/games/** (public players only)
 ```
 
@@ -59,14 +65,18 @@ React /memorycard ◀── public /api/games/** (public players only)
 
 ## 3. The games
 
-Labels: **confirmed** (from the game's own site), **verified** (against the owner's examples), **provisional** (to be checked in the dry run).
+Labels:
+- **confirmed:** from the game's own site;
+- **verified:** against the owner's examples and, from Phase 3b, against every real result in the historical dry run;
+- **observed:** real evidence points strongly one way, but the fact itself was not observed directly;
+- **provisional:** an assumption that the available data cannot establish.
 
 | | MapTap | GeoHistory | Tradle |
 | --- | --- | --- | --- |
-| Scoring | **Confirmed:** 5 rounds, each 0–100 by distance, weighted ×1, ×1, ×2, ×3, ×3, maximum 1,000. **Verified:** the reported final score equals the weighted sum in every example. | **Confirmed:** 5 questions, each 0–100 by distance, weighted ×1, ×1, ×2, ×3, ×3, maximum 1,000, no time bonus. | **Confirmed:** guess a country from its export treemap in at most 6 guesses. Fewer is better. X/6 is a failure. |
-| Share symbols | Each round has an emoji. **Undocumented**, and the same score can appear with different emoji. Stored as-is, never interpreted. | **Confirmed tiers:** 🟢 90–100, 🟡 50–89, 🔴 1–49, ⚫ 0. **Provisional:** 📜 means a perfect 100 (consistent with the examples, but undocumented). | **Provisional:** each guess row has 5 proximity squares (🟩 🟨 ⬜, possibly ⬛), following the Worldle convention. |
-| Daily reset | **Confirmed:** the player's **local** midnight | **Confirmed:** midnight **Eastern Time**; everyone gets the same questions | **Provisional:** unknown, probably local midnight |
-| Identity in the share | Month and day, no year | Month abbreviation and ordinal, no year | Puzzle number |
+| Scoring | **Confirmed:** 5 rounds, each 0–100 by distance, weighted ×1, ×1, ×2, ×3, ×3, maximum 1,000. **Verified:** the reported final score equals the weighted sum in every example and in all 167 real results of the Phase 3b dry run. | **Confirmed:** 5 questions, each 0–100 by distance, weighted ×1, ×1, ×2, ×3, ×3, maximum 1,000, no time bonus. | **Confirmed:** guess a country from its export treemap in at most 6 guesses. Fewer is better. X/6 is a failure. |
+| Share symbols | Each round has an emoji. **Undocumented.** **Verified** in Phase 3b to be overlapping score bands, so an emoji never implies a fixed score. Stored as received, never interpreted. | **Confirmed tiers:** 🟢 90–100, 🟡 50–89, 🔴 1–49, ⚫ 0 (⚫ not yet seen). **Provisional:** 📜 may mean a perfect 100. Every real result is consistent with that, but the tier ranges are too wide to establish it, so it remains unresolved. Unknown symbols are kept, with no tier. | **Verified:** each guess row has 5 squares; 🟩 🟨 ⬜ seen. ⬛ (Worldle's dark-mode square) is still accepted but has never been seen. |
+| Daily reset | **Confirmed:** the player's **local** midnight | **Confirmed:** midnight **Eastern Time**; everyone gets the same questions | **Observed:** midnight UTC. Strongly supported by the Phase 3b data, but the exact rollover has not been directly observed. |
+| Identity in the share | Month and day, no year | Month abbreviation and ordinal, no year | Puzzle number. **Verified** for #1696–#1733: #n = 2022-03-07 + (n − 1) days, one number per day with no gaps. Extrapolation beyond that range is provisional. |
 | Late play | Paid replays of the last 90 days exist | Past days are browsable or Pro | Unknown |
 
 **Requirement:** players rarely replay old puzzles, but late posts happen.
@@ -111,7 +121,8 @@ Full details, the real-format notes, and the test matrix are in the private repo
   3. Each block runs from its header to the next header or the end of the message.
   4. The game's parser reads its expected lines. Anything after them is commentary and is ignored.
 - **The header is the only trigger.** Casual mentions ("my coworker got 900 today"), bare game URLs, discussion of a puzzle, attachments, link previews and unsupported games produce nothing.
-- **A header followed by an invalid body** is a `ParseFailure`, an **error** issue (§7).
+- **A header followed by an invalid body** is a `ParseFailure`, an **error** issue (§7): the player's share is malformed.
+- **A parser crash** is an **internal** error with the reason code `parser_exception`. It is a Memorycard bug to fix and reprocess, and is kept distinct from a malformed share. It never counts as a player's mistake.
 - **Warnings** do not block a result. Examples:
   - a MapTap final score that differs from the weighted sum (the reported score is kept);
   - a GeoHistory score outside the range implied by its tiers;
@@ -127,7 +138,7 @@ Full details, the real-format notes, and the test matrix are in the private repo
 | Concept | Type | Source |
 | --- | --- | --- |
 | Canonical puzzle identity (`puzzle_key`) | text | MapTap and GeoHistory: the puzzle date `YYYY-MM-DD`. Tradle: the puzzle number. |
-| Puzzle date | `DATE` | MapTap and GeoHistory: from the share, with the year inferred. Tradle: derived at read time from the number (provisional). |
+| Puzzle date | `DATE` | MapTap and GeoHistory: from the share, with the year inferred. Tradle: derived at read time from the number and the catalog epoch. |
 | Submission time | `TIMESTAMPTZ` | Discord `posted_at`: ordering and audit only |
 | Edit time | `TIMESTAMPTZ` | Discord `edited_at`: stale-revision detection only |
 | Ingestion time | `TIMESTAMPTZ` | Server `created_at`/`updated_at`: audit only |
@@ -137,27 +148,39 @@ Full details, the real-format notes, and the test matrix are in the private repo
   - Accept a candidate D when `−LATE_WINDOW_DAYS ≤ D − utc_date(posted_at) ≤ +1`. The +1 covers players ahead of UTC, such as Berlin after midnight.
   - Choose the closest candidate. Feb 29 is invalid in non-leap years.
   - No candidate is an **error** issue (`puzzle_date_out_of_window`): nothing is assigned to a guessed puzzle.
-  - `LATE_WINDOW_DAYS` is configurable on the bot (default 120).
+  - `LATE_WINDOW_DAYS` is configurable on the bot (default 120). The Phase 3b dry run found no late submissions, so the 120-day default is retained; the data does not show that a shorter window would be enough.
   - Never uses the current or ingestion date, so reprocessing is deterministic.
   - The server checks only that the puzzle date is not in the future: at most `utc_date(posted_at) + 1`.
-- **Tradle (amendment A3, provisional).**
+- **Tradle (amendment A3).**
   - The puzzle **number** is the identity, and results are never rejected because of their number-to-date relationship.
-  - `games.puzzle_epoch` holds the assumed date of puzzle #1, 2022-03-07, with `epoch_status = 'assumed'`. Every observed (date, number) pair fits it.
+  - `games.puzzle_epoch` holds the date of puzzle #1, 2022-03-07.
+    - The formula is **verified for #1696–#1733**: all 74 Tradle results in the Phase 3b dry run, plus the owner's own later results.
+    - Extrapolation beyond that range stays **provisional**.
+    - `epoch_status` is `assumed`, `observed` or `confirmed`. Tradle's is `observed`: it fits every real result, but the game does not publish it.
   - The date is **derived when read**, so correcting the epoch is a one-row change that touches no results.
   - A post far from the mapped date gets a warning issue for review.
   - Without an epoch, Tradle results stay on number-keyed boards and all-time stats, but are left off date-keyed views.
-  - The Phase 3 dry run checks the epoch against all real data.
+  - **Rollover:** the number changes at midnight UTC. This is strongly supported by the Phase 3b data, but the exact rollover has not been directly observed. A Tradle puzzle date is therefore a UTC calendar day.
 - **Reporting zone.** "Today", "yesterday", date ranges, streak currency and the recap day use **America/New_York**. Puzzle dates themselves never pass through a timezone. Site analytics stay UTC.
 
 ## 6. Data model
 
 **Decision D6:** relational common columns plus validated JSONB per-game details. One additive migration, `V4__games.sql`; never edit V1–V3. Discord IDs are `BIGINT` in the database and **strings** in JSON, because they exceed JavaScript's safe integers. The final DDL comes after the Phase 3 dry run.
 
+**Refined in Phase 4a.1** ([`decisions.md`](decisions.md) D21–D23). The main changes:
+- deletions are a separate tombstone table instead of `deleted_at`;
+- `revision_at` is a generated column;
+- composite foreign keys protect message/player and game/puzzle-kind consistency;
+- `submitted_at` and `label` are dropped;
+- `game_recaps` moves to Phase 4b.
+
+The table below is updated to match the V4 actually built in Checkpoint B.
+
 | Table | Purpose and key columns |
 | --- | --- |
 | `games` | `slug` PK; `display_name`; `puzzle_kind` (`date` \| `number` \| `challenge`); `primary_metric` (`score` \| `attempts`); `higher_is_better`; `max_score`; `max_attempts`; `puzzle_epoch`; `epoch_status`; `details_version`; `sort_order`; `active` |
 | `game_players` | `discord_user_id` UNIQUE; `is_public` (default **false**); `public_name`; `public_slug` UNIQUE; `consent_updated_at`. CHECK: a public player has both a name and a slug. |
-| `game_channels` | `discord_channel_id`; `role` (`history` \| `live`); a non-identifying `label`; `window_start` (inclusive); `window_end` (exclusive); `reactions_since`; `checkpoint_message_id`; `frozen_at` |
+| `game_channels` | `discord_channel_id`; `role` (`legacy` \| `scores`; role names, not Discord channel names); a non-identifying `label`; `window_start` (inclusive); `window_end` (exclusive); `reactions_since`; `checkpoint_message_id`; `frozen_at` |
 | `game_messages` | `discord_message_id` PK; channel; player; `posted_at`; `edited_at`; `revision_at` = coalesce(edited, posted) of the last applied payload; `deleted_at` (permanent tombstone); `parse_issues` JSONB (`[{game, position, severity, reason}]`, codes only); `parser_set_version` |
 | `game_results` | One message's contribution to one (game, puzzle): `puzzle_key`; `puzzle_date` (NULL for number games); `puzzle_number`; `score`; `max_score`; `solved`; `attempts`; `max_attempts`; `details` JSONB; `parser_version`; `submitted_at` (= `posted_at`); `removed_at`; `excluded_at` and `excluded_reason`. UNIQUE (message, game, puzzle_key). |
 | `game_processing_failures` | Message ID, channel, error code, attempts, first and last failure, `resolved_at`. No content. |
@@ -167,7 +190,7 @@ Full details, the real-format notes, and the test matrix are in the private repo
 
 **What goes in `details` (v1):**
 - MapTap: `{"rounds":[{"score":90,"emoji":"🔥"}, …5]}`
-- GeoHistory: `{"rounds":[{"symbol":"🟢","tier":"great"}, …5]}`
+- GeoHistory: `{"rounds":[{"symbol":"🟢","tier":"great"}, …5]}`. The tier is `perfect`, `great`, `ballpark`, `off`, `zero`, or `null` for an unknown symbol.
 - Tradle: `{"grid":["🟩🟨⬜⬜⬜", …]}`
 
 A Java validator per game checks the exact shape and ranges. The database adds `jsonb_typeof = 'object'` and a size limit.
@@ -191,7 +214,10 @@ A Java validator per game checks the exact shape and ranges. The database adds `
 **Definitions:**
 - A **submission** is one `game_results` row.
 - A message's **revision** is `coalesce(edited_at, posted_at)`.
-- An **issue** has severity `error` (a parse failure or server rejection) or `warning`.
+- An **issue** has severity `error` (a parse failure or server rejection) or `warning`. It is stored in `parse_issues` as `{game, position, severity, reason}`, with reason codes only and never Memorycard's local `detail`.
+  - A warning carries the position of the accepted result it belongs to.
+  - A malformed share and an internal `parser_exception` stay distinct (D23).
+  - Both keep earlier results (R4), but only the former is the player's mistake.
 
 | Rule | |
 | --- | --- |
@@ -248,7 +274,8 @@ An X/6 failure is a valid result and is confirmed.
         "parserVersion": "maptap/1", "warnings": [] },
       { "game": "geohistory", "position": 1, "puzzle": { "date": "2026-03-03" },
         "score": 742, "maxScore": 1000,
-        "details": { "rounds": [ {"symbol":"🟢"}, {"symbol":"🟡"}, {"symbol":"📜"}, {"symbol":"🟡"}, {"symbol":"🔴"} ] },
+        "details": { "rounds": [ {"symbol":"🟢","tier":"great"}, {"symbol":"🟡","tier":"ballpark"}, {"symbol":"📜","tier":"perfect"},
+                                 {"symbol":"🟡","tier":"ballpark"}, {"symbol":"🔴","tier":"off"} ] },
         "parserVersion": "geohistory/1", "warnings": [] } ],
     "issues": [ { "game": "tradle", "position": 2, "severity": "error", "reason": "grid_row_count" } ] }] }
 ```
@@ -335,13 +362,13 @@ The API is served by Spring at `/games/**` with `Cache-Control: no-cache`. The d
 
 | Channel | Allow | When |
 | --- | --- | --- |
-| Games channel | View Channel, Read Message History, Add Reactions, Send Messages | Permanent |
-| Main channel | View Channel, Read Message History | Historical import only, then **revoked** (an explicit deny) |
+| Scores channel | View Channel, Read Message History, Add Reactions, Send Messages | Permanent. Phase 3b granted View and Read History only; Add Reactions and Send Messages arrive with live processing in Phase 4a.3. |
+| Legacy channel | View Channel, Read Message History | Only for each authorized scan or import, then **revoked** (an explicit deny). Revoked after the Phase 3b dry run. |
 | Every other channel @everyone can see | **Deny** View Channel (the bot inherits @everyone) | Permanent |
 
 The bot never gets Manage Messages (removing its own reactions doesn't need it), Mention Everyone, Embed Links, or Manage Channels. A `check-access` command reports the bot's effective permissions without reading content.
 
-**Live processing (games channel only):**
+**Live processing (scores channel only):**
 1. **Filter.** Events outside the allowlist, bot or webhook messages, system messages and thread messages are dropped before anything is logged.
 2. **Parse.** A message with no header is never sent. A message with headers goes to `PUT /messages`.
 3. **Reconcile reactions.** The desired set is the emoji of the `confirmedGames`. The actual set is the reactions where `me` is true, compared without FE0F. Memorycard adds the missing ones and removes extras with `remove_reaction(emoji, bot_user)`, so it never touches other users' reactions.
@@ -360,7 +387,7 @@ The bot never gets Manage Messages (removing its own reactions doesn't need it),
 **Reaction rules:**
 - A reaction failure never undoes or re-sends a stored result. It is retried briefly in memory, and durably by the next reconciliation pass.
 - Reactions are only added to messages posted at or after the channel's `reactions_since`, which is set at go-live.
-- By default there are no reactions on the historical import or on the games-channel backlog.
+- By default there are no reactions on the historical import or on the scores-channel backlog.
 
 **Recovery** (no local state):
 - **Two markers.**
@@ -382,11 +409,11 @@ The bot never gets Manage Messages (removing its own reactions doesn't need it),
 
 ## 11. Historical import and daily recaps
 
-**Main-channel import (one-time):**
+**Legacy-channel import (one-time):**
 - **Window:**
   - It starts at **2026-10-23 00:00 America/New_York**, inclusive. That is 2026-10-23T04:00Z, during daylight saving time.
-  - It ends at the **creation time of the dedicated games channel** (from its ID), exclusive. The time is read live and the owner confirms it.
-  - Results were not posted in the main channel after that.
+  - It ends at the **creation time of the scores channel** (from its ID), exclusive. The time is read live and the owner confirms it.
+  - Results were not posted in the legacy channel after that.
 - **Procedure:**
   1. Grant temporary read access.
   2. Run `check-access`.
@@ -402,12 +429,16 @@ The bot never gets Manage Messages (removing its own reactions doesn't need it),
   5. Rehearse into the **local** database, and check that a re-run is a no-op.
   6. With approval, run the production import.
   7. Verify the counts.
-  8. **Freeze** the history channel; the server then refuses writes without `force`.
+  8. **Freeze** the legacy channel; the server then refuses writes without `force`.
   9. **Revoke** access and confirm with `check-access`.
 - **No reactions and no recaps** for history.
-- **Limitation:** after revocation, edits and deletions in the main channel are invisible. Corrections use exclusion (R7) or a temporary re-grant and an idempotent re-run.
+- **Status:**
+  - **Done in Phase 3b** (2026-12-02), with the group's authorization: steps 1–4, plus a dry run of the scores channel. No parser change was needed.
+  - **Access revoked** after the dry run.
+  - **Still to come**, each needing separate approval and temporary access: the local rehearsal (Phase 4a.5) and the production import (Phase 8).
+- **Limitation:** after revocation, edits and deletions in the legacy channel are invisible. Corrections use exclusion (R7) or a temporary re-grant and an idempotent re-run.
 
-**Games-channel backlog.** The first live start has no checkpoint, so it imports from the channel's creation. There are no reactions or recaps for those days.
+**Scores-channel backlog.** The first live start has no checkpoint, so it imports from the channel's creation. There are no reactions or recaps for those days.
 
 **Daily recaps (D9):**
 - **Posting time:** 08:00 America/New_York, configurable and DST-safe through `zoneinfo`.
@@ -447,12 +478,17 @@ The bot never gets Manage Messages (removing its own reactions doesn't need it),
   - So public win counts can differ from the recaps. The dashboard says "public players only".
 - **Never public:** Discord IDs, channel or message identifiers, submission timestamps, parser versions, issues, source metadata.
 - **Never stored:** message text or unrelated conversation.
+- **Deletion tombstones (D22):** an authorized scores-channel deletion may leave a bare message ID with `observed_at` and `recorded_at`, even when it is unknown whether the message held a result.
+  - Never content, author or conversation.
+  - Historical reconciliation records deletions only of known stored messages, within authorized windows.
+- **Erasure (future requirement, open item 21):** an administrator-controlled personal-data erasure procedure, distinct from message deletion and from withdrawing consent.
+  - Its design covers results, identifiers, tombstones, backups, and preventing an accidental historical re-import.
 - **Logs:** IDs and codes only at INFO; never content and never tokens.
 - **Repositories:**
   - This repository uses synthetic fixtures only.
   - The private repository may contain anonymized result examples: no usernames, IDs, conversation or credentials.
   - Reports and real data are never committed to either.
-- **Authorization:** the group's authorization is confirmed before the main channel is accessed, and public names and visibility are confirmed before identifiable results are published.
+- **Authorization:** the group's authorization was confirmed on 2026-12-02, before the legacy channel was first accessed. Any further access needs separate approval. Public names and visibility are confirmed before identifiable results are published.
 
 ## 13. Statistics and competition rules
 

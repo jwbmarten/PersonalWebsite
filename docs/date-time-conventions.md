@@ -44,11 +44,14 @@ Never convert between the two implicitly. Converting an instant to a calendar da
    - **Puzzle dates per game:**
      - **MapTap** uses the player's *local* calendar day.
      - **GeoHistory** uses the *Eastern Time* day.
-     - **Tradle** is identified by its number. Its date is derived at read time from the game's provisional epoch, so it can be corrected without touching results.
+     - **Tradle** is identified by its number. Its date is derived at read time from the game's catalog epoch (#1 = 2022-03-07), so a correction never touches results.
+       - The formula is verified for #1696–#1733; extrapolation beyond that range is provisional.
+       - The number changes at midnight UTC: strongly supported by real data, but the exact rollover has not been directly observed. A Tradle puzzle date is therefore a UTC calendar day.
      - A puzzle date never passes through the server clock, the viewer's timezone, or a player's timezone setting (there is none).
    - **Year inference** (shares that omit the year) is a pure function of the month, the day, and the message's `posted_at`:
      - The candidate years are the ones before, of and after `posted_at`'s UTC year.
      - A candidate is accepted when it lies between `LATE_WINDOW_DAYS` (configurable, default 120) before `utc_date(posted_at)` and **one day after** it. The extra day covers players ahead of UTC, such as Berlin after midnight.
+     - The Phase 3b dry run saw no late submissions, so the 120-day default is retained; that data does not establish that a shorter window would be enough.
      - The closest candidate wins.
      - If none fits, that is a reviewable error, not a guess.
      - Year inference never uses the ingestion date or the current date.
