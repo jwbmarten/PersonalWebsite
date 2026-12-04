@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Read-only smoke test for the running site (default: the local stack via Caddy).
 # Checks every existing public API endpoint and the SPA routes, and asserts that
-# analytics/stats responses never contain visitor IPs, that metrics timestamps are UTC
+# analytics/stats responses never contain visitor IPs, that Memorycard (/api/games) responses
+# never contain Discord IDs, that metrics timestamps are UTC
 # instants, and that invalid input is rejected with 400 rather than a 500.
 #
 #   bash scripts/smoke-local.sh                    # test http://localhost:8088
@@ -76,6 +77,27 @@ if path.startswith("/api/stats/"):
         walk(data)
     except ValueError as e:
         print(str(e)); sys.exit(1)
+# Privacy: Memorycard responses identify players by slug and name only, never by Discord ID.
+if path.startswith("/api/games"):
+    def ids(v, k=None):
+        if isinstance(v, dict):
+            for kk, vv in v.items():
+                if "discord" in kk.lower() or kk.lower() in {"id", "userid", "user_id", "playerid", "player_id"}:
+                    raise ValueError(f"ID-like key {kk!r}")
+                ids(vv, kk)
+        elif isinstance(v, list):
+            for vv in v:
+                ids(vv, k)
+        elif isinstance(v, bool):
+            return
+        elif isinstance(v, int) and abs(v) >= 10**15:
+            raise ValueError(f"snowflake-sized number in {k!r}")
+        elif isinstance(v, str) and v.isdigit() and 15 <= len(v) <= 20:
+            raise ValueError(f"snowflake-like string in {k!r}")
+    try:
+        ids(data)
+    except ValueError as e:
+        print(str(e)); sys.exit(1)
 print(f"{len(rows)} row(s)" if isinstance(data, list) else "object")
 PY
   ); then
@@ -136,8 +158,27 @@ check_status GET '/api/stats/traffic-by-day?days=100000' 400
 check_status GET '/api/stats/top-pages?limit=abc' 400
 check_status POST '/api/track' 400   # no path and no referer; writes nothing
 
+echo 'Memorycard public API (read-only; empty until results are imported):'
+check_json /api/games object games
+check_json /api/games/players object players
+check_json "/api/games/daily?date=$(TZ=America/New_York date +%F)" object date boards
+for game in maptap geohistory tradle; do
+  check_json "/api/games/$game/leaderboard" object game available minPlayed rule players
+  check_json "/api/games/$game/leaderboard?from=2026-01-01&to=2026-01-31" object game players
+  check_json "/api/games/$game/rounds" object game results
+  check_json "/api/games/$game/puzzles" object game puzzles hardest easiest
+  check_json "/api/games/$game/records" object game topResults biggestMargins
+done
+check_status GET '/api/games/daily' 400
+check_status GET '/api/games/nope/leaderboard' 404
+check_status GET '/api/games/maptap/records?player=' 400
+check_status GET '/api/games/maptap/rounds?player=nobody-here' 404
+check_status GET '/api/games/maptap/players/nobody-here/history' 404
+check_status GET '/api/games/maptap/leaderboard?from=2026-01-01&to=2027-06-01' 400
+
 echo 'Frontend routes (served by Caddy as index.html):'
-for route in / /stats /status /projects; do check_spa "$route"; done
+for route in / /stats /status /projects /memorycard /memorycard/leaderboards /memorycard/players \
+  /memorycard/players/someone /memorycard/analysis '/memorycard?date=2026-11-20'; do check_spa "$route"; done
 
 if $track; then
   echo 'Tracking:'

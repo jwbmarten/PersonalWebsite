@@ -7,8 +7,12 @@
 //   CHROME_PATH=/path/to/chrome-headless-shell node scripts/capture-screenshots.mjs [outDir]
 //
 // Env: CHROME_PATH (required unless a Playwright headless shell is in ~/.cache/ms-playwright),
-//      BASE_URL (default http://localhost:8088). Output defaults to .baseline/screenshots
+//      BASE_URL (default http://localhost:8088), ONLY (a regex over "name-WxH"). Output defaults to .baseline/screenshots
 // (gitignored). Intended for the local stack only: page loads POST /api/track rows.
+//
+// MEMORYCARD_PREVIEW=1 (with BASE_URL=http://localhost:5173, the Vite dev server) instead captures
+// the Memorycard views on the synthetic development preview, in both themes and at tablet width
+// too. A production build ignores ?preview, so this mode needs the dev server.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -16,8 +20,28 @@ import { join } from 'node:path';
 
 const BASE_URL = (process.env.BASE_URL ?? 'http://localhost:8088').replace(/\/$/, '');
 const OUT = process.argv[2] ?? '.baseline/screenshots';
-const PAGES = [['home', '/'], ['stats', '/stats'], ['status', '/status']];
-const SIZES = [[1440, 900], [390, 844], [320, 568]];
+const PREVIEW = process.env.MEMORYCARD_PREVIEW === '1';
+// [name, path, theme?]; the Memorycard pages show their empty states while pwDEV has no game data.
+const PAGES = PREVIEW ? [
+  ['mc-overview', '/memorycard?preview=1'],
+  ['mc-overview-night', '/memorycard?preview=1', 'night'],
+  ['mc-overview-tie', '/memorycard?preview=1&date=2026-11-20'],
+  ['mc-leaderboards', '/memorycard/leaderboards?preview=1&game=maptap&range=30d'],
+  ['mc-leaderboards-tradle', '/memorycard/leaderboards?preview=1&game=tradle&range=all'],
+  ['mc-players', '/memorycard/players?preview=1'],
+  ['mc-player', '/memorycard/players/falcon?preview=1&game=maptap'],
+  ['mc-player-night', '/memorycard/players/otter?preview=1&game=geohistory', 'night'],
+  ['mc-analysis-maptap', '/memorycard/analysis?preview=1&game=maptap&range=30d'],
+  ['mc-analysis-geohistory', '/memorycard/analysis?preview=1&game=geohistory&range=all'],
+  ['mc-analysis-tradle', '/memorycard/analysis?preview=1&game=tradle&range=all'],
+  ['mc-empty', '/memorycard?preview=empty'],
+  ['mc-error', '/memorycard/leaderboards?preview=error'],
+] : [['home', '/'], ['stats', '/stats'], ['status', '/status'],
+  ['memorycard', '/memorycard'], ['mc-leaderboards', '/memorycard/leaderboards'],
+  ['mc-players', '/memorycard/players'], ['mc-analysis', '/memorycard/analysis']];
+// ONLY=<regex> limits the run to matching page names and sizes (e.g. ONLY='overview.*1440').
+const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
+const SIZES = PREVIEW ? [[1440, 900], [768, 1024], [390, 844], [320, 568]] : [[1440, 900], [390, 844], [320, 568]];
 const SETTLE_MS = 3000; // motion fades run 1.8–2.0 s
 
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE_URL)) {
@@ -66,10 +90,12 @@ const send = (method, params = {}, sessionId) => new Promise((resolve, reject) =
   ws.send(JSON.stringify({ id, method, params, ...(sessionId && { sessionId }) }));
 });
 
-async function openPage(width, height) {
+async function openPage(width, height, theme) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const s = (m, p) => send(m, p, sessionId);
+  // Each target starts with fresh storage; set the Memorycard theme before any page script runs.
+  await s('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('theme', ${JSON.stringify(theme ?? 'paper')}); } catch {}` });
   const mobile = width < 768;
   await s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
   if (mobile) await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
@@ -110,22 +136,31 @@ async function shot(s, file, full) {
 }
 
 let problems = 0;
+let knownWarnings = 0;
 for (const [w, h] of SIZES) {
-  for (const [name, path] of PAGES) {
-    const { s, sessionId, targetId } = await openPage(w, h);
+  for (const [name, path, theme] of PAGES) {
+    if (ONLY && !ONLY.test(`${name}-${w}x${h}`)) continue;
+    const { s, sessionId, targetId } = await openPage(w, h, theme);
     const { errors, tracks } = collect(sessionId);
     await load(s, BASE_URL + path);
     await shot(s, join(OUT, `${name}-${w}x${h}.png`), false);
     await shot(s, join(OUT, `${name}-${w}x${h}-full.png`), true);
-    const trackOk = tracks.includes(path);
-    if (!trackOk || errors.length) problems++;
-    console.log(`${name.padEnd(6)} ${w}x${h}  track:${trackOk ? 'ok' : 'MISSING'}  console errors: ${errors.length}${errors.length ? '\n    ' + errors.join('\n    ') : ''}`);
+    const pathname = new URL(path, BASE_URL).pathname;
+    const trackOk = tracks.some((t) => new URL(t, BASE_URL).pathname === pathname);
+    // ?preview=error deliberately fails its requests. In dev mode React also warns about the
+    // pre-existing boolean `shadow-xl` attribute in NavSocials on every page (production builds
+    // don't log it); that one is reported separately rather than counted.
+    const known = errors.filter((e) => PREVIEW && /non-boolean attribute/.test(e) && /shadow-xl/.test(e));
+    const realErrors = path.includes('preview=error') ? [] : errors.filter((e) => !known.includes(e));
+    if (known.length) knownWarnings++;
+    if (!trackOk || realErrors.length) problems++;
+    console.log(`${name.padEnd(6)} ${w}x${h}  track:${trackOk ? 'ok' : 'MISSING'}  console errors: ${realErrors.length}${realErrors.length ? '\n    ' + realErrors.join('\n    ') : ''}`);
     await send('Target.closeTarget', { targetId });
   }
 }
 
 // Client-side navigation: AnalyticsPing must fire on route changes, not only full loads.
-{
+if (!PREVIEW) {
   const { s, sessionId, targetId } = await openPage(1440, 900);
   const { tracks } = collect(sessionId);
   await load(s, BASE_URL + '/');
@@ -139,5 +174,6 @@ for (const [w, h] of SIZES) {
 
 ws.close();
 chrome.kill();
+if (knownWarnings) console.log(`Known pre-existing dev warning (NavSocials shadow-xl attribute) seen on ${knownWarnings} page load(s).`);
 console.log(problems ? `${problems} problem(s).` : 'All page checks passed.');
 process.exit(problems ? 1 : 0);
