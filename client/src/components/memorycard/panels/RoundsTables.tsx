@@ -67,13 +67,16 @@ export function PlayersRoundsMatrix({ players }: { players: PlayerRounds[] }): J
 export function PlayerRoundsTable({ rounds }: { rounds: PlayerRounds }): JSX.Element {
   return (
     <div className="mc-table-wrap">
-      <table className="mc-table mc-table--compact mc-heat">
+      <table className="mc-table mc-table--compact mc-heat mc-rounds">
         <caption className="mc-sr-only">{rounds.player.name}'s MapTap rounds over {rounds.results} results</caption>
         <thead>
           <tr>
             <th scope="col" className="mc-sticky">Round</th>
-            {ROUND_HEADERS.map((h) => (
-              <th key={h} scope="col" className="mc-center">{h}</th>
+            {MAPTAP_WEIGHTS.map((w, i) => (
+              <th key={i} scope="col" className="mc-center">
+                <span className="mc-rounds__round">R{i + 1}</span>{" "}
+                <span className="mc-rounds__weight">×{w}<span className="mc-sr-only"> weight</span></span>
+              </th>
             ))}
           </tr>
         </thead>

@@ -262,6 +262,18 @@ export function HistoryChart({ history, game }: { history: History; game: GameSl
       height={250}
       summary={`${history.player.name}'s ${GAMES[game].name} results, ${series.length} puzzles, with a rolling average of the last ${history.rollingWindow}.`}
       table={<HistoryTable series={series} game={game} />}
+      header={
+        <ul className="mc-linekey m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-xs" aria-hidden="true">
+          <li className="flex items-center gap-1.5">
+            <svg width="22" height="10" viewBox="0 0 22 10"><line x1="0" y1="5" x2="22" y2="5" stroke={chart.line(game)} strokeWidth="1.5" strokeOpacity="0.55" /><circle cx="11" cy="5" r="2.5" fill={chart.line(game)} /></svg>
+            Each result
+          </li>
+          <li className="flex items-center gap-1.5">
+            <svg width="22" height="10" viewBox="0 0 22 10"><line x1="0" y1="5" x2="22" y2="5" stroke="var(--mc-chart-rolling)" strokeWidth="3" /></svg>
+            Rolling average (last {history.rollingWindow})
+          </li>
+        </ul>
+      }
     >
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={series} margin={{ top: 10, right: 12, bottom: 0, left: -8 }}>
@@ -450,11 +462,11 @@ export function TradleDistribution({ attempts, height = 210 }: { attempts: Attem
   );
 }
 
-export function Stat({ label, value, note }: { label: string; value: string; note?: string }): JSX.Element {
+export function Stat({ label, value, note, emphasis = false }: { label: string; value: string; note?: string; emphasis?: boolean }): JSX.Element {
   return (
     <div className="min-w-0">
       <dt className="mc-label opacity-70">{label}</dt>
-      <dd className="m-0 text-2xl leading-tight font-bold">{value}</dd>
+      <dd className={`m-0 leading-tight ${emphasis ? "mc-stat--lead" : "text-2xl font-bold"}`}>{value}</dd>
       {note && <dd className="m-0 text-xs opacity-65">{note}</dd>}
     </div>
   );

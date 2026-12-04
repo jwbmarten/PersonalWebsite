@@ -22,7 +22,9 @@ import {
   windowEnding,
 } from "../src/lib/memorycard/ranges.ts";
 import {
+  calendarMonths,
   calendarWeeks,
+  collectionStart,
   combinedPerformance,
   geoHistoryDayHeatmap,
   performanceByDay,
@@ -274,6 +276,38 @@ describe("Memorycard transforms", () => {
     assert.ok(year[0].some((c) => c.outside));
     assert.equal(performanceLevel({ score: 1000, maxScore: 1000 } as HistoryPoint), 4);
     assert.equal(performanceLevel({ solved: false, attempts: 6, maxAttempts: 6 } as HistoryPoint), 0);
+  });
+
+  it("labels calendar months and marks days before the collection period", () => {
+    const points = [{ puzzleKey: "2026-09-21", puzzleDate: "2026-09-21", score: 900, maxScore: 1000 }] as HistoryPoint[];
+    const weeks = calendarWeeks(points, "2026-08-05", "2026-11-05", "2026-09-20");
+    const cells = weeks.flat();
+    const cell = (date: string) => cells.find((c) => c.date === date)!;
+    assert.equal(cell("2026-09-19").uncollected, true); // in the window, before collection: no data
+    assert.equal(cell("2026-09-20").uncollected, false); // collected, not played
+    assert.equal(cell("2026-09-21").point?.score, 900);
+    assert.equal(cell("2026-08-02").outside, true); // padding before the window
+    assert.equal(cell("2026-08-02").uncollected, false);
+    // Without a known start nothing is marked uncollected.
+    assert.ok(calendarWeeks([], "2026-08-05", "2026-11-05").flat().every((c) => !c.uncollected));
+    // Aug 5 starts in week 0; the 1sts of Sep, Oct and Nov start their weeks.
+    const months = calendarMonths(weeks);
+    assert.deepEqual(months.map((m) => m.month), ["2026-08", "2026-09", "2026-10", "2026-11"]);
+    assert.equal(weeks[months[1].week].some((c) => c.date === "2026-09-01"), true);
+    // A sliver of a month at the start is dropped rather than overlapping the next label.
+    const sliver = calendarMonths(calendarWeeks([], "2026-08-30", "2026-10-31"));
+    assert.deepEqual(sliver.map((m) => m.month), ["2026-09", "2026-10"]);
+    // A full year has twelve or thirteen labels, in order, at least three weeks apart.
+    const year = calendarMonths(calendarWeeks([], addDays(TODAY, -(PLAYER_WINDOW_DAYS - 1)), TODAY));
+    assert.ok(year.length >= 12 && year.length <= 13);
+    for (let i = 1; i < year.length; i++) assert.ok(year[i].week - year[i - 1].week >= 3 && year[i].month > year[i - 1].month);
+  });
+
+  it("takes the collection start from the public directory", () => {
+    const directory = fixture<PlayerDirectory>("/games/players");
+    const firsts = directory.players.flatMap((p) => p.games.filter((g) => g.game === "maptap").map((g) => g.firstPuzzleDate!));
+    assert.equal(collectionStart(directory, "maptap"), firsts.sort()[0]);
+    assert.equal(collectionStart({ players: [] }, "maptap"), undefined);
   });
 
   it("draws missing performance days as gaps, never zero", () => {

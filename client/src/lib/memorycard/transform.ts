@@ -20,6 +20,7 @@ import type {
   GeoTier,
   MapTapRoundDetail,
   Player,
+  PlayerDirectory,
   PuzzleList,
 } from "./types.ts";
 
@@ -366,11 +367,16 @@ export interface CalendarCell {
   date: string;
   /** Outside the requested window: drawn empty, never as a missed day. */
   outside: boolean;
+  /** In the window but before the known collection period: no data, not a missed day. */
+  uncollected: boolean;
   point?: HistoryPoint;
 }
 
-/** Weeks (Sunday first) covering `from`..`to`, each a column of seven days. */
-export function calendarWeeks(points: HistoryPoint[], from: string, to: string): CalendarCell[][] {
+/**
+ * Weeks (Sunday first) covering `from`..`to`, each a column of seven days. Days before
+ * `collectedFrom` (the first date with any public result, when known) are marked uncollected.
+ */
+export function calendarWeeks(points: HistoryPoint[], from: string, to: string, collectedFrom?: string): CalendarCell[][] {
   const byDate = new Map<string, HistoryPoint>();
   for (const p of points) if (p.puzzleDate) byDate.set(p.puzzleDate, p);
   const start = addDays(from, -weekday(from));
@@ -380,11 +386,42 @@ export function calendarWeeks(points: HistoryPoint[], from: string, to: string):
     const week: CalendarCell[] = [];
     for (let day = 0; day < 7; day++) {
       const date = addDays(start, offset + day);
-      week.push({ date, outside: date < from || date > to, point: byDate.get(date) });
+      const outside = date < from || date > to;
+      const point = byDate.get(date);
+      week.push({ date, outside, uncollected: !outside && !point && collectedFrom !== undefined && date < collectedFrom, point });
     }
     weeks.push(week);
   }
   return weeks;
+}
+
+/**
+ * Month labels for a calendar's columns, GitHub-style: a label over the first week in which a
+ * month's first in-window day falls. A label with fewer than `minGap` weeks before the next one
+ * (a sliver of a month at the start) is dropped, so labels never overlap.
+ */
+export function calendarMonths(weeks: CalendarCell[][], minGap = 3): Array<{ week: number; month: string }> {
+  const marks: Array<{ week: number; month: string }> = [];
+  weeks.forEach((week, i) => {
+    const days = week.filter((c) => !c.outside);
+    // A week with a month's 1st starts that month; the first week starts the window's month.
+    const start = days.find((c) => c.date.endsWith("-01")) ?? (marks.length === 0 ? days[0] : undefined);
+    if (start) marks.push({ week: i, month: start.date.slice(0, 7) });
+  });
+  return marks.filter((m, i) => i === marks.length - 1 || marks[i + 1].week - m.week >= minGap);
+}
+
+/**
+ * The start of the known collection period for a game: the earliest first result of any public
+ * player in the directory. Undefined when nobody has played it (nothing is assumed).
+ */
+export function collectionStart(directory: PlayerDirectory, game: string): string | undefined {
+  let first: string | undefined;
+  for (const { games } of directory.players) {
+    const date = games.find((g) => g.game === game)?.firstPuzzleDate;
+    if (date && (first === undefined || date < first)) first = date;
+  }
+  return first;
 }
 
 /**
