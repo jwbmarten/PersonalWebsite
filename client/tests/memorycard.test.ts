@@ -270,8 +270,8 @@ describe("Memorycard preview fixtures", () => {
       expected.add(paths.daily(day));
       const window = windowEnding(day, OVERVIEW_WINDOW_DAYS);
       for (const game of GAME_SLUGS) expected.add(paths.puzzles(game, window));
-      expected.add(paths.rounds("geohistory", window));
-      expected.add(paths.rounds("tradle", window));
+      expected.add(paths.rounds("geohistory", { from: day, to: day }));
+      expected.add(paths.rounds("tradle", { from: day, to: day }));
     }
     for (const game of GAME_SLUGS) {
       for (const kind of ["7d", "30d", "all"] as const) {
