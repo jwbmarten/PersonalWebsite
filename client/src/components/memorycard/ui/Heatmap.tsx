@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { formatDecimal } from "../../../lib/memorycard/format";
+import { GEO_TIER_LABELS } from "../../../lib/memorycard/games";
 import type { HeatmapRow } from "../../../lib/memorycard/transform";
 import { TrophyIcon } from "./icons";
 import { heatStep } from "./heat";
@@ -17,8 +18,9 @@ interface HeatmapProps {
 }
 
 /**
- * Players × columns of values out of 100. It is a real table with every value printed, so the
- * colour is never the only carrier of the information.
+ * Players × columns of values out of 100 (or of recorded GeoHistory symbols, coloured by tier).
+ * It is a real table with every value or symbol printed, and each symbol's tier is spelled out
+ * for screen readers, so colour is never the only carrier of the information.
  */
 export function Heatmap({ caption, columns, rows, totalLabel, decimals, playerLink }: HeatmapProps): JSX.Element {
   return (
@@ -62,7 +64,13 @@ export function Heatmap({ caption, columns, rows, totalLabel, decimals, playerLi
                   )}
                 </span>
               </th>
-              {row.values.map((value, i) => (
+              {row.symbols?.map((cell, i) => (
+                <td key={i} className="mc-heat__cell mc-heat__cell--symbol" style={{ background: `var(--mc-geo-cell-${cell.tier})` }}>
+                  <span className="mc-heat__symbol" aria-hidden="true">{cell.symbol}</span>
+                  <span className="mc-sr-only">{GEO_TIER_LABELS[cell.tier] ?? cell.tier}</span>
+                </td>
+              ))}
+              {!row.symbols && row.values.map((value, i) => (
                 <td
                   key={i}
                   className="mc-heat__cell"

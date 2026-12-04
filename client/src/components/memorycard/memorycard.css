@@ -79,6 +79,14 @@
     --mc-tier-off: var(--color-vermilion-500);
     --mc-tier-zero: #6b6560;
     --mc-tier-unknown: #9b958a;
+    /* GeoHistory heatmap cells: each tier on the MapTap heat ramp step for its score band, so
+       the two round heatmaps read alike. */
+    --mc-geo-cell-perfect: var(--mc-heat-5);
+    --mc-geo-cell-great: var(--mc-heat-4);
+    --mc-geo-cell-ballpark: var(--mc-heat-2);
+    --mc-geo-cell-off: var(--mc-heat-0);
+    --mc-geo-cell-zero: #c4baa8;
+    --mc-geo-cell-unknown: #e3dccb;
     --mc-solved: var(--color-leaf-400);
     --mc-failed: var(--color-vermilion-500);
 
@@ -111,6 +119,8 @@
     --mc-heat-3: #55602c;
     --mc-heat-4: #33643f;
     --mc-heat-5: #236848;
+    --mc-geo-cell-zero: #45413b;
+    --mc-geo-cell-unknown: #33363d;
     --mc-loss: var(--color-vermilion-400);
     --mc-gain: var(--color-leaf-300);
     --mc-trophy: var(--color-sun-300);
@@ -1109,6 +1119,50 @@
     opacity: 0.8;
     vertical-align: 0.15em;
   }
+  /* A recorded GeoHistory symbol sits on a small dark disc, so a green or yellow circle stays
+     visible on a green or yellow cell. */
+  .mc-heat__symbol {
+    display: inline-grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background: rgb(21 21 21 / 0.55);
+    font-size: 1.05rem;
+    font-weight: 400;
+    line-height: 1;
+    vertical-align: middle;
+  }
+  .mc-heat td.mc-heat__cell--symbol {
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+  }
+  /* The GeoHistory key: tier colour with the day's symbols for it, then the tier's band. */
+  .mc-geo-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.9rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mc-geo-key li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+  .mc-geo-key__swatch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    height: 1.15rem;
+    padding: 0 0.2rem;
+    font-size: 0.72rem;
+    line-height: 1;
+    box-shadow: inset 0 0 0 1px rgb(21 21 21 / 0.35);
+  }
   /* The sticky player column keeps a rule on its right edge, so cells scrolling under it are
      clearly cut off. */
   .mc-heat .mc-sticky {
@@ -1146,6 +1200,15 @@
     }
     .mc-heat__emoji {
       display: none;
+    }
+    .mc-heat__symbol {
+      width: 1.5rem;
+      height: 1.5rem;
+      font-size: 0.92rem;
+    }
+    .mc-heat td.mc-heat__cell--symbol {
+      padding-top: 0.3rem;
+      padding-bottom: 0.3rem;
     }
   }
 

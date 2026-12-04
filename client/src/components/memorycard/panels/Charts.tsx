@@ -29,6 +29,7 @@ import type { AttemptsStats, Count, GameSlug, History, MapTapRound, PuzzleList }
 import { ChartFrame } from "../ui/ChartFrame";
 import { LayersIcon, TargetIcon, TrophyIcon } from "../ui/icons";
 import { StatStrip } from "../ui/StatStrip";
+import { useMediaQuery } from "../useMediaQuery";
 import { animate, chart } from "../ui/chartTheme";
 
 function puzzleLabel(key: string, date?: string): string {
@@ -114,12 +115,18 @@ function PerformanceTooltip({ active, payload, label }: TooltipContentProps<numb
 }
 
 /** One game's group value per day, with days without a public puzzle left as gaps. */
+/** Date labels on the x axis: sparser on narrow screens, where "Nov 24" labels would crowd. */
+function useDateTickGap(): number {
+  return useMediaQuery("(min-width: 768px)") ? 24 : 36;
+}
+
 export function PerformanceChart({ list, game, from, to }: { list: PuzzleList; game: GameSlug; from: string; to: string }): JSX.Element {
   // Keyed by the game's slug, as in the combined chart, so the shared tooltip can name it.
   const days = performanceByDay(list, from, to).map((d) => ({ ...d, [game]: d.value }));
   const played = days.filter((d) => d.value !== null);
   const tradle = game === "tradle";
   const axis = tradle ? guessAxis(days.map((d) => d.value)) : SCORE_AXIS;
+  const tickGap = useDateTickGap();
   const what = tradle ? `the group's average guesses (${TRADLE_X_RULE})` : "the group's average score out of 1,000";
   return (
     <ChartFrame
@@ -156,7 +163,7 @@ export function PerformanceChart({ list, game, from, to }: { list: PuzzleList; g
         <LineChart data={days} margin={{ top: 8, right: 12, bottom: 0, left: -6 }}>
           <CartesianGrid {...chart.grid} vertical={false} />
           <XAxis dataKey="date" tickFormatter={(d: string) => formatShortDate(d)} tick={chart.axisTick}
-            axisLine={chart.axisLine} tickLine={false} minTickGap={24} />
+            axisLine={chart.axisLine} tickLine={false} minTickGap={tickGap} />
           <YAxis domain={axis.domain} reversed={tradle} ticks={axis.ticks} interval={0} tick={chart.axisTick}
             axisLine={false} tickLine={false} width={44} />
           <Tooltip {...chart.tooltip} content={PerformanceTooltip} />
@@ -182,6 +189,7 @@ export function CombinedPerformanceChart({ lists, from, to }: {
 }): JSX.Element {
   const rows = combinedPerformance(lists, from, to);
   const guesses = guessAxis(rows.map((r) => r.tradle));
+  const tickGap = useDateTickGap();
   const withData = rows.filter((r) => GAME_SLUGS.some((g) => r[g] !== null));
   const counts = GAME_SLUGS.map((g) => `${GAMES[g].name} ${rows.filter((r) => r[g] !== null).length}`).join(", ");
   return (
@@ -224,7 +232,7 @@ export function CombinedPerformanceChart({ lists, from, to }: {
         <LineChart data={rows} margin={{ top: 8, right: 0, bottom: 0, left: -6 }}>
           <CartesianGrid {...chart.grid} vertical={false} />
           <XAxis dataKey="date" tickFormatter={(d: string) => formatShortDate(d)} tick={chart.axisTick}
-            axisLine={chart.axisLine} tickLine={false} minTickGap={24} />
+            axisLine={chart.axisLine} tickLine={false} minTickGap={tickGap} />
           <YAxis yAxisId="score" domain={SCORE_AXIS.domain} ticks={SCORE_AXIS.ticks} interval={0} tick={chart.axisTick}
             axisLine={false} tickLine={false} width={44} />
           <YAxis yAxisId="guesses" orientation="right" domain={guesses.domain} ticks={guesses.ticks} interval={0} reversed

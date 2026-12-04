@@ -16,6 +16,8 @@ import type {
   HistoryPoint,
   Leaderboard,
   LeaderboardEntry,
+  GeoHistoryRoundDetail,
+  GeoTier,
   MapTapRoundDetail,
   Player,
   PuzzleList,
@@ -91,9 +93,18 @@ export function winnerSummary(board: Board | undefined): WinnerSummary {
 
 // --- MapTap round heatmap -------------------------------------------------------------------
 
+/** A recorded GeoHistory round: its symbol as shared, and the API's tier ("unknown" for null). */
+export interface HeatSymbol {
+  symbol: string;
+  tier: GeoTier | "unknown";
+}
+
 export interface HeatmapRow {
   player: Player;
+  /** Values out of 100 (MapTap), coloured on the heat ramp. */
   values: Array<number | null>;
+  /** Or recorded symbols (GeoHistory), coloured by their tier; never turned into numbers. */
+  symbols?: HeatSymbol[];
   /** Optional per-round labels, such as MapTap's share emoji. */
   labels?: string[];
   total?: string;
@@ -109,6 +120,25 @@ export function mapTapDayHeatmap(board: Board | undefined): HeatmapRow[] {
       player: entry.player,
       values: rounds.map((r) => r.score),
       labels: rounds.map((r) => r.emoji),
+      total: entry.score === undefined ? undefined : String(entry.score),
+      highlight: entry.winner,
+    };
+  });
+}
+
+/**
+ * The day's GeoHistory board as players × rounds: each round's recorded symbol and tier, the
+ * final score, and the winners (ties included). Board order is the API's ranking (score, then
+ * the tie order), so it is kept.
+ */
+export function geoHistoryDayHeatmap(board: Board | undefined): HeatmapRow[] {
+  if (!board) return [];
+  return board.entries.map((entry) => {
+    const rounds = (entry.details.rounds ?? []) as GeoHistoryRoundDetail[];
+    return {
+      player: entry.player,
+      values: [],
+      symbols: rounds.map((r) => ({ symbol: r.symbol, tier: r.tier ?? "unknown" })),
       total: entry.score === undefined ? undefined : String(entry.score),
       highlight: entry.winner,
     };

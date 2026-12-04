@@ -16,6 +16,10 @@ const DAY_MS = 86_400_000;
 export const MAX_RANGE_DAYS = 366;
 /** Days covered by the Overview's history panels, ending on the selected date. */
 export const OVERVIEW_WINDOW_DAYS = 30;
+/** The Overview performance chart's periods (days ending on the selected date): 10 by default on
+ * phones, 30 on wider screens. */
+export const PERFORMANCE_WINDOWS = [10, 30] as const;
+export type PerformanceWindow = (typeof PERFORMANCE_WINDOWS)[number];
 /** Days of history on a player's page (chart and calendars), ending today. */
 export const PLAYER_WINDOW_DAYS = 365;
 

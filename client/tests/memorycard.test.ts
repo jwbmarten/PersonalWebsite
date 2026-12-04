@@ -15,6 +15,7 @@ import {
   isCalendarDate,
   maxSelectableDate,
   OVERVIEW_WINDOW_DAYS,
+  PERFORMANCE_WINDOWS,
   PLAYER_WINDOW_DAYS,
   presetRange,
   todayIn,
@@ -23,6 +24,7 @@ import {
 import {
   calendarWeeks,
   combinedPerformance,
+  geoHistoryDayHeatmap,
   performanceByDay,
   performanceLevel,
   scoreboardRows,
@@ -32,7 +34,7 @@ import {
   winnerSummary,
   boardsByGame,
 } from "../src/lib/memorycard/transform.ts";
-import type { Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory, PuzzleList } from "../src/lib/memorycard/types.ts";
+import type { Board, Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory, PuzzleList } from "../src/lib/memorycard/types.ts";
 import { parseDate, parseGame, parseRange, parseSort, withParams } from "../src/lib/memorycard/urlState.ts";
 
 // The synthetic preview fixtures, recorded from the real API (MemorycardPreviewFixturesTest).
@@ -167,6 +169,26 @@ describe("Memorycard formatting", () => {
 });
 
 describe("Memorycard transforms", () => {
+  it("lays out the day's GeoHistory rounds as recorded symbols and tiers, never numbers", () => {
+    const board: Board = {
+      game: "geohistory", puzzleKey: "1", puzzleDate: "2026-11-20", participants: 3, competitive: true, winningMargin: 0,
+      group: {},
+      entries: [
+        { rank: 1, player: { slug: "a", name: "A" }, winner: true, score: 900, maxScore: 1000,
+          details: { rounds: [{ symbol: "📜", tier: "perfect" }, { symbol: "🟢", tier: "great" }, { symbol: "🟡", tier: "ballpark" },
+            { symbol: "🔴", tier: "off" }, { symbol: "◆", tier: null }] } },
+        { rank: 1, player: { slug: "b", name: "B" }, winner: true, score: 900, maxScore: 1000, details: { rounds: [] } },
+        { rank: 3, player: { slug: "c", name: "C" }, winner: false, score: 400, maxScore: 1000, details: { rounds: [] } },
+      ],
+    };
+    const rows = geoHistoryDayHeatmap(board);
+    assert.deepEqual(rows.map((r) => [r.player.slug, r.total, r.highlight]), [["a", "900", true], ["b", "900", true], ["c", "400", false]]);
+    assert.deepEqual(rows[0].symbols!.map((c) => c.tier), ["perfect", "great", "ballpark", "off", "unknown"]);
+    assert.equal(rows[0].symbols![4].symbol, "◆");
+    assert.deepEqual(rows[0].values, []);
+    assert.deepEqual(geoHistoryDayHeatmap(undefined), []);
+  });
+
   it("joins a day's boards into one row per player with no total", () => {
     const daily = fixture<Daily>(paths.daily("2026-11-20"));
     const rows = scoreboardRows(daily);
@@ -268,9 +290,10 @@ describe("Memorycard preview fixtures", () => {
     const first = "2026-09-13";
     for (let day = first; day <= TODAY; day = addDays(day, 1)) {
       expected.add(paths.daily(day));
-      const window = windowEnding(day, OVERVIEW_WINDOW_DAYS);
-      for (const game of GAME_SLUGS) expected.add(paths.puzzles(game, window));
-      expected.add(paths.rounds("geohistory", { from: day, to: day }));
+      for (const days of PERFORMANCE_WINDOWS) {
+        const window = windowEnding(day, days);
+        for (const game of GAME_SLUGS) expected.add(paths.puzzles(game, window));
+      }
       expected.add(paths.rounds("tradle", { from: day, to: day }));
     }
     for (const game of GAME_SLUGS) {

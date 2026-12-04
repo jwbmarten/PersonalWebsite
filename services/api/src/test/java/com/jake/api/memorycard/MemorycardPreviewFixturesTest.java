@@ -132,14 +132,16 @@ class MemorycardPreviewFixturesTest extends MemorycardDatabaseTest {
         paths.add("/games/players");
         List<String> presets = List.of(range(TODAY.minusDays(6), TODAY), range(TODAY.minusDays(29), TODAY), "");
         for (LocalDate day = STEPPER_START; !day.isAfter(TODAY); day = day.plusDays(1)) {
-            // Overview: the day's boards and its GeoHistory and Tradle breakdowns (a one-day range),
-            // and the performance chart's 30 days ending on the selected day.
+            // Overview: the day's boards (the scoreboard and both round heatmaps), its Tradle
+            // breakdown (a one-day range), and the performance chart's 10 or 30 days ending on the
+            // selected day.
             paths.add("/games/daily?date=" + day);
-            String window = range(day.minusDays(29), day);
-            for (String game : GAMES) {
-                paths.add("/games/" + game + "/puzzles" + window);
+            for (int days : List.of(10, 30)) {
+                String window = range(day.minusDays(days - 1), day);
+                for (String game : GAMES) {
+                    paths.add("/games/" + game + "/puzzles" + window);
+                }
             }
-            paths.add("/games/geohistory/rounds" + range(day, day));
             paths.add("/games/tradle/rounds" + range(day, day));
         }
         for (String game : GAMES) {

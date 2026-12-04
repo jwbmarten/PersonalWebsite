@@ -1,38 +1,40 @@
 // Overview (/memorycard?date=YYYY-MM-DD): one puzzle day, as in the approved mockup. Recap links
 // land here. The day's scoreboard leads, with the day's MapTap heatmap under it; the leaderboard
-// snapshot and streaks sit beside them on shared grid rows. The GeoHistory and Tradle breakdowns
-// also cover the selected day (single-day ranges of the same /rounds endpoint the Analysis view
-// uses for its periods). Each panel states its period in its footer (the selected day, the 30
-// days ending on it, the snapshot's preset ending today, or "as of today"), so daily, period and
-// all-time figures are never confused.
+// snapshot and streaks sit beside them on shared grid rows. The GeoHistory round heatmap comes
+// from the same daily boards; the Tradle breakdown is a single-day range of the /rounds endpoint
+// the Analysis view uses for its periods. Each panel states its period in its footer (the date,
+// the 10 or 30 days ending on it, the snapshot's preset ending today, or "as of today"), so
+// daily, period and all-time figures are never confused.
 import { useState, type JSX, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { formatDecimal, formatLongDate, formatPercent, formatRange, formatShortDate, plural } from "../../../lib/memorycard/format";
-import { GAME_SLUGS, GAMES, TRADLE_X_RULE, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
+import { GAME_SLUGS, GAMES, GEO_TIERS, TRADLE_X_RULE } from "../../../lib/memorycard/games";
 import { paths } from "../../../lib/memorycard/paths";
 import {
   ALL_TIME,
   defaultDate,
   maxSelectableDate,
-  OVERVIEW_WINDOW_DAYS,
+  PERFORMANCE_WINDOWS,
   presetRange,
   windowEnding,
+  type PerformanceWindow,
   type RangeKind,
 } from "../../../lib/memorycard/ranges";
-import { boardsByGame, mapTapDayHeatmap } from "../../../lib/memorycard/transform";
+import { boardsByGame, geoHistoryDayHeatmap, mapTapDayHeatmap, type HeatmapRow } from "../../../lib/memorycard/transform";
 import type { Breakdown, Daily, GameSlug, Leaderboard, PuzzleList } from "../../../lib/memorycard/types";
 import { parseDate, withParams } from "../../../lib/memorycard/urlState";
 import { routes } from "../../../lib/memorycard/routes";
 import { useDashboard } from "../context";
 import { DailyScoreboard, DateStepper, WinnersStrip } from "../panels/DailyPanels";
-import { CombinedPerformanceChart, GeoTierBreakdown, PerformanceChart, TradleDistribution } from "../panels/Charts";
+import { CombinedPerformanceChart, PerformanceChart, TradleDistribution } from "../panels/Charts";
 import { LeaderboardSnapshot, StreakList } from "../panels/LeaderboardPanels";
 import { Heatmap } from "../ui/Heatmap";
-import { ChartIcon, ColumnsIcon, FlameIcon, GameIcon, GridIcon, PinIcon, StarIcon } from "../ui/icons";
+import { ChartIcon, FlameIcon, GameIcon, GridIcon, PinIcon, StarIcon } from "../ui/icons";
 import { Panel } from "../ui/Panel";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Empty, ErrorState, Loading, Query } from "../ui/StatusState";
 import { useGamesQuery, type QueryState } from "../useGamesQuery";
+import { useMediaQuery } from "../useMediaQuery";
 
 /** The panels' game selectors: the chosen game shows its icon and name, the others their icon
  * only (named by aria-label and a tooltip). The chosen button has a fixed minimum width, so the
@@ -55,6 +57,7 @@ const PERFORMANCE_OPTIONS: Array<{ value: PerformanceChoice; label: ReactNode; t
   { value: "all", label: <>All<span className="hidden sm:inline"> games</span></>, title: "All games" },
   ...GAME_SLUGS.map((g) => ({ value: g, label: GAMES[g].name })),
 ];
+const WINDOW_OPTIONS = PERFORMANCE_WINDOWS.map((days) => ({ value: String(days) as `${PerformanceWindow}`, label: `${days}D`, title: `${days} days` }));
 const PERIODS: Array<{ value: Exclude<RangeKind, "custom">; label: string }> = [
   { value: "7d", label: "7D" },
   { value: "30d", label: "30D" },
@@ -74,10 +77,15 @@ export function OverviewView(): JSX.Element {
   const max = maxSelectableDate(catalog, today);
   const requested = parseDate(params);
   const date = requested && requested <= max ? requested : defaultDate(catalog, today);
-  const span = windowEnding(date, OVERVIEW_WINDOW_DAYS);
-  // "Past 30 days" only when the window really ends today; otherwise it names its last day.
-  const windowPeriod = `${date === today ? `Past ${OVERVIEW_WINDOW_DAYS} days` : `${OVERVIEW_WINDOW_DAYS} days to ${formatShortDate(date)}`} · ${formatRange(span.from, span.to)}`;
-  const dayPeriod = `Selected day · ${formatLongDate(date)}`;
+  // The performance period: 10 days on phones and 30 on wider screens until the reader picks one,
+  // which then holds through resizes.
+  const wide = useMediaQuery("(min-width: 768px)");
+  const [chosenWindow, setChosenWindow] = useState<PerformanceWindow | null>(null);
+  const windowDays: PerformanceWindow = chosenWindow ?? (wide ? 30 : 10);
+  const span = windowEnding(date, windowDays);
+  // "Past N days" only when the window really ends today; otherwise it names its last day.
+  const windowPeriod = `${date === today ? `Past ${windowDays} days` : `${windowDays} days to ${formatShortDate(date)}`} · ${formatRange(span.from, span.to)}`;
+  const dayPeriod = formatLongDate(date);
 
   const [snapshotGame, setSnapshotGame] = useState<GameSlug>("maptap");
   const [period, setPeriod] = useState<Exclude<RangeKind, "custom">>("30d");
@@ -92,14 +100,15 @@ export function OverviewView(): JSX.Element {
     geohistory: useGamesQuery<PuzzleList>(paths.puzzles("geohistory", span)),
     tradle: useGamesQuery<PuzzleList>(paths.puzzles("tradle", span)),
   };
-  // The day's breakdowns: a single-day range (from == to) of the period endpoint.
-  const geo = useGamesQuery<Breakdown>(paths.rounds("geohistory", { from: date, to: date }));
+  // The day's Tradle breakdown: a single-day range (from == to) of the period endpoint.
   const tradle = useGamesQuery<Breakdown>(paths.rounds("tradle", { from: date, to: date }));
 
   const fallback = defaultDate(catalog, today);
   const selectDate = (next: string) => setParams(withParams(params, { date: next === fallback ? null : next }));
   const day = daily.status === "success" ? daily.data : undefined;
   const mapTapBoard = day ? boardsByGame(day).maptap : undefined;
+  const geoBoard = day ? boardsByGame(day).geohistory : undefined;
+  const geoRows = geoHistoryDayHeatmap(geoBoard);
 
   return (
     <div className="flex flex-col gap-7">
@@ -116,16 +125,14 @@ export function OverviewView(): JSX.Element {
           span both columns below. */}
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)]">
         <Panel title="Scoreboard" tone="light" flush id="mc-scoreboard" period={dayPeriod}
-          className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-1"
-          footer="Each game is ranked separately (#rank); there is no combined score.">
+          className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-1">
           <Query query={daily} rows={5} isEmpty={(d) => d.boards.length === 0}
             empty={<span className="block px-4">No public results for this date.</span>}>
             {(d) => <DailyScoreboard daily={d} />}
           </Query>
         </Panel>
         <Panel title="MapTap round heatmap" icon={<PinIcon />} period={dayPeriod} flush
-          className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-2"
-          footer={<>Round scores out of 100 (rounds weighted ×1 ×1 ×2 ×3 ×3)<span className="hidden sm:inline">, with each share's emoji</span>.</>}>
+          className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-2">
           <Query query={daily} rows={5}>
             {() =>
               mapTapBoard ? (
@@ -141,17 +148,24 @@ export function OverviewView(): JSX.Element {
           </Query>
         </Panel>
         <div className="grid min-w-0 gap-6 md:col-span-2 lg:grid-cols-2 xl:row-start-3">
-          <Panel title="GeoHistory results" icon={<ColumnsIcon />} period={dayPeriod}
-            footer={geo.status === "success" && geo.data.results > 0 ? geoParticipation(geo.data) : undefined}>
-            <Query query={geo} rows={5} isEmpty={(b) => !b.geohistory || b.results === 0}
-              empty="No public GeoHistory results for this date.">
-              {(b) => <GeoTierBreakdown tiers={b.geohistory!.tiers} symbols={b.geohistory!.symbols} />}
+          <Panel title="GeoHistory round heatmap" icon={<GameIcon game="geohistory" />} period={dayPeriod} flush
+            footer={geoRows.length > 0 ? <GeoSymbolKey rows={geoRows} /> : undefined}>
+            <Query query={daily} rows={5}>
+              {() =>
+                geoRows.length > 0 ? (
+                  <Heatmap caption={`GeoHistory round results on ${formatShortDate(date)}: each round's symbol and tier`}
+                    columns={["R1", "R2", "R3", "R4", "R5"]} rows={geoRows} totalLabel="Score"
+                    playerLink={(slug) => routes.player(slug, "geohistory")} />
+                ) : (
+                  <div className="px-4">
+                    <Empty>No public GeoHistory results for this date.</Empty>
+                  </div>
+                )
+              }
             </Query>
           </Panel>
           <Panel title="Tradle guesses" icon={<GridIcon />} period={dayPeriod}
-            footer={tradle.status === "success" && tradle.data.results > 0
-              ? `${plural(tradle.data.results, "public result")} (one per player). ${TRADLE_X_SHORT}.`
-              : undefined}>
+            footer={tradle.status === "success" && tradle.data.results > 0 ? plural(tradle.data.results, "player") : undefined}>
             <Query query={tradle} rows={5} isEmpty={(b) => !b.attempts || b.results === 0}
               empty="No public Tradle results for this date.">
               {(b) => <TradleDistribution attempts={b.attempts!} height={190} />}
@@ -159,9 +173,15 @@ export function OverviewView(): JSX.Element {
           </Panel>
         </div>
         <Panel title="Performance" icon={<ChartIcon />} period={windowPeriod} className="md:col-span-2 xl:row-start-4"
-          actions={<SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} value={performanceGame} onChange={setPerformanceGame} />}
+          actions={
+            <>
+              <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} value={performanceGame} onChange={setPerformanceGame} />
+              <SegmentedControl label="Period" options={WINDOW_OPTIONS} value={`${windowDays}`}
+                onChange={(v) => setChosenWindow(Number(v) as PerformanceWindow)} />
+            </>
+          }
           footer={performanceNote(performanceGame)}>
-          <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} />
+          <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} days={windowDays} />
         </Panel>
         <Panel title="Leaderboard" icon={<StarIcon />} period={presetLabel(period, today)}
           className="xl:col-start-2 xl:row-start-1"
@@ -194,10 +214,38 @@ export function OverviewView(): JSX.Element {
   );
 }
 
-/** Participation behind the day's GeoHistory shares: players, and the rounds they make up. */
-function geoParticipation(b: Breakdown): string {
-  const rounds = b.geohistory!.tiers.reduce((sum, t) => sum + t.count, 0);
-  return `${plural(b.results, "public result")} (one per player) · ${plural(rounds, "round")}.`;
+/** Short tier names for the GeoHistory key (the audience knows the game). */
+const TIER_SHORT: Record<string, string> = {
+  perfect: "Perfect",
+  great: "90–100",
+  ballpark: "50–89",
+  off: "1–49",
+  zero: "0",
+  unknown: "Unknown",
+};
+
+/** A compact key: each tier seen that day, with the symbols recorded for it and its colour. */
+function GeoSymbolKey({ rows }: { rows: HeatmapRow[] }): JSX.Element {
+  const seen = new Map<string, Set<string>>();
+  for (const row of rows) {
+    for (const cell of row.symbols ?? []) {
+      if (!seen.has(cell.tier)) seen.set(cell.tier, new Set());
+      seen.get(cell.tier)!.add(cell.symbol);
+    }
+  }
+  const tiers = GEO_TIERS.filter((t) => seen.has(t));
+  return (
+    <ul className="mc-geo-key" aria-label="Key">
+      {tiers.map((t) => (
+        <li key={t}>
+          <span className="mc-geo-key__swatch" style={{ background: `var(--mc-geo-cell-${t})` }} aria-hidden="true">
+            {[...seen.get(t)!].join("")}
+          </span>
+          {TIER_SHORT[t]}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function performanceNote(choice: PerformanceChoice): string {
@@ -208,15 +256,17 @@ function performanceNote(choice: PerformanceChoice): string {
 }
 
 /** The performance chart and the difficulty list, for one game or all three. */
-function PerformanceBody({ choice, puzzles, from, to }: {
+function PerformanceBody({ choice, puzzles, from, to, days }: {
   choice: PerformanceChoice;
   puzzles: Record<GameSlug, QueryState<PuzzleList>>;
   from: string;
   to: string;
+  days: number;
 }): JSX.Element {
+  const none = `No public results in these ${days} days.`;
   if (choice !== "all") {
     return (
-      <Query query={puzzles[choice]} rows={6} isEmpty={(l) => l.puzzles.length === 0} empty="No public results in these 30 days.">
+      <Query query={puzzles[choice]} rows={6} isEmpty={(l) => l.puzzles.length === 0} empty={none}>
         {(list) => (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
             <PerformanceChart list={list} game={choice} from={from} to={to} />
@@ -235,7 +285,7 @@ function PerformanceBody({ choice, puzzles, from, to }: {
   const lists: Partial<Record<GameSlug, PuzzleList>> = {};
   for (const [g, q] of states) if (q.status === "success") lists[g] = q.data;
   if (Object.values(lists).every((l) => l!.puzzles.length === 0)) {
-    return <Empty>No public results in these 30 days.</Empty>;
+    return <Empty>{none}</Empty>;
   }
   return (
     <div className="flex flex-col gap-3">
