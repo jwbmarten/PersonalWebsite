@@ -9,7 +9,7 @@ import { loadContext, previewMode, type DashboardContext } from "../../lib/memor
 import { PREVIEW_DESCRIPTIONS, type PreviewMode } from "../../lib/memorycard/preview/mode";
 import { DashboardCtx } from "../memorycard/context";
 import { ErrorState, Loading } from "../memorycard/ui/StatusState";
-import { MoonIcon, SunIcon } from "../memorycard/ui/icons";
+import { ChartIcon, DashboardIcon, MoonIcon, StarIcon, SunIcon, UserIcon } from "../memorycard/ui/icons";
 import { OverviewView } from "../memorycard/views/OverviewView";
 import { LeaderboardsView } from "../memorycard/views/LeaderboardsView";
 import { PlayersView } from "../memorycard/views/PlayersView";
@@ -30,10 +30,10 @@ function storedTheme(): Theme {
 }
 
 const TABS = [
-  { to: "/memorycard", label: "Overview", end: true },
-  { to: "/memorycard/leaderboards", label: "Leaderboards", end: false },
-  { to: "/memorycard/players", label: "Players", end: false },
-  { to: "/memorycard/analysis", label: "Analysis", end: false },
+  { to: "/memorycard", label: "Overview", end: true, Icon: DashboardIcon },
+  { to: "/memorycard/leaderboards", label: "Leaderboards", end: false, Icon: StarIcon },
+  { to: "/memorycard/players", label: "Players", end: false, Icon: UserIcon },
+  { to: "/memorycard/analysis", label: "Analysis", end: false, Icon: ChartIcon },
 ];
 
 export default function Memorycard(): JSX.Element {
@@ -80,22 +80,13 @@ export default function Memorycard(): JSX.Element {
       </div>
       <div className="mx-auto w-full max-w-[1840px] px-3 pt-24 pb-16 sm:px-5 lg:px-8 lg:pt-32 2xl:px-12">
         {mode !== "off" && <PreviewBanner mode={mode} />}
-        <header className="mb-7 flex flex-col items-center gap-5">
-          <LogoBlock />
-          <div className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 lg:grid-cols-[1fr_auto_1fr]">
-            <nav aria-label="Memorycard views" className="col-span-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-1">
-              <div className="mc-tabs mx-auto w-max max-w-full">
-                {TABS.map((tab) => (
-                  <NavLink key={tab.to} to={tab.to} end={tab.end} className="mc-tab mc-slant mc-display">
-                    {tab.label}
-                  </NavLink>
-                ))}
-              </div>
-            </nav>
-            <p className="mc-label m-0 text-ink-muted lg:col-start-1 lg:row-start-1">Public players only · Days in New York time</p>
+        <header className="relative mb-8 flex flex-col items-center gap-5">
+          {/* Page settings, apart from the navigation: on wide screens they flank the logo. */}
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 md:absolute md:inset-x-0 md:top-0">
+            <p className="mc-label m-0 text-ink-muted md:max-w-[14rem] lg:max-w-none">Public players only · Days in New York time</p>
             <button
               type="button"
-              className="mc-button mc-slant justify-self-end lg:col-start-3 lg:row-start-1"
+              className="mc-button mc-slant"
               onClick={toggleTheme}
               aria-pressed={theme === "night"}
               aria-label={theme === "night" ? "Switch to the paper theme" : "Switch to the night theme"}
@@ -104,6 +95,21 @@ export default function Memorycard(): JSX.Element {
               {theme === "night" ? "Paper" : "Night"}
             </button>
           </div>
+          <LogoBlock />
+          <nav aria-label="Memorycard views" className="mc-nav">
+            <div className="mc-nav__frame mc-bevel">
+              <ul className="mc-nav__list mc-bevel">
+                {TABS.map(({ to, label, end, Icon }) => (
+                  <li key={to}>
+                    <NavLink to={to} end={end} className="mc-nav__link mc-slant mc-display">
+                      <Icon className="mc-nav__icon" />
+                      <span>{label}</span>
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </nav>
         </header>
 
         {context ? (

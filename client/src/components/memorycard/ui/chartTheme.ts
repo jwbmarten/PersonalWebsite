@@ -3,7 +3,7 @@
 /** Recharts props built from the dashboard tokens (dark panels in both themes). */
 export const chart = {
   grid: { stroke: "var(--mc-chart-grid)", strokeDasharray: "3 4" },
-  axisTick: { fill: "var(--mc-chart-axis)", fontSize: 11, fontFamily: "var(--mc-font-data)" },
+  axisTick: { fill: "var(--mc-chart-axis)", fontSize: 12.5, fontFamily: "var(--mc-font-data)" },
   axisLine: { stroke: "var(--mc-chart-grid)" },
   tooltip: {
     contentStyle: {

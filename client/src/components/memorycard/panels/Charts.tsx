@@ -17,7 +17,7 @@ import {
   type TooltipContentProps,
 } from "recharts";
 import { formatDecimal, formatInteger, formatPercent, formatShortDate } from "../../../lib/memorycard/format";
-import { GAME_SLUGS, GAMES, GEO_TIER_LABELS, MAPTAP_WEIGHTS } from "../../../lib/memorycard/games";
+import { GAME_SLUGS, GAMES, GEO_TIER_LABELS, MAPTAP_WEIGHTS, TRADLE_X_RULE, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
 import {
   combinedPerformance,
   historySeries,
@@ -33,21 +33,28 @@ function puzzleLabel(key: string, date?: string): string {
   return date ? formatShortDate(date) : `#${key}`;
 }
 
-function valueAxis(game: GameSlug) {
-  // Tradle: guesses 1–7 (X counts as 7), fewer is better, so the axis is reversed (best on top).
+/**
+ * Tradle's guesses axis: 1 to at least 7 (an X under today's limit of 6), extended if a longer
+ * attempt limit produced larger failure-adjusted values. Fewer is better, so it is drawn reversed.
+ */
+function guessAxis(values: Array<number | null | undefined>) {
+  const top = Math.max(7, Math.ceil(Math.max(0, ...values.filter((v): v is number => typeof v === "number"))));
+  return { domain: [1, top] as [number, number], ticks: Array.from({ length: top }, (_, i) => i + 1) };
+}
+
+function valueAxis(game: GameSlug, values: Array<number | null | undefined>) {
   return game === "tradle"
-    ? { domain: [1, 7] as [number, number], reversed: true, ticks: [1, 2, 3, 4, 5, 6, 7] }
+    ? { ...guessAxis(values), reversed: true }
     : { domain: [0, 1000] as [number, number], reversed: false, ticks: [0, 200, 400, 600, 800, 1000] };
 }
 
 // --- Group performance ----------------------------------------------------------------------
 
 const SCORE_AXIS = { domain: [0, 1000] as [number, number], ticks: [0, 200, 400, 600, 800, 1000] };
-const GUESS_AXIS = { domain: [1, 7] as [number, number], ticks: [1, 2, 3, 4, 5, 6, 7] };
 const TRADLE_DASH = "7 4";
 
 function axisTitle(game: GameSlug): string {
-  return game === "tradle" ? "Tradle avg guesses (X = 7) · fewer is better ↑" : `${GAMES[game].name} avg score (out of 1,000)`;
+  return game === "tradle" ? `Tradle avg guesses (${TRADLE_X_SHORT}) · fewer is better ↑` : `${GAMES[game].name} avg score (out of 1,000)`;
 }
 
 /** A colour-coded key for line charts: a short line sample per series (dashed for Tradle). */
@@ -71,7 +78,7 @@ function LineKey({ items }: { items: Array<{ game: GameSlug; note?: string }> })
 /** Axis titles above the plot: left axis on the left, right axis (if any) on the right. */
 function AxisTitles({ left, right }: { left: string; right?: string }): JSX.Element {
   return (
-    <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs font-medium text-[var(--mc-chart-axis)]">
+    <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm font-semibold text-[var(--mc-chart-axis)]">
       <span>↑ {left}</span>
       {right && <span className="text-right text-[var(--mc-tradle-line)]">{right}</span>}
     </div>
@@ -110,11 +117,11 @@ export function PerformanceChart({ list, game, from, to }: { list: PuzzleList; g
   const days = performanceByDay(list, from, to).map((d) => ({ ...d, [game]: d.value }));
   const played = days.filter((d) => d.value !== null);
   const tradle = game === "tradle";
-  const axis = tradle ? GUESS_AXIS : SCORE_AXIS;
-  const what = tradle ? "the group's average guesses (X counts as 7)" : "the group's average score out of 1,000";
+  const axis = tradle ? guessAxis(days.map((d) => d.value)) : SCORE_AXIS;
+  const what = tradle ? `the group's average guesses (${TRADLE_X_RULE})` : "the group's average score out of 1,000";
   return (
     <ChartFrame
-      height={250}
+      height={310}
       summary={`${GAMES[game].name}: ${what} on each of ${played.length} days with public results; days without a puzzle are gaps.`}
       table={
         <div className="mc-table-wrap max-h-64">
@@ -172,12 +179,13 @@ export function CombinedPerformanceChart({ lists, from, to }: {
   to: string;
 }): JSX.Element {
   const rows = combinedPerformance(lists, from, to);
+  const guesses = guessAxis(rows.map((r) => r.tradle));
   const withData = rows.filter((r) => GAME_SLUGS.some((g) => r[g] !== null));
   const counts = GAME_SLUGS.map((g) => `${GAMES[g].name} ${rows.filter((r) => r[g] !== null).length}`).join(", ");
   return (
     <ChartFrame
-      height={270}
-      summary={`Group results per day for all three games: MapTap and GeoHistory average scores out of 1,000 on the left axis, Tradle average guesses (X counts as 7, fewer is better) on an inverted right axis. Days with results: ${counts}. Days without a puzzle are gaps.`}
+      height={330}
+      summary={`Group results per day for all three games: MapTap and GeoHistory average scores out of 1,000 on the left axis, Tradle average guesses (${TRADLE_X_RULE}; fewer is better) on an inverted right axis. Days with results: ${counts}. Days without a puzzle are gaps.`}
       table={
         <div className="mc-table-wrap max-h-64">
           <table className="mc-table mc-table--compact">
@@ -206,7 +214,7 @@ export function CombinedPerformanceChart({ lists, from, to }: {
       header={
         <>
           <LineKey items={[{ game: "maptap" }, { game: "geohistory" }, { game: "tradle", note: "right axis" }]} />
-          <AxisTitles left="MapTap & GeoHistory avg score (out of 1,000)" right="Tradle avg guesses (X = 7) · fewer is better ↑" />
+          <AxisTitles left="MapTap & GeoHistory avg score (out of 1,000)" right={`Tradle avg guesses (${TRADLE_X_SHORT}) · fewer is better ↑`} />
         </>
       }
     >
@@ -217,8 +225,8 @@ export function CombinedPerformanceChart({ lists, from, to }: {
             axisLine={chart.axisLine} tickLine={false} minTickGap={24} />
           <YAxis yAxisId="score" domain={SCORE_AXIS.domain} ticks={SCORE_AXIS.ticks} interval={0} tick={chart.axisTick}
             axisLine={false} tickLine={false} width={44} />
-          <YAxis yAxisId="guesses" orientation="right" domain={GUESS_AXIS.domain} ticks={GUESS_AXIS.ticks} interval={0} reversed
-            tick={{ ...chart.axisTick, fill: "var(--mc-tradle-line)" }} axisLine={false} tickLine={false} width={28} />
+          <YAxis yAxisId="guesses" orientation="right" domain={guesses.domain} ticks={guesses.ticks} interval={0} reversed
+            tick={{ ...chart.axisTick, fill: "var(--mc-tradle-line)" }} axisLine={false} tickLine={false} width={32} />
           <Tooltip {...chart.tooltip} content={PerformanceTooltip} />
           {(["maptap", "geohistory"] as const).map((g) => (
             <Line key={g} yAxisId="score" type="linear" dataKey={g} name={GAMES[g].name} stroke={chart.line(g)}
@@ -238,7 +246,7 @@ export function CombinedPerformanceChart({ lists, from, to }: {
 
 export function HistoryChart({ history, game }: { history: History; game: GameSlug }): JSX.Element {
   const series = historySeries(history).map((p) => ({ ...p, x: puzzleLabel(p.key, p.date) }));
-  const axis = valueAxis(game);
+  const axis = valueAxis(game, series.map((p) => p.value));
   return (
     <ChartFrame
       height={250}
@@ -303,7 +311,7 @@ export function GeoTierBreakdown({ tiers, symbols }: { tiers: Count[]; symbols?:
   // "Unknown symbol" is an anomaly bucket: listed only when it holds something.
   const legend = rows.filter((r) => r.key !== "unknown" || r.count > 0);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <div className="mc-stack" aria-hidden="true">
         {rows.filter((r) => r.count > 0).map((r) => (
           <div key={r.key} style={{ width: `${r.share}%`, background: `var(--mc-tier-${r.key})`,
@@ -312,33 +320,47 @@ export function GeoTierBreakdown({ tiers, symbols }: { tiers: Count[]; symbols?:
           </div>
         ))}
       </div>
-      <ul className="m-0 grid list-none gap-x-5 gap-y-1.5 p-0 text-sm [grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))]"
-        aria-label={`GeoHistory rounds by tier, of ${formatInteger(total)} rounds`}>
-        {legend.map((r) => (
-          <li key={r.key} className="flex items-baseline gap-2">
-            <span className="mc-swatch flex-none self-center" style={{ background: `var(--mc-tier-${r.key})` }} />
-            <span className="min-w-0 flex-1">{GEO_TIER_LABELS[r.key] ?? r.key}</span>
-            <strong className="mc-num">{formatPercent(r.share)}</strong>
-            <span className="mc-num w-9 text-right text-xs opacity-70" title="Rounds">
-              <span className="mc-sr-only">, rounds: </span>{formatInteger(r.count)}
+      <table className="mc-table mc-geo-legend">
+        <caption className="mc-sr-only">GeoHistory rounds by tier, of {formatInteger(total)} rounds</caption>
+        <thead className="mc-sr-only">
+          <tr>
+            <th scope="col">Tier</th>
+            <th scope="col">Share</th>
+            <th scope="col">Rounds</th>
+          </tr>
+        </thead>
+        <tbody>
+          {legend.map((r) => (
+            <tr key={r.key}>
+              <th scope="row">
+                <span className="mc-geo-legend__swatch" style={{ background: `var(--mc-tier-${r.key})` }} />
+                {GEO_TIER_LABELS[r.key] ?? r.key}
+              </th>
+              <td className="mc-num mc-geo-legend__share">{formatPercent(r.share)}</td>
+              <td className="mc-num mc-geo-legend__count">{formatInteger(r.count)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">All rounds</th>
+            <td className="mc-num mc-geo-legend__share">100%</td>
+            <td className="mc-num mc-geo-legend__count">{formatInteger(total)}</td>
+          </tr>
+        </tfoot>
+      </table>
+      {symbols && symbols.length > 0 && (
+        <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <span className="mc-label opacity-75">Symbols seen</span>
+          {symbols.map((s) => (
+            <span key={s.key} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span aria-hidden="true" className="text-xl leading-none">{s.key}</span>
+              <span className="mc-sr-only">symbol</span>
+              <span className="mc-num font-semibold">{formatInteger(s.count)}</span>
             </span>
-          </li>
-        ))}
-      </ul>
-      <p className="m-0 flex flex-wrap gap-x-3 text-xs opacity-75">
-        <span>{formatInteger(total)} rounds</span>
-        {symbols && symbols.length > 0 && (
-          <span>
-            Symbols seen:{" "}
-            {symbols.map((s) => (
-              <span key={s.key} className="mr-2 whitespace-nowrap">
-                <span aria-hidden="true">{s.key}</span>
-                <span className="mc-sr-only">symbol</span> {formatInteger(s.count)}
-              </span>
-            ))}
-          </span>
-        )}
-      </p>
+          ))}
+        </p>
+      )}
     </div>
   );
 }

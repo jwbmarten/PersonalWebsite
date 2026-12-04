@@ -6,7 +6,7 @@
 import { useState, type JSX, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { formatDecimal, formatLongDate, formatPercent, formatRange, formatShortDate } from "../../../lib/memorycard/format";
-import { GAME_SLUGS, GAMES } from "../../../lib/memorycard/games";
+import { GAME_SLUGS, GAMES, TRADLE_X_RULE } from "../../../lib/memorycard/games";
 import { paths } from "../../../lib/memorycard/paths";
 import {
   ALL_TIME,
@@ -171,9 +171,9 @@ export function OverviewView(): JSX.Element {
 
 function performanceNote(choice: PerformanceChoice): string {
   if (choice === "all") {
-    return "Group average per day. MapTap and GeoHistory: score out of 1,000 (left axis). Tradle: average guesses, X counts as 7 (right axis, fewer is better). Gaps are days without a public puzzle.";
+    return `Group average per day. MapTap and GeoHistory: score out of 1,000 (left axis). Tradle: failure-adjusted average guesses, where ${TRADLE_X_RULE} (right axis, fewer is better). Gaps are days without a public puzzle.`;
   }
-  return `${GAMES[choice].name}: group ${choice === "tradle" ? "average guesses per puzzle (X counts as 7; fewer is better)" : "average score per puzzle, out of 1,000"}. Gaps are days without a public puzzle.`;
+  return `${GAMES[choice].name}: group ${choice === "tradle" ? `failure-adjusted average guesses per puzzle (${TRADLE_X_RULE}; fewer is better)` : "average score per puzzle, out of 1,000"}. Gaps are days without a public puzzle.`;
 }
 
 /** The performance chart and the difficulty list, for one game or all three. */
@@ -187,7 +187,7 @@ function PerformanceBody({ choice, puzzles, from, to }: {
     return (
       <Query query={puzzles[choice]} rows={6} isEmpty={(l) => l.puzzles.length === 0} empty="No public results in these 30 days.">
         {(list) => (
-          <div className="grid gap-5 lg:grid-cols-[1fr_250px]">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
             <PerformanceChart list={list} game={choice} from={from} to={to} />
             <PuzzleExtremes list={list} game={choice} />
           </div>
@@ -214,7 +214,7 @@ function PerformanceBody({ choice, puzzles, from, to }: {
           <button type="button" className="mc-button mc-slant" onClick={retryFailed}>Retry</button>
         </div>
       )}
-      <div className="grid gap-5 lg:grid-cols-[1fr_250px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <CombinedPerformanceChart lists={lists} from={from} to={to} />
         <AllExtremes lists={lists} />
       </div>
@@ -222,63 +222,88 @@ function PerformanceBody({ choice, puzzles, from, to }: {
   );
 }
 
-function describePuzzle(list: PuzzleList, game: GameSlug, key: string): string {
-  const p = list.puzzles.find((x) => x.puzzleKey === key);
-  if (!p) return key;
-  const label = p.puzzleDate ? formatShortDate(p.puzzleDate) : `#${key}`;
-  const value =
-    game === "tradle"
-      ? `${formatPercent(p.solveRate)} solved · ${formatDecimal(p.adjustedAverage)} guesses`
-      : `avg ${formatDecimal(p.average)}`;
-  return `${label}: ${value}`;
+/** One rated puzzle: its date, then its figure (average score, or Tradle's solve rate and guesses). */
+function PuzzleFigure({ list, game, puzzleKey }: { list: PuzzleList; game: GameSlug; puzzleKey: string }): JSX.Element {
+  const p = list.puzzles.find((x) => x.puzzleKey === puzzleKey);
+  if (!p) return <>{puzzleKey}</>;
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-2">
+      <span className="font-semibold">{p.puzzleDate ? formatShortDate(p.puzzleDate) : `#${puzzleKey}`}</span>
+      {game === "tradle" ? (
+        <span>
+          <strong className="mc-num">{formatPercent(p.solveRate)}</strong> <span className="text-xs opacity-75">solved</span>{" "}
+          <strong className="mc-num">{formatDecimal(p.adjustedAverage)}</strong> <span className="text-xs opacity-75">guesses</span>
+        </span>
+      ) : (
+        <span>
+          <strong className="mc-num">{formatDecimal(p.average)}</strong> <span className="text-xs opacity-75">avg</span>
+        </span>
+      )}
+    </span>
+  );
 }
+
+const EASY = "text-[var(--color-leaf-300)]";
+const HARD = "text-[#f3a28c]";
+
+/** A label column (Easiest / Hardest) beside the puzzles it names. */
+function ExtremeRows({ list, game, keys, label, tone, empty }: {
+  list: PuzzleList;
+  game: GameSlug;
+  keys: string[];
+  label: string;
+  tone: string;
+  empty: string;
+}): JSX.Element {
+  return (
+    <div className="grid grid-cols-[4.6rem_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1">
+      <dt className={`mc-label ${tone}`}>{label}</dt>
+      {keys.length === 0 ? (
+        <dd className="m-0 text-sm opacity-70">{empty}</dd>
+      ) : (
+        keys.map((key, i) => (
+          <dd key={key} className={`m-0 ${i > 0 ? "col-start-2" : ""}`}>
+            <PuzzleFigure list={list} game={game} puzzleKey={key} />
+          </dd>
+        ))
+      )}
+    </div>
+  );
+}
+
+const SIDEBAR = "m-0 flex flex-col gap-4 text-[0.95rem] leading-snug lg:border-l-2 lg:border-[var(--rule-panel)] lg:pl-5";
 
 /** Each game's easiest and hardest puzzle of the window (the API's difficulty ratings). */
 function AllExtremes({ lists }: { lists: Partial<Record<GameSlug, PuzzleList>> }): JSX.Element {
   return (
-    <dl className="m-0 flex flex-col gap-3 text-sm lg:border-l-2 lg:border-[var(--rule-panel)] lg:pl-4">
+    <div className={SIDEBAR}>
       {GAME_SLUGS.filter((g) => lists[g]).map((g) => {
         const list = lists[g]!;
         return (
-          <div key={g}>
-            <dt className="mc-label flex items-center gap-1.5" style={{ color: `var(--mc-${g}-line)` }}>
-              <GameIcon game={g} className="h-3.5 w-3.5" /> {GAMES[g].name}
-            </dt>
-            <dd className="m-0"><span className="opacity-70">Easiest</span> {list.easiest[0] ? describePuzzle(list, g, list.easiest[0]) : "–"}</dd>
-            <dd className="m-0"><span className="opacity-70">Hardest</span> {list.hardest[0] ? describePuzzle(list, g, list.hardest[0]) : "–"}</dd>
-          </div>
+          <section key={g} className="flex flex-col gap-1.5">
+            <h3 className="mc-display m-0 flex items-center gap-1.5 text-base" style={{ color: `var(--mc-${g}-line)` }}>
+              <GameIcon game={g} className="h-4 w-4" /> {GAMES[g].name}
+            </h3>
+            <dl className="m-0 flex flex-col gap-1">
+              <ExtremeRows list={list} game={g} keys={list.easiest.slice(0, 1)} label="Easiest" tone={EASY} empty="Not rated yet" />
+              <ExtremeRows list={list} game={g} keys={list.hardest.slice(0, 1)} label="Hardest" tone={HARD} empty="Not rated yet" />
+            </dl>
+          </section>
         );
       })}
-      <div>
-        <dt className="mc-label opacity-75">Difficulty</dt>
-        <dd className="m-0 text-xs opacity-75">Rated on puzzles with 3+ players; choose a game for its top three.</dd>
-      </div>
-    </dl>
+      <p className="m-0 text-xs opacity-75">Difficulty is rated on puzzles with 3+ players. Choose a game for its top three.</p>
+    </div>
   );
 }
 
 function PuzzleExtremes({ list, game }: { list: PuzzleList; game: GameSlug }): JSX.Element {
-  const describe = (key: string) => describePuzzle(list, game, key);
   return (
-    <dl className="m-0 flex flex-col gap-3 border-l-0 text-sm lg:border-l-2 lg:border-[var(--rule-panel)] lg:pl-4">
-      <div>
-        <dt className="mc-label text-[var(--color-leaf-300)]">Easiest</dt>
-        {list.easiest.slice(0, 3).map((key) => (
-          <dd key={key} className="m-0">{describe(key)}</dd>
-        ))}
-        {list.easiest.length === 0 && <dd className="m-0 opacity-70">Needs puzzles with 3+ players</dd>}
-      </div>
-      <div>
-        <dt className="mc-label text-[#f3a28c]">Hardest</dt>
-        {list.hardest.slice(0, 3).map((key) => (
-          <dd key={key} className="m-0">{describe(key)}</dd>
-        ))}
-        {list.hardest.length === 0 && <dd className="m-0 opacity-70">Needs puzzles with 3+ players</dd>}
-      </div>
-      <div>
-        <dt className="mc-label opacity-75">Puzzles</dt>
-        <dd className="m-0">{list.puzzles.length} with public results</dd>
-      </div>
-    </dl>
+    <div className={SIDEBAR}>
+      <dl className="m-0 flex flex-col gap-3">
+        <ExtremeRows list={list} game={game} keys={list.easiest.slice(0, 3)} label="Easiest" tone={EASY} empty="Needs puzzles with 3+ players" />
+        <ExtremeRows list={list} game={game} keys={list.hardest.slice(0, 3)} label="Hardest" tone={HARD} empty="Needs puzzles with 3+ players" />
+      </dl>
+      <p className="m-0 text-sm"><strong className="mc-num">{list.puzzles.length}</strong> puzzles with public results</p>
+    </div>
   );
 }

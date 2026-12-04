@@ -8,6 +8,8 @@
  *      site's existing dark look (#0c1019 and #fdd262). "static" emits every step as a CSS
  *      variable even when no utility uses it, because the chart and tier tokens refer to them.
  *   2. Semantic tokens: --surface-*, --ink-*, --rule-*, --accent-*, defined per theme and
+ *      (dark panels are two-tone: --surface-panel-head for title banners, --surface-panel for
+ *      bodies, --surface-panel-raised for table heads inside them)
  *      exposed to Tailwind with @theme inline (bg-surface-page, text-ink, …), so a utility
  *      resolves on the element that carries data-theme.
  */
@@ -42,6 +44,12 @@
   --color-night-900: #121722;
   --color-night-800: #1a2130;
   --color-night-700: #273044;
+
+  /* Two-tone dark panels: a near-black title banner over a blue-charcoal body. */
+  --color-ink-950: #151515;
+  --color-slate-800: #192b37;
+  --color-slate-900: #13222c;
+  --color-slate-700: #22394a;
 }
 
 [data-theme="paper"] {
@@ -49,8 +57,9 @@
   --surface-page: var(--color-cream-100);
   --surface-raised: var(--color-cream-50);
   --surface-sunken: var(--color-cream-200);
-  --surface-panel: var(--color-charcoal-900);
-  --surface-panel-raised: var(--color-charcoal-800);
+  --surface-panel-head: var(--color-ink-950);
+  --surface-panel: var(--color-slate-800);
+  --surface-panel-raised: var(--color-slate-900);
   --ink: var(--color-charcoal-900);
   --ink-muted: #5d554b;
   --ink-on-panel: var(--color-cream-100);
@@ -70,8 +79,9 @@
   --surface-page: var(--color-night-950);
   --surface-raised: var(--color-night-900);
   --surface-sunken: var(--color-night-800);
-  --surface-panel: var(--color-night-900);
-  --surface-panel-raised: var(--color-night-800);
+  --surface-panel-head: #090c12;
+  --surface-panel: var(--color-slate-800);
+  --surface-panel-raised: var(--color-slate-900);
   --ink: var(--color-cream-100);
   --ink-muted: #aba392;
   --ink-on-panel: var(--color-cream-100);
@@ -90,6 +100,7 @@
   --color-surface-page: var(--surface-page);
   --color-surface-raised: var(--surface-raised);
   --color-surface-sunken: var(--surface-sunken);
+  --color-surface-panel-head: var(--surface-panel-head);
   --color-surface-panel: var(--surface-panel);
   --color-surface-panel-raised: var(--surface-panel-raised);
   --color-ink: var(--ink);

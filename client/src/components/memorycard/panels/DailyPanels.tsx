@@ -123,13 +123,44 @@ function Cell({ cell }: { cell: ScoreCell | undefined }): JSX.Element {
   );
 }
 
-function groupSummary(board: Board | undefined): string {
-  if (!board) return "No results";
-  if (board.group.solveRate !== undefined) {
-    const guesses = board.group.solvedAverage === undefined ? "" : ` · ${formatDecimal(board.group.solvedAverage)} guesses`;
-    return `${formatPercent(board.group.solveRate)} solved${guesses}`;
+/**
+ * The group's figures for one game, for the row under the column headings: the headline (the
+ * average, or Tradle's solve rate) large, the rest beneath it. All values are the API's.
+ */
+function GroupCell({ board }: { board: Board | undefined }): JSX.Element {
+  if (!board) {
+    return (
+      <td className="mc-num mc-group__cell">
+        <span className="mc-group__value opacity-60">{DASH}</span>
+        <span className="mc-group__note">No results</span>
+      </td>
+    );
   }
-  return `Avg ${formatDecimal(board.group.average)}`;
+  const tradle = board.group.solveRate !== undefined;
+  const margin = board.winningMargin !== undefined && board.winningMargin > 0 ? ` · won by ${board.winningMargin}` : "";
+  return (
+    <td className="mc-num mc-group__cell">
+      {tradle ? (
+        <>
+          <span className="mc-group__value">
+            {formatPercent(board.group.solveRate)} <span className="mc-group__unit">solved</span>
+          </span>
+          {board.group.solvedAverage !== undefined && (
+            <span className="mc-group__sub">
+              {formatDecimal(board.group.solvedAverage)} <span className="mc-group__unit">guesses (solved)</span>
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="mc-group__value">
+          <span className="mc-group__unit">avg</span> {formatDecimal(board.group.average)}
+        </span>
+      )}
+      <span className="mc-group__note">
+        {formatInteger(board.participants)} played{margin}
+      </span>
+    </td>
+  );
 }
 
 function Details({ cells }: { cells: Partial<Record<GameSlug, ScoreCell>> }): JSX.Element {
@@ -196,10 +227,15 @@ export function DailyScoreboard({ daily }: { daily: Daily }): JSX.Element {
                   <GameIcon game={game} className="h-4 w-4" />
                   <span className="hidden sm:inline">{GAMES[game].name}</span>
                   <span className="mc-sr-only sm:hidden">{GAMES[game].name}</span>
-                  <span aria-hidden="true">{GAMES[game].lowerIsBetter ? "↓" : "↑"}</span>
                   <span className="mc-sr-only">{GAMES[game].lowerIsBetter ? ", fewer is better" : ", higher is better"}</span>
                 </span>
               </th>
+            ))}
+          </tr>
+          <tr className="mc-group">
+            <th scope="row" className="mc-sticky mc-label">Group</th>
+            {GAME_SLUGS.map((game) => (
+              <GroupCell key={game} board={boards[game]} />
             ))}
           </tr>
         </thead>
@@ -210,7 +246,7 @@ export function DailyScoreboard({ daily }: { daily: Daily }): JSX.Element {
               <Fragment key={row.player.slug}>
                 <tr>
                   <th scope="row" className="mc-sticky">
-                    <span className="inline-flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 sm:gap-2">
                       <button
                         type="button"
                         className="grid h-5 w-5 place-items-center border-2 border-current text-xs leading-none"
@@ -240,24 +276,6 @@ export function DailyScoreboard({ daily }: { daily: Daily }): JSX.Element {
             );
           })}
         </tbody>
-        <tfoot>
-          <tr className="border-t-[3px] border-[var(--rule)] text-xs">
-            <th scope="row" className="mc-sticky mc-label">Group</th>
-            {GAME_SLUGS.map((game) => (
-              <td key={game} className="mc-num whitespace-normal">
-                {groupSummary(boards[game])}
-                {boards[game] && (
-                  <span className="block opacity-70">
-                    {formatInteger(boards[game]!.participants)} played
-                    {boards[game]!.winningMargin !== undefined && boards[game]!.winningMargin! > 0
-                      ? ` · won by ${boards[game]!.winningMargin}`
-                      : ""}
-                  </span>
-                )}
-              </td>
-            ))}
-          </tr>
-        </tfoot>
       </table>
     </div>
   );

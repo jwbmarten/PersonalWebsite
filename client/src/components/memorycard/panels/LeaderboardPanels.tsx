@@ -9,7 +9,7 @@ import {
   formatInteger,
   formatPercent,
 } from "../../../lib/memorycard/format";
-import { GAMES } from "../../../lib/memorycard/games";
+import { GAMES, TRADLE_X_RULE } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
 import {
   defaultDirection,
@@ -55,7 +55,7 @@ function columns(game: GameSlug): Column[] {
     {
       key: "average",
       header: game === "tradle" ? "Avg guesses" : "Avg",
-      title: game === "tradle" ? "Average guesses, X counted as 7" : "Average score out of 1,000",
+      title: game === "tradle" ? `Average guesses, ${TRADLE_X_RULE}` : "Average score out of 1,000",
       numeric: true,
       render: (e) => <strong>{averageText(e)}</strong>,
     },

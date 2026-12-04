@@ -37,7 +37,7 @@ export const GAMES: Record<GameSlug, GameInfo> = {
     slug: "tradle",
     name: "Tradle",
     averageLabel: "Avg guesses",
-    scale: "Guesses out of 6 · fewer is better · X counts as 7",
+    scale: "Guesses within the attempt limit · fewer is better · X counts as the limit + 1",
     lowerIsBetter: true,
   },
 };
@@ -45,6 +45,13 @@ export const GAMES: Record<GameSlug, GameInfo> = {
 export function isGameSlug(value: unknown): value is GameSlug {
   return typeof value === "string" && (GAME_SLUGS as readonly string[]).includes(value);
 }
+
+/**
+ * How Tradle's failure-adjusted figures treat a failure (the API's rule): an X counts as that
+ * result's own attempt limit plus one, so 7 with today's limit of 6.
+ */
+export const TRADLE_X_RULE = "X counts as the attempt limit + 1 (7 when the limit is 6)";
+export const TRADLE_X_SHORT = "X = limit + 1";
 
 /** MapTap's published round weights (design §3). */
 export const MAPTAP_WEIGHTS = [1, 1, 2, 3, 3] as const;

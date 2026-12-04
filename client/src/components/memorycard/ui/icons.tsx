@@ -14,6 +14,14 @@ function Svg(props: IconProps & { children: React.ReactNode }): JSX.Element {
   );
 }
 
+export function DashboardIcon(props: IconProps): JSX.Element {
+  return (
+    <Svg {...props}>
+      <path d="M3 3h8v10H3V3Zm2 2v6h4V5H5Zm8-2h8v6h-8V3Zm2 2v2h4V5h-4ZM13 11h8v10h-8V11Zm2 2v6h4v-6h-4ZM3 15h8v6H3v-6Zm2 2v2h4v-2H5Z" />
+    </Svg>
+  );
+}
+
 export function PinIcon(props: IconProps): JSX.Element {
   return (
     <Svg {...props}>
