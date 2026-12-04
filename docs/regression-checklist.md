@@ -86,6 +86,11 @@ Review populated views on the development preview (`npm run dev`, then http://lo
   - **Game history:** 10 rows, then "Show N more" until all the period's puzzles are listed, with the count updating. Chevrons open and close boards (several at once, kept open while more are shown; Enter works), and a new game or timeframe resets the list. Easiest and hardest tags are green and red.
   - **GeoHistory:** five round bars use the tier colours and key, with tooltips and a data table that also lists unrecognised symbols. The overall bar keeps its shares and counts, with no "Symbols seen" strip.
   - **Layout:** Records have no inner scrollbar. Nothing scrolls sideways from 320 px up.
+- [ ] Analysis final adjustment (D62), for all three games in both themes at 1920, 1440, 1280, 1024, 768, 390 and 320 px:
+  - **Desktop order:** MapTap and GeoHistory show Players by round (wide) | Records, then game history | the round analysis (MapTap points lost; GeoHistory round performance). Overall round performance is absent. Phones read Players by round, Records, game history, then the round analysis; Tradle is unchanged.
+  - **GeoHistory Players by round:** one 100% tier bar per player per round in the tier colours, with the tier key above. Cell tooltips give each tier's share and count, and "Show data table" lists every player × round. Results match the player's result count, and no averages appear.
+  - **Records and history:** Records show three best results and three margins on Analysis only (Players profiles keep theirs). Game history opens with 7 puzzles, then "Show 7 more".
+  - **Overflow:** nothing scrolls sideways from 320 px up, except the opt-in data table inside its panel on phones.
 - [ ] `?preview=empty`, `error` (Retry), `slow` (skeletons) and `partial` behave as described in the banner.
 - [ ] The paper/night toggle switches and persists across reloads; text stays legible in both. Other pages are unaffected by the choice.
 - [ ] Keyboard only: tabs, segmented controls, sort headers, row expanders, "Show data table" and the theme toggle are reachable with a visible focus ring. With reduced motion, charts don't animate.
