@@ -27,6 +27,7 @@ import {
   collectionStart,
   combinedPerformance,
   geoHistoryDayHeatmap,
+  geoRoundTiers,
   performanceByDay,
   performanceLevel,
   scoreboardRows,
@@ -36,7 +37,7 @@ import {
   winnerSummary,
   boardsByGame,
 } from "../src/lib/memorycard/transform.ts";
-import type { Board, Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory, PuzzleList } from "../src/lib/memorycard/types.ts";
+import type { Board, Breakdown, Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory, PuzzleList } from "../src/lib/memorycard/types.ts";
 import { gameSortParam, parseDate, parseGame, parseGameSort, parseRange, parseSort, withParams } from "../src/lib/memorycard/urlState.ts";
 
 // The synthetic preview fixtures, recorded from the real API (MemorycardPreviewFixturesTest).
@@ -341,6 +342,28 @@ describe("Memorycard transforms", () => {
     const tradleDay = lists.tradle.puzzles.find((p) => p.puzzleDate)!;
     assert.equal(rows.find((r) => r.date === tradleDay.puzzleDate)!.tradle, tradleDay.adjustedAverage);
     assert.ok(rows.every((r) => r.tradle === null || (r.tradle >= 1 && r.tradle <= 7)), "Tradle stays in guesses");
+  });
+
+  it("lays out a player's GeoHistory tiers by round from the API's counts", () => {
+    const rows = geoRoundTiers([
+      { round: 2, symbols: [], tiers: [{ key: "great", count: 1 }, { key: "ballpark", count: 3 }, { key: "unknown", count: 0 }] },
+      { round: 1, symbols: [], tiers: [{ key: "perfect", count: 2 }, { key: "off", count: 2 }, { key: "unknown", count: 0 }] },
+    ]);
+    assert.deepEqual(rows.map((r) => r.tier), ["perfect", "great", "ballpark", "off", "zero"], "unknown only when present");
+    assert.deepEqual(rows[0].cells, [{ count: 2, total: 4, share: 50 }, { count: 0, total: 4, share: 0 }], "rounds in order");
+    assert.deepEqual(rows[2].cells.map((c) => c.share), [0, 75]);
+    const withUnknown = geoRoundTiers([{ round: 1, symbols: [], tiers: [{ key: "unknown", count: 1 }] }]);
+    assert.equal(withUnknown.at(-1)!.tier, "unknown");
+    assert.deepEqual(geoRoundTiers([{ round: 1, symbols: [], tiers: [] }])[0].cells, [{ count: 0, total: 0, share: null }]);
+
+    // The preview's per-player response: five rounds, every round's shares total 100%.
+    const b = fixture<Breakdown>(paths.rounds("geohistory", ALL_TIME, "falcon"));
+    const fromFixture = geoRoundTiers(b.geohistory!.rounds);
+    assert.equal(fromFixture[0].cells.length, 5);
+    for (let i = 0; i < 5; i++) {
+      assert.equal(fromFixture[0].cells[i].total, b.results);
+      assert.ok(Math.abs(fromFixture.reduce((sum, r) => sum + (r.cells[i].share ?? 0), 0) - 100) < 1e-9);
+    }
   });
 
   it("computes shares for drawing only", () => {

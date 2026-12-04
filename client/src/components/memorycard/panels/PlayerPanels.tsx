@@ -41,6 +41,26 @@ export function GameCard({ entry, game, available }: { entry: LeaderboardEntry |
   );
 }
 
+/**
+ * The records tables' columns: value, (player,) date, then rank or players. Both lists share
+ * them, so on a profile (fixed widths there) values, dates and counts line up across the lists.
+ */
+function RecordColumns({ showPlayer }: { showPlayer: boolean }): JSX.Element {
+  return (
+    <colgroup>
+      <col className="mc-records__col-value" />
+      {showPlayer && <col />}
+      <col className="mc-records__col-date" />
+      <col className="mc-records__col-meta" />
+    </colgroup>
+  );
+}
+
+/** A value's unit: small and muted, in a slot of its own so the figures stay aligned. */
+function RecordUnit({ unit }: { unit: string }): JSX.Element {
+  return <span className="mc-records__unit">{unit}</span>;
+}
+
 export function RecordsList({ records, game, showPlayer, roomy = false }: {
   records: Records;
   game: GameSlug;
@@ -50,7 +70,7 @@ export function RecordsList({ records, game, showPlayer, roomy = false }: {
 }): JSX.Element {
   const unit = game === "tradle" ? "guesses" : "points";
   return (
-    <div className={`grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))] ${roomy ? "mc-records" : ""}`}>
+    <div className={`grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))] ${roomy ? `mc-records mc-records--${game}` : ""}`}>
       <div>
         <h3 className="mc-label m-0 mb-1">{showPlayer ? "Best results" : "Personal bests"}</h3>
         {records.topResults.length === 0 ? (
@@ -59,23 +79,24 @@ export function RecordsList({ records, game, showPlayer, roomy = false }: {
           <div className="mc-table-wrap">
           <table className="mc-table mc-table--compact">
             <caption className="mc-sr-only">Best {GAMES[game].name} results</caption>
+            <RecordColumns showPlayer={showPlayer} />
             <tbody>
               {records.topResults.map((r) => (
                 <tr key={`${r.player.slug}-${r.puzzleKey}`}>
-                  <td className="mc-num font-bold">{formatResult(r)}</td>
+                  <td className="mc-num mc-records__value"><strong>{formatResult(r)}</strong><RecordUnit unit={unit} /></td>
                   {showPlayer && (
                     <th scope="row">
                       <Link className="mc-link" to={routes.player(r.player.slug, game)}>{r.player.name}</Link>
                     </th>
                   )}
-                  <td>
+                  <td className="mc-records__date">
                     {r.puzzleDate ? (
                       <Link className="mc-link" to={routes.overview(r.puzzleDate)}>{formatMediumDate(r.puzzleDate)}</Link>
                     ) : (
                       `#${r.puzzleKey}`
                     )}
                   </td>
-                  <td className="text-xs opacity-75">{r.winner ? "Won" : `#${r.rank} of ${r.participants}`}</td>
+                  <td className="mc-records__meta text-xs opacity-75">{r.winner ? "Won" : `#${r.rank} of ${r.participants}`}</td>
                 </tr>
               ))}
             </tbody>
@@ -91,23 +112,24 @@ export function RecordsList({ records, game, showPlayer, roomy = false }: {
           <div className="mc-table-wrap">
           <table className="mc-table mc-table--compact">
             <caption className="mc-sr-only">Biggest {GAMES[game].name} winning margins</caption>
+            <RecordColumns showPlayer={showPlayer} />
             <tbody>
               {records.biggestMargins.map((m) => (
                 <tr key={m.puzzleKey}>
-                  <td className="mc-num font-bold">+{formatInteger(m.margin)} <span className="text-xs font-medium opacity-70">{unit}</span></td>
+                  <td className="mc-num mc-records__value"><strong>+{formatInteger(m.margin)}</strong><RecordUnit unit={unit} /></td>
                   {showPlayer && (
                     <th scope="row">
                       <Link className="mc-link" to={routes.player(m.winner.slug, game)}>{m.winner.name}</Link>
                     </th>
                   )}
-                  <td>
+                  <td className="mc-records__date">
                     {m.puzzleDate ? (
                       <Link className="mc-link" to={routes.overview(m.puzzleDate)}>{formatMediumDate(m.puzzleDate)}</Link>
                     ) : (
                       `#${m.puzzleKey}`
                     )}
                   </td>
-                  <td className="text-xs opacity-75">{m.participants} players</td>
+                  <td className="mc-records__meta text-xs opacity-75">{m.participants} players</td>
                 </tr>
               ))}
             </tbody>

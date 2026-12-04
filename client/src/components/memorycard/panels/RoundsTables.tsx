@@ -1,10 +1,13 @@
-// MapTap round tables. Only averages out of 100 get the heat colours; counts and weighted losses
-// are printed plainly, so the colour scale always means "round score out of 100".
-import { useState, type JSX } from "react";
+// Round tables. MapTap: only averages out of 100 get the heat colours (the Overview heatmap's
+// fixed bands), counts and weighted losses are printed plainly, so the colour scale always means
+// "round score out of 100". GeoHistory: shares of each tier per round, tinted in the tier's colour.
+import { useState, type CSSProperties, type JSX } from "react";
 import { formatDecimal, formatInteger } from "../../../lib/memorycard/format";
-import { MAPTAP_WEIGHTS } from "../../../lib/memorycard/games";
+import { GEO_TIER_LABELS, GEO_TIER_NAMES, GEO_TIER_SYMBOLS, MAPTAP_WEIGHTS } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
-import type { PlayerRounds } from "../../../lib/memorycard/types";
+import { geoRoundTiers, type GeoTierRoundCell } from "../../../lib/memorycard/transform";
+import type { PlayerRounds, RoundSymbols } from "../../../lib/memorycard/types";
+import { GeoSymbol } from "../ui/GeoSymbol";
 import { Heatmap } from "../ui/Heatmap";
 import { heatStep } from "../ui/heat";
 import { SegmentedControl } from "../ui/SegmentedControl";
@@ -63,7 +66,10 @@ export function PlayersRoundsMatrix({ players }: { players: PlayerRounds[] }): J
   );
 }
 
-/** One player's rounds: average (coloured), perfect rounds and weighted loss (Players). */
+/**
+ * One player's rounds: average (coloured on the Overview heatmap's fixed bands, the same for
+ * every player), perfect rounds and weighted loss (Players).
+ */
 export function PlayerRoundsTable({ rounds }: { rounds: PlayerRounds }): JSX.Element {
   return (
     <div className="mc-table-wrap">
@@ -101,6 +107,74 @@ export function PlayerRoundsTable({ rounds }: { rounds: PlayerRounds }): JSX.Ele
               <td key={i} className="mc-center">{formatDecimal(v)}</td>
             ))}
           </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A whole percent; a non-zero share under 1% reads "<1%" rather than "0%". */
+function wholePercent(cell: GeoTierRoundCell): string {
+  if (cell.share === null) return "–";
+  if (cell.count > 0 && cell.share < 0.5) return "<1%";
+  return `${Math.round(cell.share)}%`;
+}
+
+/**
+ * A cell's tint: from the theme's base towards the tier's heatmap colour (the Overview's
+ * GeoHistory cells), stronger for a larger share. Every step stays between two colours that
+ * already carry the cell text (charcoal in paper, cream in night), so it stays readable.
+ */
+function tierTint(tier: string, cell: GeoTierRoundCell): CSSProperties | undefined {
+  if (!cell.count || cell.share === null) return undefined;
+  const strength = Math.min(100, Math.round(20 + cell.share * 1.25));
+  return { background: `color-mix(in srgb, var(--mc-geo-cell-${tier}) ${strength}%, var(--mc-geo-mix))` };
+}
+
+/**
+ * One player's GeoHistory rounds: for each tier, its share of each round's results. Shares only
+ * report tier symbols, so no round scores or averages are shown or estimated.
+ */
+export function PlayerGeoRoundsTable({ rounds, results, name }: { rounds: RoundSymbols[]; results: number; name: string }): JSX.Element {
+  const rows = geoRoundTiers(rounds);
+  const count = rows[0]?.cells.length ?? 0;
+  return (
+    <div className="mc-table-wrap">
+      <table className="mc-table mc-table--compact mc-heat mc-rounds mc-georounds">
+        <caption className="mc-sr-only">
+          {name}'s GeoHistory tiers by round, as a share of {formatInteger(results)} results
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" className="mc-sticky">Tier</th>
+            {Array.from({ length: count }, (_, i) => (
+              <th key={i} scope="col" className="mc-center">
+                <span className="mc-rounds__round">R{i + 1}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ tier, cells }) => (
+            <tr key={tier}>
+              <th scope="row" className="mc-sticky">
+                <span className="mc-georounds__tier">
+                  <span className="mc-geo-key__swatch" style={{ background: `var(--mc-geo-cell-${tier})` }} aria-hidden="true">
+                    {GEO_TIER_SYMBOLS[tier] && <GeoSymbol symbol={GEO_TIER_SYMBOLS[tier]} size="key" />}
+                  </span>
+                  <span>{GEO_TIER_NAMES[tier]?.name ?? tier}</span>
+                  {GEO_TIER_NAMES[tier]?.band && <span className="mc-rounds__weight">{GEO_TIER_NAMES[tier].band}</span>}
+                </span>
+                <span className="mc-sr-only"> ({GEO_TIER_LABELS[tier] ?? tier})</span>
+              </th>
+              {cells.map((cell, i) => (
+                <td key={i} className={`mc-heat__cell${cell.count ? "" : " mc-georounds__none"}`} style={tierTint(tier, cell)}>
+                  {wholePercent(cell)}
+                  <span className="mc-sr-only"> ({formatInteger(cell.count)} of {formatInteger(cell.total)})</span>
+                </td>
+              ))}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

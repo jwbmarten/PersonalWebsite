@@ -1,9 +1,9 @@
 // Players (/memorycard/players and /memorycard/players/:slug?game=): public players only.
 //
 // The directory is a grid of player cards (a whole card links to the profile). A profile shows
-// the player's three all-time game cards, then a "Game breakdown" bar that picks the game for
-// everything below it (the cards pick it too; the choice is ?game=), then that game's history,
-// records, calendars and round statistics. Panels name their period in a quiet footer.
+// the player's three all-time game cards (static summaries), then a "Game breakdown" bar, the
+// only control that picks the game for everything below it (the choice is ?game=), then that
+// game's history, records, calendars and round statistics. Panels name their period in a footer.
 import type { JSX } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { formatInteger, formatMediumDate, formatRange } from "../../../lib/memorycard/format";
@@ -12,12 +12,12 @@ import { paths } from "../../../lib/memorycard/paths";
 import { ALL_TIME, PLAYER_WINDOW_DAYS, windowEnding } from "../../../lib/memorycard/ranges";
 import { routes } from "../../../lib/memorycard/routes";
 import { collectionStart } from "../../../lib/memorycard/transform";
-import type { Breakdown, GameSlug, History, Leaderboard, PlayerDirectory, PlayerGame, Records } from "../../../lib/memorycard/types";
+import type { Breakdown, History, Leaderboard, PlayerDirectory, PlayerGame, Records } from "../../../lib/memorycard/types";
 import { parseGame, withParams } from "../../../lib/memorycard/urlState";
 import { useDashboard } from "../context";
-import { GeoTierBreakdown, HistoryChart, TradleDistribution } from "../panels/Charts";
+import { HistoryChart, TradleDistribution } from "../panels/Charts";
 import { GameCard, PlayerCalendar, RecordsList } from "../panels/PlayerPanels";
-import { PlayerRoundsTable } from "../panels/RoundsTables";
+import { PlayerGeoRoundsTable, PlayerRoundsTable } from "../panels/RoundsTables";
 import { ChartIcon, GameIcon, StarIcon } from "../ui/icons";
 import { Panel } from "../ui/Panel";
 import { ErrorState, Loading, Query } from "../ui/StatusState";
@@ -92,10 +92,9 @@ function PlayerCard({ slug, name, games }: { slug: string; name: string; games: 
 function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDirectory }): JSX.Element {
   const { today } = useDashboard();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const game = parseGame(params);
   const span = windowEnding(today, PLAYER_WINDOW_DAYS);
-  const selectGame = (g: GameSlug) => setParams(withParams(params, { game: g }));
 
   const boards = {
     maptap: useGamesQuery<Leaderboard>(paths.leaderboard("maptap", ALL_TIME)),
@@ -147,23 +146,13 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
       <section className="flex flex-col gap-3" aria-labelledby="mc-summary-title">
         <h3 className="mc-subhead mc-display" id="mc-summary-title">All-time summary</h3>
         <div className="grid gap-6 lg:grid-cols-3">
-          {GAME_SLUGS.map((g) => {
-            const q = boards[g];
-            const selected = g === game;
-            return (
-              <Panel key={g} title={GAMES[g].name} icon={<GameIcon game={g} />} headingLevel={3}
-                className={`mc-gcard mc-gcard--${g}${selected ? " is-selected" : ""}`} period="All time"
-                actions={<span className="mc-gcard__cue mc-display" aria-hidden="true">{selected ? "Showing below ▼" : "View breakdown"}</span>}>
-                <Query query={q} rows={4}>
-                  {(b) => <GameCard entry={b.players.find((p) => p.player.slug === slug)} game={g} available={b.available} />}
-                </Query>
-                {/* The whole card selects its game; it stretches over the card. */}
-                <button type="button" className="mc-gcard__select" aria-pressed={selected} onClick={() => selectGame(g)}>
-                  <span className="mc-sr-only">Show the {GAMES[g].name} breakdown</span>
-                </button>
-              </Panel>
-            );
-          })}
+          {GAME_SLUGS.map((g) => (
+            <Panel key={g} title={GAMES[g].name} icon={<GameIcon game={g} />} headingLevel={3} period="All time">
+              <Query query={boards[g]} rows={4}>
+                {(b) => <GameCard entry={b.players.find((p) => p.player.slug === slug)} game={g} available={b.available} />}
+              </Query>
+            </Panel>
+          ))}
         </div>
       </section>
 
@@ -213,10 +202,10 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
           </Panel>
         </div>
 
-        <Panel title={game === "maptap" ? "MapTap rounds" : game === "geohistory" ? "GeoHistory symbols" : "Tradle guesses"}
+        <Panel title={game === "maptap" ? "MapTap round averages" : game === "geohistory" ? "GeoHistory round breakdown" : "Tradle guesses"}
           icon={<GameIcon game={game} />} period="All time"
-          flush={game === "maptap"}
-          footer={game === "maptap" ? "Average round scores out of 100; perfect rounds score exactly 100. Weighted loss = (100 − score) × the round's weight." : undefined}>
+          flush={game !== "tradle"}
+          footer={ROUNDS_NOTES[game]}>
           {game === "tradle" ? (
             <Query query={boards.tradle} rows={5}>
               {(b) => {
@@ -231,7 +220,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
                 b.maptap && b.maptap.players[0] ? (
                   <PlayerRoundsTable rounds={b.maptap.players[0]} />
                 ) : b.geohistory ? (
-                  <div className="max-w-3xl"><GeoTierBreakdown tiers={b.geohistory.tiers} symbols={b.geohistory.symbols} /></div>
+                  <PlayerGeoRoundsTable rounds={b.geohistory.rounds} results={b.results} name={name ?? "This player"} />
                 ) : (
                   <Loading />
                 )
@@ -243,6 +232,12 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
     </div>
   );
 }
+
+/** The round panel's footnote, per game. */
+const ROUNDS_NOTES: Record<string, string | undefined> = {
+  maptap: "Average round scores out of 100, coloured on the Overview heatmap's fixed bands; perfect rounds score exactly 100. Weighted loss = (100 − score) × the round's weight.",
+  geohistory: "Share of each round's results in each tier, from the symbol shared for that round. Shares don't include round scores, so there are no round averages.",
+};
 
 function BackToPlayers(): JSX.Element {
   return (

@@ -5,6 +5,7 @@
 //
 // Erasable TypeScript only (Node runs the tests directly).
 
+import { GEO_TIERS } from "./games.ts";
 import { addDays, daysBetween, weekday } from "./ranges.ts";
 import type {
   Board,
@@ -22,6 +23,7 @@ import type {
   Player,
   PlayerDirectory,
   PuzzleList,
+  RoundSymbols,
 } from "./types.ts";
 
 /** Players by name (case-insensitively, then exactly), then slug: the API's own tie order. */
@@ -436,4 +438,29 @@ export function performanceLevel(point: HistoryPoint): number {
   if (!point.solved) return 0;
   const a = point.attempts ?? 6;
   return a <= 2 ? 4 : a === 3 ? 3 : a <= 5 ? 2 : 1;
+}
+
+export interface GeoTierRoundCell {
+  count: number;
+  /** The round's results with any tier, the share's denominator. */
+  total: number;
+  /** Percent of the round's results, or null for a round with none. */
+  share: number | null;
+}
+
+/**
+ * GeoHistory's per-round tier counts (from the API) as one row per tier, with a cell per round,
+ * for display: each cell is the tier's share of that round's results. Shares come from counts
+ * only; nothing is converted into scores. "Unknown" appears only when it holds something.
+ */
+export function geoRoundTiers(rounds: RoundSymbols[]): Array<{ tier: string; cells: GeoTierRoundCell[] }> {
+  const ordered = [...rounds].sort((a, b) => a.round - b.round);
+  const totals = ordered.map((r) => r.tiers.reduce((sum, t) => sum + t.count, 0));
+  return GEO_TIERS.map((tier) => ({
+    tier,
+    cells: ordered.map((r, i): GeoTierRoundCell => {
+      const count = r.tiers.find((t) => t.key === tier)?.count ?? 0;
+      return { count, total: totals[i], share: totals[i] ? (count * 100) / totals[i] : null };
+    }),
+  })).filter((row) => row.tier !== "unknown" || row.cells.some((c) => c.count > 0));
 }

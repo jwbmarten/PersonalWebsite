@@ -67,3 +67,22 @@ export const GEO_TIER_LABELS: Record<string, string> = {
   zero: "Zero",
   unknown: "Unknown symbol",
 };
+
+/** Tier names and score bands for compact tables (the band is the parser's, design §3). */
+export const GEO_TIER_NAMES: Record<string, { name: string; band?: string }> = {
+  perfect: { name: "Perfect" },
+  great: { name: "Great", band: "90–100" },
+  ballpark: { name: "Ballpark", band: "50–89" },
+  off: { name: "Off", band: "1–49" },
+  zero: { name: "Zero", band: "0" },
+  unknown: { name: "Unknown" },
+};
+
+/** The symbol the parser reads as each tier (design §3). An unknown symbol has no tier. */
+export const GEO_TIER_SYMBOLS: Record<string, string> = {
+  perfect: "📜",
+  great: "🟢",
+  ballpark: "🟡",
+  off: "🔴",
+  zero: "⚫",
+};

@@ -21,6 +21,7 @@ import { GeoTierBreakdown, MapTapRoundsChart, TradleDistribution } from "../pane
 import { RecordsList } from "../panels/PlayerPanels";
 import { PlayersRoundsMatrix } from "../panels/RoundsTables";
 import { ChartIcon, GameIcon, StarIcon, TrophyIcon } from "../ui/icons";
+import { GeoSymbol } from "../ui/GeoSymbol";
 import { Panel, type Scope } from "../ui/Panel";
 import { RangePicker } from "../ui/RangePicker";
 import { SegmentedControl } from "../ui/SegmentedControl";
@@ -190,8 +191,16 @@ function GeoRoundsTable({ rounds }: { rounds: RoundSymbols[] }): JSX.Element {
                     {formatPercent(total ? (t.count * 100) / total : null)} <span className="text-xs opacity-60">({t.count})</span>
                   </td>
                 ))}
-                <td aria-label={r.symbols.map((s) => `${s.key} ${s.count}`).join(", ")}>
-                  {r.symbols.slice(0, 4).map((s) => `${s.key}${s.count}`).join(" ")}
+                <td>
+                  <span className="mc-sr-only">{r.symbols.map((s) => `${s.key} ${s.count}`).join(", ")}</span>
+                  <span className="inline-flex items-center gap-x-2.5" aria-hidden="true">
+                    {r.symbols.slice(0, 4).map((s) => (
+                      <span key={s.key} className="inline-flex items-center gap-0.5">
+                        <GeoSymbol symbol={s.key} />
+                        {s.count}
+                      </span>
+                    ))}
+                  </span>
                 </td>
               </tr>
             );

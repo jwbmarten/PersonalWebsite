@@ -27,6 +27,7 @@ import {
 } from "../../../lib/memorycard/transform";
 import type { AttemptsStats, Count, GameSlug, History, MapTapRound, PuzzleList } from "../../../lib/memorycard/types";
 import { ChartFrame } from "../ui/ChartFrame";
+import { GeoSymbol } from "../ui/GeoSymbol";
 import { LayersIcon, TargetIcon, TrophyIcon } from "../ui/icons";
 import { StatStrip } from "../ui/StatStrip";
 import { useMediaQuery } from "../useMediaQuery";
@@ -376,7 +377,7 @@ export function GeoTierBreakdown({ tiers, symbols }: { tiers: Count[]; symbols?:
           <span className="mc-label opacity-75">Symbols seen</span>
           {symbols.map((s) => (
             <span key={s.key} className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span aria-hidden="true" className="text-xl leading-none">{s.key}</span>
+              <GeoSymbol symbol={s.key} />
               <span className="mc-sr-only">symbol</span>
               <span className="mc-num font-semibold">{formatInteger(s.count)}</span>
             </span>
