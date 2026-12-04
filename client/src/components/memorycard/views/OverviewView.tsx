@@ -8,7 +8,7 @@
 import { useState, type JSX, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { formatDecimal, formatLongDate, formatPercent, formatRange, formatShortDate, plural } from "../../../lib/memorycard/format";
-import { GAME_SLUGS, GAMES, GEO_TIERS, TRADLE_X_RULE } from "../../../lib/memorycard/games";
+import { GAME_SLUGS, GAMES, GEO_TIERS } from "../../../lib/memorycard/games";
 import { paths } from "../../../lib/memorycard/paths";
 import {
   ALL_TIME,
@@ -28,6 +28,7 @@ import { useDashboard } from "../context";
 import { DailyScoreboard, DateStepper, WinnersStrip } from "../panels/DailyPanels";
 import { CombinedPerformanceChart, PerformanceChart, TradleDistribution } from "../panels/Charts";
 import { LeaderboardSnapshot, StreakList } from "../panels/LeaderboardPanels";
+import { GeoSymbol } from "../ui/GeoSymbol";
 import { Heatmap } from "../ui/Heatmap";
 import { ChartIcon, FlameIcon, GameIcon, GridIcon, PinIcon, StarIcon } from "../ui/icons";
 import { Panel } from "../ui/Panel";
@@ -180,7 +181,7 @@ export function OverviewView(): JSX.Element {
                 onChange={(v) => setChosenWindow(Number(v) as PerformanceWindow)} />
             </>
           }
-          footer={performanceNote(performanceGame)}>
+          footer="Group average per day">
           <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} days={windowDays} />
         </Panel>
         <Panel title="Leaderboard" icon={<StarIcon />} period={presetLabel(period, today)}
@@ -239,20 +240,13 @@ function GeoSymbolKey({ rows }: { rows: HeatmapRow[] }): JSX.Element {
       {tiers.map((t) => (
         <li key={t}>
           <span className="mc-geo-key__swatch" style={{ background: `var(--mc-geo-cell-${t})` }} aria-hidden="true">
-            {[...seen.get(t)!].join("")}
+            {[...seen.get(t)!].map((symbol) => <GeoSymbol key={symbol} symbol={symbol} size="key" />)}
           </span>
           {TIER_SHORT[t]}
         </li>
       ))}
     </ul>
   );
-}
-
-function performanceNote(choice: PerformanceChoice): string {
-  if (choice === "all") {
-    return `Group average per day. MapTap and GeoHistory: score out of 1,000 (left axis). Tradle: failure-adjusted average guesses, where ${TRADLE_X_RULE} (right axis, fewer is better). Gaps are days without a public puzzle.`;
-  }
-  return `${GAMES[choice].name}: group ${choice === "tradle" ? `failure-adjusted average guesses per puzzle (${TRADLE_X_RULE}; fewer is better)` : "average score per puzzle, out of 1,000"}. Gaps are days without a public puzzle.`;
 }
 
 /** The performance chart and the difficulty list, for one game or all three. */

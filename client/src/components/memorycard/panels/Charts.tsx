@@ -224,7 +224,7 @@ export function CombinedPerformanceChart({ lists, from, to }: {
       header={
         <>
           <LineKey items={[{ game: "maptap" }, { game: "geohistory" }, { game: "tradle", note: "right axis" }]} />
-          <AxisTitles left="MapTap & GeoHistory avg score (out of 1,000)" right={`Tradle avg guesses (${TRADLE_X_SHORT}) · fewer is better ↑`} />
+          <AxisTitles left="MapTap & GeoHistory avg score (out of 1,000)" />
         </>
       }
     >

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { formatDecimal } from "../../../lib/memorycard/format";
 import { GEO_TIER_LABELS } from "../../../lib/memorycard/games";
 import type { HeatmapRow } from "../../../lib/memorycard/transform";
+import { GeoSymbol } from "./GeoSymbol";
 import { TrophyIcon } from "./icons";
 import { heatStep } from "./heat";
 
@@ -66,7 +67,7 @@ export function Heatmap({ caption, columns, rows, totalLabel, decimals, playerLi
               </th>
               {row.symbols?.map((cell, i) => (
                 <td key={i} className="mc-heat__cell mc-heat__cell--symbol" style={{ background: `var(--mc-geo-cell-${cell.tier})` }}>
-                  <span className="mc-heat__symbol" aria-hidden="true">{cell.symbol}</span>
+                  <GeoSymbol symbol={cell.symbol} />
                   <span className="mc-sr-only">{GEO_TIER_LABELS[cell.tier] ?? cell.tier}</span>
                 </td>
               ))}
