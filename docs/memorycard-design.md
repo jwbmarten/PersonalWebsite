@@ -750,6 +750,8 @@ Invalid values fall back to defaults and are never sent to the API. A custom ran
   - records (E4, ranked against the public field);
   - participation and performance calendars (GitHub-style, Sunday-first weeks);
   - MapTap rounds (E2/E3) or GeoHistory symbols (E2) or the Tradle distribution.
+
+  Since D58 the directory is a grid of player cards (1, 2, then 3 columns; each a single link with the name, total puzzles played, each game's count and the last day played), and a profile has a back link, a large name, the three all-time cards (averages emphasised; a card also selects its game), then a "Game breakdown" bar of three game tabs above the selected game's panels. Periods are in panel footers; the calendars have month and weekday labels and hatch the days before the first public result as "no data".
 - **Analysis:** per game and period: MapTap weighted loss by round, round averages and perfect rounds, and players × rounds (average, perfect or weighted loss); GeoHistory tiers overall and per round; Tradle's distribution, solve rate and average guesses; a puzzle table (participants, group average or solve rate and average guesses, winners, hardest and easiest) whose rows expand to that puzzle's board; and records.
 - **Scope tags** on every panel say what a figure covers: the selected **day**, a **period** (with its dates), **all time**, or **as of today**.
 - **Scales:** each game keeps its own (MapTap and GeoHistory 0–1,000 with MapTap rounds 0–100; Tradle `a/max` or `X/max`, fewer is better). No chart puts two games on one axis, and nothing is summed across games. The heat colours mean only "round score out of 100"; counts and losses are printed plainly.
