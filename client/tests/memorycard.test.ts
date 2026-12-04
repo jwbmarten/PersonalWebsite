@@ -11,9 +11,9 @@ import {
   ALL_TIME,
   customRangeProblem,
   daysBetween,
-  defaultDate,
   isCalendarDate,
   maxSelectableDate,
+  overviewDate,
   OVERVIEW_WINDOW_DAYS,
   PERFORMANCE_WINDOWS,
   PLAYER_WINDOW_DAYS,
@@ -35,7 +35,7 @@ import {
   boardsByGame,
 } from "../src/lib/memorycard/transform.ts";
 import type { Board, Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory, PuzzleList } from "../src/lib/memorycard/types.ts";
-import { parseDate, parseGame, parseRange, parseSort, withParams } from "../src/lib/memorycard/urlState.ts";
+import { gameSortParam, parseDate, parseGame, parseGameSort, parseRange, parseSort, withParams } from "../src/lib/memorycard/urlState.ts";
 
 // The synthetic preview fixtures, recorded from the real API (MemorycardPreviewFixturesTest).
 const FIXTURES = JSON.parse(
@@ -91,6 +91,23 @@ describe("Memorycard dates and ranges", () => {
     assert.equal(todayIn("America/New_York", new Date("2027-01-01T04:59:59Z")), "2026-12-31");
   });
 
+  it("rolls the reporting day over at midnight New York time, wherever the viewer is", () => {
+    // EST (UTC−5) in winter, EDT (UTC−4) in summer; the viewer's own zone never matters.
+    for (const tz of [...ZONES, "Etc/GMT+11", "Etc/GMT-14"]) {
+      inZone(tz, () => {
+        assert.equal(todayIn("America/New_York", new Date("2026-12-04T04:59:59.999Z")), "2026-12-03");
+        assert.equal(todayIn("America/New_York", new Date("2026-12-04T05:00:00Z")), "2026-12-04");
+        assert.equal(todayIn("America/New_York", new Date("2026-07-04T03:59:59Z")), "2026-07-03");
+        assert.equal(todayIn("America/New_York", new Date("2026-07-04T04:00:00Z")), "2026-07-04");
+        // Fall back (Nov 1, 2026): midnight is still 04:00Z on the day of the change.
+        assert.equal(todayIn("America/New_York", new Date("2026-11-01T03:59:59Z")), "2026-10-31");
+        assert.equal(todayIn("America/New_York", new Date("2026-11-01T04:00:00Z")), "2026-11-01");
+        // Leap day.
+        assert.equal(todayIn("America/New_York", new Date("2028-03-01T04:59:59Z")), "2028-02-29");
+      });
+    }
+  });
+
   it("builds presets ending today and bounds custom ranges at 366 days", () => {
     assert.deepEqual(presetRange("7d", "2026-12-03"), { from: "2026-11-27", to: "2026-12-03" });
     assert.deepEqual(presetRange("30d", "2026-12-03"), { from: "2026-11-04", to: "2026-12-03" });
@@ -103,7 +120,7 @@ describe("Memorycard dates and ranges", () => {
     assert.deepEqual(windowEnding("2026-03-01", OVERVIEW_WINDOW_DAYS), { from: "2026-01-31", to: "2026-03-01" });
   });
 
-  it("defaults to today unless the latest public results are older", () => {
+  it("follows today unless a selectable date is chosen, and keeps a chosen today pinned", () => {
     const catalog = (latest: Array<string | null>): Catalog => ({
       reportingZone: "America/New_York",
       games: latest.map((date, i) => ({
@@ -111,9 +128,20 @@ describe("Memorycard dates and ranges", () => {
         latestPuzzle: date === null ? undefined : { puzzleKey: date, puzzleDate: date },
       })),
     });
-    assert.equal(defaultDate(catalog(["2026-12-01", "2026-11-30"]), "2026-12-03"), "2026-12-01");
-    assert.equal(defaultDate(catalog(["2026-12-04", "2026-12-02"]), "2026-12-03"), "2026-12-03");
-    assert.equal(defaultDate(catalog([null]), "2026-12-03"), "2026-12-03");
+    // No ?date=: today, even when the latest results are older (the day's empty state shows).
+    const stale = maxSelectableDate(catalog(["2026-12-01", "2026-11-30"]), "2026-12-03");
+    assert.deepEqual(overviewDate(undefined, "2026-12-03", stale), { date: "2026-12-03", following: true });
+    // A recap link or a stepped-to date is kept, including one that is today.
+    assert.deepEqual(overviewDate("2026-11-28", "2026-12-03", stale), { date: "2026-11-28", following: false });
+    assert.deepEqual(overviewDate("2026-12-03", "2026-12-03", stale), { date: "2026-12-03", following: false });
+    // A day later, the pinned date stays and the followed one moves.
+    assert.deepEqual(overviewDate("2026-12-03", "2026-12-04", "2026-12-04"), { date: "2026-12-03", following: false });
+    assert.deepEqual(overviewDate(undefined, "2026-12-04", "2026-12-04"), { date: "2026-12-04", following: true });
+    // A puzzle already dated tomorrow is reachable but never the default; a date past it is ignored.
+    const ahead = maxSelectableDate(catalog(["2026-12-04"]), "2026-12-03");
+    assert.deepEqual(overviewDate(undefined, "2026-12-03", ahead), { date: "2026-12-03", following: true });
+    assert.deepEqual(overviewDate("2026-12-04", "2026-12-03", ahead), { date: "2026-12-04", following: false });
+    assert.deepEqual(overviewDate("2026-12-05", "2026-12-03", ahead), { date: "2026-12-03", following: true });
     assert.equal(maxSelectableDate(catalog(["2026-12-04"]), "2026-12-03"), "2026-12-04");
     assert.equal(maxSelectableDate(catalog(["2026-12-01"]), "2026-12-03"), "2026-12-03");
   });
@@ -136,6 +164,13 @@ describe("Memorycard URL state", () => {
     assert.ok(broken.problem);
     assert.deepEqual(parseSort(q("sort=drop%20table&dir=sideways")), { key: "rank", dir: "asc" });
     assert.deepEqual(parseSort(q("sort=winPercent&dir=desc")), { key: "winPercent", dir: "desc" });
+    // Each leaderboard keeps its own sort.
+    const both = q("maptapSort=average-desc&tradleSort=drop-up");
+    assert.deepEqual(parseGameSort(both, "maptap"), { key: "average", dir: "desc" });
+    assert.deepEqual(parseGameSort(both, "geohistory"), { key: "rank", dir: "asc" });
+    assert.deepEqual(parseGameSort(both, "tradle"), { key: "rank", dir: "asc" });
+    assert.equal(gameSortParam({ key: "rank", dir: "asc" }), null);
+    assert.equal(gameSortParam({ key: "form", dir: "asc" }), "form-asc");
     assert.equal(withParams(q("a=1&b=2"), { a: null, c: "3" }).toString(), "b=2&c=3");
   });
 
@@ -161,10 +196,8 @@ describe("Memorycard formatting", () => {
 
   it("describes the eligibility rule from the response, not constants", () => {
     const text = describeEligibility({ minimum: 5, fraction: 0.4 }, 20, 8);
-    assert.match(text, /at least 8 puzzles of the 20 available/);
-    assert.match(text, /greater of 5 puzzles or 40%/);
-    assert.match(text, /capped/);
-    assert.match(describeEligibility({ minimum: 1, fraction: 0.125 }, 1, 1), /1 puzzle of the 1 available.*12\.5%/);
+    assert.equal(text, "Ranked from 8 of 20 puzzles played (5 or 40%, whichever is more)");
+    assert.match(describeEligibility({ minimum: 1, fraction: 0.125 }, 1, 1), /from 1 of 1 puzzle played \(1 or 12\.5%/);
   });
 });
 
@@ -316,7 +349,8 @@ describe("Memorycard preview fixtures", () => {
     }
     const missing = [...expected].filter((p) => !(p in FIXTURES));
     assert.deepEqual(missing, []);
-    assert.equal(defaultDate(catalog, TODAY), TODAY);
+    // The preview opens on its fixed day, which has results (deterministic, whatever the real date).
+    assert.deepEqual(overviewDate(undefined, TODAY, maxSelectableDate(catalog, TODAY)), { date: TODAY, following: true });
   });
 
   it("are synthetic and public only", () => {

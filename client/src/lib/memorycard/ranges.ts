@@ -80,14 +80,22 @@ export function latestPuzzleDate(catalog: Catalog): string | null {
   return latest;
 }
 
+/** What the Overview shows: a date, and whether it is following today. */
+export interface OverviewDate {
+  date: string;
+  /** True when no date was chosen: the page shows today and rolls over at midnight (New York). */
+  following: boolean;
+}
+
 /**
- * The Overview's date when none is chosen: today, unless the latest public results are older
- * (then that day, so the page never opens on an empty board). A puzzle already dated tomorrow
- * (a Berlin MapTap, Tradle's UTC day) doesn't move the default past today.
+ * The Overview's date. A valid ?date= (a recap link, or a day picked with the stepper) is an
+ * explicit choice and is kept, even when it is today and whatever today later becomes, as long
+ * as it is selectable (no later than `max`). Otherwise the page follows today in the reporting
+ * zone, results or not, so it moves to the new day at midnight. A puzzle already dated tomorrow
+ * (a Berlin MapTap, Tradle's UTC day) never moves the default past today.
  */
-export function defaultDate(catalog: Catalog, today: string): string {
-  const latest = latestPuzzleDate(catalog);
-  return latest !== null && latest < today ? latest : today;
+export function overviewDate(requested: string | undefined, today: string, max: string): OverviewDate {
+  return requested !== undefined && requested <= max ? { date: requested, following: false } : { date: today, following: true };
 }
 
 /** The last date the stepper may reach: today, or a later puzzle date that already has results. */

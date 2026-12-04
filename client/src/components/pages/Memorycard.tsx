@@ -1,13 +1,14 @@
 // /memorycard: the games dashboard (Milestone 3). Loaded lazily from App.tsx, with its own scoped
 // styles and fonts, so other pages are unchanged. Views: Overview (/memorycard?date=…, the recap
 // links' target), Leaderboards, Players and Analysis.
-import { useCallback, useEffect, useState, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
 import NavBar from "../layout/NavBar";
 import "../memorycard/memorycard.css";
 import { loadContext, previewMode, type DashboardContext } from "../../lib/memorycard/client";
 import { PREVIEW_DESCRIPTIONS, type PreviewMode } from "../../lib/memorycard/preview/mode";
 import { DashboardCtx } from "../memorycard/context";
+import { useReportingToday } from "../memorycard/useReportingToday";
 import { ErrorState, Loading } from "../memorycard/ui/StatusState";
 import { ChartIcon, DashboardIcon, MoonIcon, StarIcon, SunIcon, UserIcon } from "../memorycard/ui/icons";
 import { OverviewView } from "../memorycard/views/OverviewView";
@@ -60,6 +61,10 @@ export default function Memorycard(): JSX.Element {
     );
     return () => controller.abort();
   }, [mode, attempt]);
+
+  // "Today" moves on at midnight New York time; every view reads it from the context.
+  const today = useReportingToday(context);
+  const dashboard = useMemo(() => (context && today ? { ...context, today } : context), [context, today]);
 
   const toggleTheme = useCallback(() => {
     setTheme((current) => {
@@ -117,8 +122,8 @@ export default function Memorycard(): JSX.Element {
           </nav>
         </header>
 
-        {context ? (
-          <DashboardCtx.Provider value={context}>
+        {dashboard ? (
+          <DashboardCtx.Provider value={dashboard}>
             <Routes>
               <Route index element={<OverviewView />} />
               <Route path="leaderboards" element={<LeaderboardsView />} />

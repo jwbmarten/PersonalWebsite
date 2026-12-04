@@ -1,13 +1,14 @@
-import { useId, useState, type FormEvent, type JSX } from "react";
+import { useId, useState, type FormEvent, type JSX, type ReactNode } from "react";
 import { customRangeProblem, MAX_RANGE_DAYS, type RangeKind } from "../../../lib/memorycard/ranges";
 import type { RangeState } from "../../../lib/memorycard/urlState";
 import { SegmentedControl } from "./SegmentedControl";
 
-const KINDS: Array<{ value: RangeKind; label: string }> = [
-  { value: "7d", label: "Last 7 days" },
-  { value: "30d", label: "Last 30 days" },
-  { value: "all", label: "All time" },
-  { value: "custom", label: "Custom" },
+// "Last" is dropped on narrow screens, so the four choices fit at 320px.
+const KINDS: Array<{ value: RangeKind; label: ReactNode; title: string }> = [
+  { value: "7d", label: <><span className="max-sm:hidden">Last </span>7 days</>, title: "Last 7 days" },
+  { value: "30d", label: <><span className="max-sm:hidden">Last </span>30 days</>, title: "Last 30 days" },
+  { value: "all", label: "All time", title: "All time" },
+  { value: "custom", label: "Custom", title: "Custom range" },
 ];
 
 interface Props {
@@ -15,10 +16,12 @@ interface Props {
   today: string;
   onPreset: (kind: Exclude<RangeKind, "custom">) => void;
   onCustom: (from: string, to: string) => void;
+  /** The Leaderboards page's prominent version. */
+  large?: boolean;
 }
 
 /** The period presets (ending today in New York) and a validated custom range of up to 366 days. */
-export function RangePicker({ state, today, onPreset, onCustom }: Props): JSX.Element {
+export function RangePicker({ state, today, onPreset, onCustom, large }: Props): JSX.Element {
   const [custom, setCustom] = useState(state.kind === "custom");
   const [from, setFrom] = useState(state.from ?? "");
   const [to, setTo] = useState(state.to ?? today);
@@ -35,6 +38,7 @@ export function RangePicker({ state, today, onPreset, onCustom }: Props): JSX.El
   return (
     <div className="flex flex-col gap-2">
       <SegmentedControl
+        className={large ? "mc-seg--large" : ""}
         label="Period"
         options={KINDS}
         value={custom ? "custom" : state.kind}

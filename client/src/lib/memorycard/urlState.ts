@@ -55,6 +55,24 @@ export interface SortState {
   dir: SortDir;
 }
 
+/**
+ * One leaderboard's sort on the all-games Leaderboards page: ?maptapSort=average-desc (absent:
+ * the backend's rank order). Each table keeps its own.
+ */
+export function parseGameSort(params: URLSearchParams, game: GameSlug): SortState {
+  const raw = params.get(`${game}Sort`) ?? "";
+  const [key, dir] = raw.split("-");
+  return {
+    key: (SORT_KEYS as readonly string[]).includes(key) ? (key as SortKey) : "rank",
+    dir: dir === "desc" ? "desc" : "asc",
+  };
+}
+
+/** The ?{game}Sort value for a sort, or null for the default (rank, ascending). */
+export function gameSortParam(sort: SortState): string | null {
+  return sort.key === "rank" && sort.dir === "asc" ? null : `${sort.key}-${sort.dir}`;
+}
+
 export function parseSort(params: URLSearchParams): SortState {
   const key = params.get("sort");
   const dir = params.get("dir");

@@ -412,9 +412,12 @@
     cursor: pointer;
   }
 
+  /* The sticky site band: a faint edge and a soft shadow, so it reads as raised above the page
+     scrolling under it. */
   .mc-sitebar {
     background: var(--surface-page);
-    border-bottom: var(--mc-border) solid var(--rule);
+    border-bottom: 1px solid var(--mc-sitebar-edge);
+    box-shadow: 0 8px 18px -12px var(--mc-sitebar-shadow);
   }
 
   /* Daily winners: a full-width strip, a yellow title tab, then one block per game with the
@@ -810,11 +813,15 @@
 
   /* Group summary cards: an angular outline in the game's colour around a lighter fill. */
   .mc-root {
+    --mc-sitebar-edge: rgb(36 35 35 / 0.12);
+    --mc-sitebar-shadow: rgb(36 28 10 / 0.5);
     --mc-maptap-edge: #2a7354;
     --mc-geohistory-edge: #c9971c;
     --mc-tradle-edge: var(--color-wine-600);
   }
   .mc-root[data-theme="night"] {
+    --mc-sitebar-edge: rgb(245 233 206 / 0.1);
+    --mc-sitebar-shadow: rgb(0 0 0 / 0.9);
     --mc-maptap-edge: var(--color-leaf-400);
     --mc-geohistory-edge: var(--color-sun-400);
     --mc-tradle-edge: var(--color-vermilion-400);
@@ -1497,6 +1504,219 @@
     }
     .mc-strip__value::after {
       width: 2rem;
+    }
+  }
+
+  /* --- Live day and timeframe ------------------------------------------------------------------ */
+
+  /* "Live · today" under the Overview's date while it follows today. */
+  .mc-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: var(--mc-font-ui);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .mc-live__dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--mc-gain);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--mc-gain) 25%, transparent);
+  }
+
+  /* The Leaderboards page's shared timeframe: one framed, prominent control. */
+  .mc-timeframe {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.1rem;
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 0.75rem 1rem;
+    background: var(--surface-raised);
+    border: var(--mc-border) solid var(--rule);
+    box-shadow: var(--mc-shadow-offset) var(--mc-shadow-offset) 0 var(--shadow);
+  }
+  .mc-timeframe__label {
+    font-size: 1.15rem;
+  }
+  .mc-seg--large button {
+    padding: 0.45rem 1rem;
+    font-size: 0.92rem;
+    white-space: nowrap;
+  }
+  @media (max-width: 479px) {
+    .mc-timeframe {
+      align-self: stretch;
+      padding: 0.6rem 0.65rem;
+    }
+    .mc-seg--large button {
+      padding: 0.4rem 0.45rem;
+      font-size: 0.78rem;
+    }
+  }
+
+  /* --- Leaderboards -------------------------------------------------------------------------- */
+
+  /* Separate (zero-spaced) borders, so cell lines never paint over the sticky rank and player
+     columns; every background is set on cells and is opaque, so nothing shows through them. */
+  .mc-table.mc-lb {
+    --mc-lb-rank-w: 3.4rem;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .mc-lb--maptap {
+    --mc-lb-head: var(--mc-maptap);
+    --mc-lb-ink: var(--mc-maptap-ink);
+  }
+  .mc-lb--geohistory {
+    --mc-lb-head: var(--mc-geohistory);
+    --mc-lb-ink: var(--mc-geohistory-ink);
+  }
+  .mc-lb--tradle {
+    --mc-lb-head: var(--mc-tradle);
+    --mc-lb-ink: var(--mc-tradle-ink);
+  }
+  .mc-table.mc-lb th,
+  .mc-table.mc-lb td {
+    padding: 0.6rem 0.75rem;
+    background-color: var(--surface-raised);
+  }
+  .mc-table.mc-lb thead th {
+    background-color: var(--mc-lb-head);
+    color: var(--mc-lb-ink);
+    font-size: 0.85rem;
+  }
+  .mc-table.mc-lb tbody td {
+    font-size: 1.05rem;
+  }
+  .mc-table.mc-lb th.mc-num,
+  .mc-table.mc-lb td.mc-num {
+    text-align: center;
+  }
+  .mc-table.mc-lb tbody tr:nth-child(even) > * {
+    background-color: color-mix(in srgb, var(--surface-sunken) 55%, var(--surface-raised));
+  }
+  .mc-table.mc-lb tbody tr.mc-lb__first > * {
+    background-color: var(--highlight);
+  }
+  .mc-table.mc-lb .mc-lb__rank {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    width: var(--mc-lb-rank-w);
+    min-width: var(--mc-lb-rank-w);
+    max-width: var(--mc-lb-rank-w);
+    padding-inline: 0.2rem;
+    text-align: center;
+  }
+  .mc-table.mc-lb .mc-lb__player {
+    position: sticky;
+    left: var(--mc-lb-rank-w);
+    z-index: 1;
+    text-align: left;
+    box-shadow: inset -2px 0 0 var(--rule-soft);
+  }
+  .mc-table.mc-lb tbody .mc-lb__player {
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .mc-table.mc-lb thead .mc-lb__rank,
+  .mc-table.mc-lb thead .mc-lb__player {
+    z-index: 2;
+  }
+  .mc-lb__avg {
+    font-size: 1.3rem;
+    font-weight: 800;
+  }
+  .mc-lb__ranknum {
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+  .mc-lb__norank {
+    color: var(--ink-muted);
+  }
+  .mc-medal {
+    display: inline-flex;
+    vertical-align: middle;
+  }
+  .mc-medal svg {
+    width: 1.55rem;
+    height: 1.95rem;
+  }
+  /* Form: the arrow alone is coloured, in the game's own direction (better / worse / steady). */
+  .mc-form--up > [aria-hidden="true"] {
+    color: var(--mc-gain);
+  }
+  .mc-form--down > [aria-hidden="true"] {
+    color: var(--mc-loss);
+  }
+  .mc-form--flat > [aria-hidden="true"] {
+    color: var(--ink-muted);
+  }
+  /* Players not yet ranked: the same columns, quieter. */
+  .mc-table.mc-lb .mc-lb__unranked tr:not(.mc-lb__divider) > * {
+    color: var(--ink-muted);
+    font-size: 0.95rem;
+  }
+  .mc-table.mc-lb .mc-lb__unranked .mc-lb__player {
+    font-weight: 600;
+  }
+  .mc-lb__unranked .mc-lb__avg {
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .mc-table.mc-lb .mc-lb__divider th {
+    padding: 0.55rem 0.75rem 0.4rem;
+    border-top: 2px solid var(--rule);
+    background-color: var(--surface-sunken);
+    font-family: var(--mc-font-ui);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    text-align: left;
+  }
+  .mc-lb__divider th > span {
+    position: sticky;
+    left: 0.75rem;
+  }
+  .mc-table.mc-lb td.mc-lb__note {
+    padding: 0.9rem 1rem;
+    font-size: 0.95rem;
+    color: var(--ink-muted);
+  }
+  /* Room under the sticky site band when a table is scrolled to. */
+  .mc-lb-section {
+    scroll-margin-top: 6rem;
+  }
+  @media (max-width: 639px) {
+    .mc-table.mc-lb {
+      --mc-lb-rank-w: 2.6rem;
+    }
+    .mc-table.mc-lb th,
+    .mc-table.mc-lb td {
+      padding: 0.5rem 0.55rem;
+    }
+    .mc-table.mc-lb tbody td {
+      font-size: 0.98rem;
+    }
+    .mc-table.mc-lb tbody .mc-lb__player {
+      font-size: 1rem;
+    }
+    .mc-lb__avg {
+      font-size: 1.15rem;
+    }
+    .mc-medal svg {
+      width: 1.35rem;
+      height: 1.7rem;
     }
   }
 }

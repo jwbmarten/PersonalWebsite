@@ -5,6 +5,11 @@
 // the Analysis view uses for its periods. Each panel states its period in its footer (the date,
 // the 10 or 30 days ending on it, the snapshot's preset ending today, or "as of today"), so
 // daily, period and all-time figures are never confused.
+//
+// Without ?date= the page follows today (New York): it shows today even before anyone has played,
+// and moves to the new day at midnight. A ?date= (a recap link or a stepped-to day) is kept as
+// chosen, even when it is today. While the day shown is today (or a later-dated puzzle day), the
+// page refetches about once a minute in the background while its tab is visible.
 import { useState, type JSX, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { formatDecimal, formatLongDate, formatPercent, formatRange, formatShortDate, plural } from "../../../lib/memorycard/format";
@@ -12,8 +17,8 @@ import { GAME_SLUGS, GAMES, GEO_TIERS } from "../../../lib/memorycard/games";
 import { paths } from "../../../lib/memorycard/paths";
 import {
   ALL_TIME,
-  defaultDate,
   maxSelectableDate,
+  overviewDate,
   PERFORMANCE_WINDOWS,
   presetRange,
   windowEnding,
@@ -35,6 +40,7 @@ import { Panel } from "../ui/Panel";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Empty, ErrorState, Loading, Query } from "../ui/StatusState";
 import { useGamesQuery, type QueryState } from "../useGamesQuery";
+import { useLiveRefresh } from "../useLiveRefresh";
 import { useMediaQuery } from "../useMediaQuery";
 
 /** The panels' game selectors: the chosen game shows its icon and name, the others their icon
@@ -76,8 +82,11 @@ export function OverviewView(): JSX.Element {
   const { catalog, today } = useDashboard();
   const [params, setParams] = useSearchParams();
   const max = maxSelectableDate(catalog, today);
-  const requested = parseDate(params);
-  const date = requested && requested <= max ? requested : defaultDate(catalog, today);
+  const { date, following } = overviewDate(parseDate(params), today, max);
+  const isToday = date === today;
+  // Today's results (and a later-dated puzzle day's) are still arriving: refresh them quietly.
+  const refresh = useLiveRefresh(date >= today);
+  const live = { refresh };
   // The performance period: 10 days on phones and 30 on wider screens until the reader picks one,
   // which then holds through resizes.
   const wide = useMediaQuery("(min-width: 768px)");
@@ -93,19 +102,22 @@ export function OverviewView(): JSX.Element {
   const [streakGame, setStreakGame] = useState<GameSlug>("maptap");
   const [performanceGame, setPerformanceGame] = useState<PerformanceChoice>("all");
 
-  const daily = useGamesQuery<Daily>(paths.daily(date));
-  const snapshot = useGamesQuery<Leaderboard>(paths.leaderboard(snapshotGame, presetRange(period, today)!));
-  const streaks = useGamesQuery<Leaderboard>(paths.leaderboard(streakGame, ALL_TIME));
+  const daily = useGamesQuery<Daily>(paths.daily(date), live);
+  const snapshot = useGamesQuery<Leaderboard>(paths.leaderboard(snapshotGame, presetRange(period, today)!), live);
+  const streaks = useGamesQuery<Leaderboard>(paths.leaderboard(streakGame, ALL_TIME), live);
   const puzzles: Record<GameSlug, QueryState<PuzzleList>> = {
-    maptap: useGamesQuery<PuzzleList>(paths.puzzles("maptap", span)),
-    geohistory: useGamesQuery<PuzzleList>(paths.puzzles("geohistory", span)),
-    tradle: useGamesQuery<PuzzleList>(paths.puzzles("tradle", span)),
+    maptap: useGamesQuery<PuzzleList>(paths.puzzles("maptap", span), live),
+    geohistory: useGamesQuery<PuzzleList>(paths.puzzles("geohistory", span), live),
+    tradle: useGamesQuery<PuzzleList>(paths.puzzles("tradle", span), live),
   };
   // The day's Tradle breakdown: a single-day range (from == to) of the period endpoint.
-  const tradle = useGamesQuery<Breakdown>(paths.rounds("tradle", { from: date, to: date }));
+  const tradle = useGamesQuery<Breakdown>(paths.rounds("tradle", { from: date, to: date }), live);
 
-  const fallback = defaultDate(catalog, today);
-  const selectDate = (next: string) => setParams(withParams(params, { date: next === fallback ? null : next }));
+  // Stepping or picking a date always pins it (?date=), even today; "Back to today" unpins.
+  const selectDate = (next: string) => setParams(withParams(params, { date: next }));
+  const followToday = () => setParams(withParams(params, { date: null }));
+  const waiting = (game?: string) =>
+    isToday ? `No ${game ? `${game} ` : ""}results yet today. They appear here as players post them.` : `No public ${game ? `${game} ` : ""}results for this date.`;
   const day = daily.status === "success" ? daily.data : undefined;
   const mapTapBoard = day ? boardsByGame(day).maptap : undefined;
   const geoBoard = day ? boardsByGame(day).geohistory : undefined;
@@ -114,7 +126,10 @@ export function OverviewView(): JSX.Element {
   return (
     <div className="flex flex-col gap-7">
       <div className="grid items-center gap-5 lg:grid-cols-[auto_minmax(0,1fr)]">
-        <DateStepper date={date} max={max} onChange={selectDate} />
+        <div className="flex flex-col items-center gap-2 lg:items-start">
+          <DateStepper date={date} max={max} onChange={selectDate} />
+          <TodayStatus following={following} isToday={isToday} onFollow={followToday} />
+        </div>
         <WinnersStrip daily={day} />
       </div>
 
@@ -128,7 +143,7 @@ export function OverviewView(): JSX.Element {
         <Panel title="Scoreboard" tone="light" flush id="mc-scoreboard" period={dayPeriod}
           className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-1">
           <Query query={daily} rows={5} isEmpty={(d) => d.boards.length === 0}
-            empty={<span className="block px-4">No public results for this date.</span>}>
+            empty={<span className="block px-4">{waiting()}</span>}>
             {(d) => <DailyScoreboard daily={d} />}
           </Query>
         </Panel>
@@ -142,7 +157,7 @@ export function OverviewView(): JSX.Element {
                   playerLink={(slug) => routes.player(slug, "maptap")} />
               ) : (
                 <div className="px-4">
-                  <Empty>No public MapTap results for this date.</Empty>
+                  <Empty>{waiting("MapTap")}</Empty>
                 </div>
               )
             }
@@ -159,7 +174,7 @@ export function OverviewView(): JSX.Element {
                     playerLink={(slug) => routes.player(slug, "geohistory")} />
                 ) : (
                   <div className="px-4">
-                    <Empty>No public GeoHistory results for this date.</Empty>
+                    <Empty>{waiting("GeoHistory")}</Empty>
                   </div>
                 )
               }
@@ -168,7 +183,7 @@ export function OverviewView(): JSX.Element {
           <Panel title="Tradle guesses" icon={<GridIcon />} period={dayPeriod}
             footer={tradle.status === "success" && tradle.data.results > 0 ? plural(tradle.data.results, "player") : undefined}>
             <Query query={tradle} rows={5} isEmpty={(b) => !b.attempts || b.results === 0}
-              empty="No public Tradle results for this date.">
+              empty={waiting("Tradle")}>
               {(b) => <TradleDistribution attempts={b.attempts!} height={190} />}
             </Query>
           </Panel>
@@ -212,6 +227,27 @@ export function OverviewView(): JSX.Element {
         recaps.
       </p>
     </div>
+  );
+}
+
+/**
+ * Under the date: "Live" while following today (it rolls over at midnight), otherwise a button
+ * back to following today. A pinned date that happens to be today says so and can be unpinned.
+ */
+function TodayStatus({ following, isToday, onFollow }: { following: boolean; isToday: boolean; onFollow: () => void }): JSX.Element {
+  if (following) {
+    return (
+      <p className="mc-live m-0" title="Shows today in New York and updates as results arrive">
+        <span className="mc-live__dot" aria-hidden="true" />
+        Live · today
+      </p>
+    );
+  }
+  return (
+    <button type="button" className="mc-button mc-slant" onClick={onFollow}
+      title="Show today in New York, updating automatically">
+      {isToday ? "Follow today" : "Back to today"}
+    </button>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchGames } from "../../lib/memorycard/client";
 import { useDashboard } from "./context";
 
@@ -12,19 +12,37 @@ export type QueryState<T> =
 // while navigating. Memory only, per tab: the API itself is no-store (withdrawn consent must not
 // linger in caches), and this never outlives the page.
 const TTL_MS = 60_000;
-const cache = new Map<string, { at: number; promise: Promise<unknown> }>();
+const cache = new Map<string, { at: number; pending: boolean; promise: Promise<unknown> }>();
 
-function load<T>(key: string, run: () => Promise<T>): Promise<T> {
+/** `fresh`: skip a settled cached answer (a background refresh). A request still in flight is
+ * always shared, so refreshes never overlap. */
+function load<T>(key: string, run: () => Promise<T>, fresh = false): Promise<T> {
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.promise as Promise<T>;
+  if (hit && (hit.pending || (!fresh && Date.now() - hit.at < TTL_MS))) return hit.promise as Promise<T>;
   const promise = run();
-  cache.set(key, { at: Date.now(), promise });
-  promise.catch(() => cache.delete(key));
+  const entry = { at: Date.now(), pending: true, promise };
+  cache.set(key, entry);
+  promise.then(
+    () => {
+      entry.pending = false;
+    },
+    () => {
+      entry.pending = false;
+      if (cache.get(key) === entry) cache.delete(key);
+    },
+  );
   return promise;
 }
 
+interface Options {
+  /** Change this (e.g. a polling tick) to refetch in the background: the current data stays on
+   * screen, so nothing flashes; it is replaced only if the answer differs, and a failed refresh
+   * keeps it. */
+  refresh?: number;
+}
+
 /** Fetches a public games API path (null: nothing to fetch yet). */
-export function useGamesQuery<T>(path: string | null): QueryState<T> {
+export function useGamesQuery<T>(path: string | null, options: Options = {}): QueryState<T> {
   const { mode } = useDashboard();
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{ key: string | null; data?: T; error?: unknown; done: boolean }>({
@@ -32,6 +50,8 @@ export function useGamesQuery<T>(path: string | null): QueryState<T> {
     done: false,
   });
   const key = path === null ? null : `${mode} ${path}`;
+  const refresh = options.refresh ?? 0;
+  const lastRefresh = useRef(refresh);
 
   useEffect(() => {
     if (path === null || key === null) return;
@@ -44,6 +64,29 @@ export function useGamesQuery<T>(path: string | null): QueryState<T> {
       alive = false;
     };
   }, [key, path, mode, attempt]);
+
+  // Background refresh: only when `refresh` changes, never on the first render or a new path.
+  useEffect(() => {
+    if (refresh === lastRefresh.current) return;
+    lastRefresh.current = refresh;
+    if (path === null || key === null) return;
+    let alive = true;
+    load<T>(key, () => fetchGames<T>(path, mode), true).then(
+      (data) =>
+        alive &&
+        setState((current) => {
+          if (current.key !== key || !current.done) return current; // the initial load is still running
+          if (current.error === undefined && JSON.stringify(current.data) === JSON.stringify(data)) return current;
+          return { key, data, done: true };
+        }),
+      () => {
+        // Keep what is on screen; the next tick tries again.
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [refresh, key, path, mode]);
 
   const retry = useCallback(() => {
     if (key) cache.delete(key);

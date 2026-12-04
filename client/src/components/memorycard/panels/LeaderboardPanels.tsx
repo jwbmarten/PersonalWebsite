@@ -4,7 +4,6 @@ import type { JSX, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   DASH,
-  describeEligibility,
   formatDecimal,
   formatInteger,
   formatPercent,
@@ -31,11 +30,12 @@ function averageText(entry: LeaderboardEntry): string {
   return formatDecimal(entry.average);
 }
 
-function formArrow(entry: LeaderboardEntry, lowerIsBetter: boolean): { symbol: string; text: string } {
+/** Recent form against the period average, in the game's own direction (Tradle: fewer is better). */
+function formTrend(entry: LeaderboardEntry, lowerIsBetter: boolean): { symbol: string; text: string; tone: "up" | "down" | "flat" } {
   const diff = entry.form.recent - entry.form.overall;
-  if (Math.abs(diff) < 0.05) return { symbol: "→", text: "steady" };
+  if (Math.abs(diff) < 0.05) return { symbol: "→", text: "steady", tone: "flat" };
   const better = lowerIsBetter ? diff < 0 : diff > 0;
-  return better ? { symbol: "▲", text: "improving" } : { symbol: "▼", text: "declining" };
+  return better ? { symbol: "▲", text: "improving", tone: "up" } : { symbol: "▼", text: "declining", tone: "down" };
 }
 
 // --- Full table -----------------------------------------------------------------------------
@@ -44,47 +44,38 @@ interface Column {
   key: SortKey;
   header: string;
   title?: string;
-  numeric?: boolean;
   render: (entry: LeaderboardEntry) => ReactNode;
 }
 
 function columns(game: GameSlug): Column[] {
   const lower = GAMES[game].lowerIsBetter;
   const base: Column[] = [
-    { key: "played", header: "Played", numeric: true, render: (e) => formatInteger(e.played) },
     {
       key: "average",
       header: game === "tradle" ? "Avg guesses" : "Avg",
       title: game === "tradle" ? `Average guesses, ${TRADLE_X_RULE}` : "Average score out of 1,000",
-      numeric: true,
-      render: (e) => <strong>{averageText(e)}</strong>,
+      render: (e) => <strong className="mc-lb__avg">{averageText(e)}</strong>,
     },
+    { key: "played", header: "Played", render: (e) => formatInteger(e.played) },
     {
       key: "best",
       header: "Best",
       title: game === "tradle" ? "Fewest guesses in a solve (times reached)" : "Highest score (times reached)",
-      numeric: true,
       render: (e) => bestText(e),
     },
-    { key: "wins", header: "Wins", numeric: true, render: (e) => formatInteger(e.wins) },
-    {
-      key: "winPercent",
-      header: "Win %",
-      title: "Wins out of competitive puzzles played",
-      numeric: true,
-      render: (e) => formatPercent(e.winPercent),
-    },
+    { key: "wins", header: "Wins", render: (e) => formatInteger(e.wins) },
+    { key: "winPercent", header: "Win %", title: "Wins out of competitive puzzles played", render: (e) => formatPercent(e.winPercent) },
     {
       key: "form",
       header: "Form",
-      title: `Average of the last results against the period average`,
-      numeric: true,
+      title: "Average of the last results against the period average",
       render: (e) => {
-        const arrow = formArrow(e, lower);
+        const trend = formTrend(e, lower);
         return (
-          <span title={`Last ${e.form.results}: ${formatDecimal(e.form.recent)} (period ${formatDecimal(e.form.overall)})`}>
-            {formatDecimal(e.form.recent)} <span aria-hidden="true">{arrow.symbol}</span>
-            <span className="mc-sr-only"> {arrow.text}</span>
+          <span className={`mc-form mc-form--${trend.tone}`}
+            title={`Last ${e.form.results}: ${formatDecimal(e.form.recent)} (period ${formatDecimal(e.form.overall)})`}>
+            {formatDecimal(e.form.recent)} <span aria-hidden="true">{trend.symbol}</span>
+            <span className="mc-sr-only"> {trend.text}</span>
           </span>
         );
       },
@@ -93,34 +84,48 @@ function columns(game: GameSlug): Column[] {
       key: "streak",
       header: "Streak",
       title: "Current participation streak, as of today",
-      numeric: true,
       render: (e) => (e.streak.current === undefined ? DASH : formatInteger(e.streak.current)),
     },
-    {
-      key: "longest",
-      header: "Longest",
-      title: "Longest participation streak in the period",
-      numeric: true,
-      render: (e) => formatInteger(e.streak.longest),
-    },
+    { key: "longest", header: "Longest", title: "Longest participation streak in the period", render: (e) => formatInteger(e.streak.longest) },
   ];
   if (game !== "tradle") return base;
   return [
     ...base,
-    { key: "solveRate", header: "Solve %", numeric: true, render: (e) => formatPercent(e.attempts?.solveRate) },
-    { key: "failed", header: "Fails", numeric: true, render: (e) => formatInteger(e.attempts?.failed) },
-    { key: "firstGuess", header: "1st-guess", title: "Solved on the first guess", numeric: true, render: (e) => formatInteger(e.attempts?.firstGuessSolves) },
+    { key: "solveRate", header: "Solve %", render: (e) => formatPercent(e.attempts?.solveRate) },
+    { key: "failed", header: "Fails", render: (e) => formatInteger(e.attempts?.failed) },
+    { key: "firstGuess", header: "1st-guess", title: "Solved on the first guess", render: (e) => formatInteger(e.attempts?.firstGuessSolves) },
     {
       key: "solveStreak",
       header: "Solve streak",
       title: "Current solve streak (a miss or a failure ends it), as of today; longest in the period",
-      numeric: true,
       render: (e) =>
-        e.attempts?.solveStreak
-          ? `${e.attempts.solveStreak.current ?? DASH} / ${e.attempts.solveStreak.longest}`
-          : DASH,
+        e.attempts?.solveStreak ? `${e.attempts.solveStreak.current ?? DASH} / ${e.attempts.solveStreak.longest}` : DASH,
     },
   ];
+}
+
+const MEDALS = {
+  1: { name: "gold", face: "#f2c230", edge: "#a87a00", ribbon: ["#c8402f", "#e05a46"] },
+  2: { name: "silver", face: "#cfd5db", edge: "#7d858d", ribbon: ["#2f63b3", "#4a7fd0"] },
+  3: { name: "bronze", face: "#d48b4f", edge: "#8a4f21", ribbon: ["#2f8a5c", "#46a674"] },
+} as const;
+
+/** The backend's rank, as a gold, silver or bronze medal for ranks 1–3 (tied players share one). */
+function RankMark({ rank }: { rank?: number }): JSX.Element {
+  if (rank === undefined) return <span className="mc-lb__norank">{DASH}</span>;
+  const medal = rank <= 3 ? MEDALS[rank as 1 | 2 | 3] : undefined;
+  if (!medal) return <span className="mc-lb__ranknum">{rank}</span>;
+  return (
+    <span className="mc-medal" title={`Rank ${rank} (${medal.name})`}>
+      <svg viewBox="0 0 24 30" aria-hidden="true">
+        <path d="M5 0h6l3 10H8z" fill={medal.ribbon[0]} />
+        <path d="M13 0h6l-3 10h-6z" fill={medal.ribbon[1]} />
+        <circle cx="12" cy="19.5" r="9.5" fill={medal.face} stroke={medal.edge} strokeWidth="1.6" />
+        <text x="12" y="23.6" textAnchor="middle" fontSize="11.5" fontWeight="800" fill="#2a2108">{rank}</text>
+      </svg>
+      <span className="mc-sr-only">{rank}</span>
+    </span>
+  );
 }
 
 interface TableProps {
@@ -131,21 +136,22 @@ interface TableProps {
   caption: string;
 }
 
-function EntriesTable({
-  entries,
-  game,
-  sort,
-  onSort,
-  caption,
-  ranked,
-}: Omit<TableProps, "board"> & { entries: LeaderboardEntry[]; ranked: boolean }): JSX.Element {
+/**
+ * One game's leaderboard: the ranked players, then (in the same table, so every column lines
+ * up) the players who don't yet qualify, quieter. Sorting reorders each group on its own; the
+ * rank column always shows the backend's rank.
+ */
+export function LeaderboardTable({ board, game, sort, onSort, caption }: TableProps): JSX.Element {
+  const { ranked, ineligible } = splitLeaderboard(board);
   const cols = columns(game);
-  const sorted = sort.key === "rank" && sort.dir === "asc" ? entries : sortEntries(entries, sort.key, sort.dir);
-  const header = (key: SortKey, label: string, title?: string, numeric?: boolean) => {
+  const order = (entries: LeaderboardEntry[]) =>
+    sort.key === "rank" && sort.dir === "asc" ? entries : sortEntries(entries, sort.key, sort.dir);
+  const width = cols.length + 2;
+  const header = (key: SortKey, label: string, className: string, title?: string) => {
     const active = sort.key === key;
     const next: SortDir = active ? (sort.dir === "asc" ? "desc" : "asc") : defaultDirection(key, GAMES[game].lowerIsBetter);
     return (
-      <th key={key} scope="col" className={numeric ? "mc-num" : ""}
+      <th key={key} scope="col" className={className}
         aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"} title={title}>
         <button type="button" className="mc-sort" data-active={active} onClick={() => onSort(key, next)}>
           {label}
@@ -154,57 +160,55 @@ function EntriesTable({
       </th>
     );
   };
+  const row = (entry: LeaderboardEntry, isRanked: boolean) => (
+    <tr key={entry.player.slug} className={isRanked && entry.rank === 1 ? "mc-lb__first" : undefined}>
+      <td className="mc-lb__rank">
+        <RankMark rank={isRanked ? entry.rank : undefined} />
+        {isRanked && entry.rank === 1 && <span className="mc-sr-only">, first place</span>}
+      </td>
+      <th scope="row" className="mc-lb__player">
+        <Link className="mc-link" to={routes.player(entry.player.slug, game)}>
+          {entry.player.name}
+        </Link>
+      </th>
+      {cols.map((c) => (
+        <td key={c.key} className="mc-num">
+          {c.render(entry)}
+        </td>
+      ))}
+    </tr>
+  );
   return (
     <div className="mc-table-wrap">
-      <table className="mc-table mc-table--striped">
+      <table className={`mc-table mc-lb mc-lb--${game}`}>
         <caption className="mc-sr-only">{caption}</caption>
         <thead>
           <tr>
-            {ranked ? header("rank", "#", "Rank by average", true) : <th scope="col" className="mc-num">#</th>}
-            {header("player", "Player")}
-            {cols.map((c) => header(c.key, c.header, c.title, c.numeric))}
+            {header("rank", "#", "mc-lb__rank", "Rank by average")}
+            {header("player", "Player", "mc-lb__player")}
+            {cols.map((c) => header(c.key, c.header, "mc-num", c.title))}
           </tr>
         </thead>
         <tbody>
-          {sorted.map((entry) => (
-            <tr key={entry.player.slug}>
-              <td className="mc-num font-bold">{entry.rank ?? DASH}</td>
-              <th scope="row" className="mc-sticky">
-                <Link className="mc-link" to={routes.player(entry.player.slug, game)}>
-                  {entry.player.name}
-                </Link>
-              </th>
-              {cols.map((c) => (
-                <td key={c.key} className={c.numeric ? "mc-num" : ""}>
-                  {c.render(entry)}
-                </td>
-              ))}
+          {ranked.length > 0 ? (
+            order(ranked).map((e) => row(e, true))
+          ) : (
+            <tr>
+              <td colSpan={width} className="mc-lb__note">Nobody has played enough to be ranked yet.</td>
             </tr>
-          ))}
+          )}
         </tbody>
+        {ineligible.length > 0 && (
+          <tbody className="mc-lb__unranked">
+            <tr className="mc-lb__divider">
+              <th scope="colgroup" colSpan={width}>
+                <span>Not yet ranked</span>
+              </th>
+            </tr>
+            {order(ineligible).map((e) => row(e, false))}
+          </tbody>
+        )}
       </table>
-    </div>
-  );
-}
-
-/** Ranked players, then the players who don't yet qualify, with the rule as applied. */
-export function LeaderboardTable({ board, game, sort, onSort, caption }: TableProps): JSX.Element {
-  const { ranked, ineligible } = splitLeaderboard(board);
-  return (
-    <div className="flex flex-col gap-4">
-      {ranked.length > 0 ? (
-        <EntriesTable entries={ranked} game={game} sort={sort} onSort={onSort} caption={caption} ranked />
-      ) : (
-        <p className="m-0 px-3 pt-3 text-sm">Nobody has played enough puzzles in this period to be ranked yet.</p>
-      )}
-      {ineligible.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className="mc-display m-0 px-3 text-lg">Not yet ranked</h3>
-          <EntriesTable entries={ineligible} game={game} sort={sort} onSort={onSort}
-            caption={`Players not yet ranked: ${caption}`} ranked={false} />
-        </div>
-      )}
-      <p className="m-0 px-3 pb-3 text-sm">{describeEligibility(board.rule, board.available, board.minPlayed)}</p>
     </div>
   );
 }

@@ -74,13 +74,9 @@ export function formatFraction(fraction: number): string {
  * The leaderboard eligibility rule, as the backend applied it (D39). The values come from the
  * response, never from constants here, so a change of configuration shows up without a release.
  */
+/** The eligibility rule as the response applied it: "Ranked from 8 of 30 puzzles (5 or 25%)". */
 export function describeEligibility(rule: EligibilityRule, available: number, minPlayed: number): string {
-  const puzzles = (n: number) => `${n} ${n === 1 ? "puzzle" : "puzzles"}`;
-  return (
-    `Ranked players have played at least ${puzzles(minPlayed)} of the ${available} available: ` +
-    `the greater of ${puzzles(rule.minimum)} or ${formatFraction(rule.fraction)} of the puzzles available, ` +
-    `capped at the number available.`
-  );
+  return `Ranked from ${minPlayed} of ${available} ${available === 1 ? "puzzle" : "puzzles"} played (${rule.minimum} or ${formatFraction(rule.fraction)}, whichever is more)`;
 }
 
 /** "1 day" / "4 days". */
