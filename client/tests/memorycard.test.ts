@@ -1,0 +1,269 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+
+import { describeEligibility, formatAttempts, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
+import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
+import { paths } from "../src/lib/memorycard/paths.ts";
+import { parsePreviewParam } from "../src/lib/memorycard/preview/mode.ts";
+import {
+  addDays,
+  ALL_TIME,
+  customRangeProblem,
+  daysBetween,
+  defaultDate,
+  isCalendarDate,
+  maxSelectableDate,
+  OVERVIEW_WINDOW_DAYS,
+  PLAYER_WINDOW_DAYS,
+  presetRange,
+  todayIn,
+  windowEnding,
+} from "../src/lib/memorycard/ranges.ts";
+import {
+  calendarWeeks,
+  performanceLevel,
+  scoreboardRows,
+  shares,
+  sortEntries,
+  splitLeaderboard,
+  winnerSummary,
+  boardsByGame,
+} from "../src/lib/memorycard/transform.ts";
+import type { Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory } from "../src/lib/memorycard/types.ts";
+import { parseDate, parseGame, parseRange, parseSort, withParams } from "../src/lib/memorycard/urlState.ts";
+
+// The synthetic preview fixtures, recorded from the real API (MemorycardPreviewFixturesTest).
+const FIXTURES = JSON.parse(
+  readFileSync(new URL("../src/lib/memorycard/preview/fixtures.json", import.meta.url), "utf8"),
+) as Record<string, unknown> & { _meta: { today: string } };
+const TODAY = FIXTURES._meta.today;
+const fixture = <T>(path: string): T => {
+  assert.ok(path in FIXTURES, `fixture recorded for ${path}`);
+  return FIXTURES[path] as T;
+};
+
+function inZone<T>(tz: string, fn: () => T): T {
+  const previous = process.env.TZ;
+  process.env.TZ = tz;
+  try {
+    return fn();
+  } finally {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+}
+
+const ZONES = ["America/New_York", "America/Los_Angeles", "UTC", "Asia/Tokyo", "Pacific/Kiritimati", "Pacific/Pago_Pago"];
+
+describe("Memorycard dates and ranges", () => {
+  it("accepts only real calendar dates", () => {
+    assert.ok(isCalendarDate("2028-02-29"));
+    for (const bad of ["2026-02-29", "2026-13-01", "2026-3-01", "tomorrow", "", null, 20261203]) {
+      assert.equal(isCalendarDate(bad), false, String(bad));
+    }
+  });
+
+  it("does date arithmetic on calendar days in every timezone", () => {
+    for (const tz of ZONES) {
+      inZone(tz, () => {
+        assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+        assert.equal(addDays("2028-03-01", -1), "2028-02-29");
+        assert.equal(addDays("2026-03-08", 1), "2026-03-09"); // a US DST change
+        assert.equal(daysBetween("2026-11-04", "2026-12-03"), 29);
+      });
+    }
+  });
+
+  it("takes today from the reporting zone, not the viewer's", () => {
+    // 03:30Z on Dec 4 is still Dec 3 in New York, wherever the viewer is.
+    const instant = new Date("2026-12-04T03:30:00Z");
+    for (const tz of ZONES) {
+      inZone(tz, () => assert.equal(todayIn("America/New_York", instant), "2026-12-03"));
+    }
+    assert.equal(todayIn("America/New_York", new Date("2026-12-04T05:00:00Z")), "2026-12-04");
+    // Around the spring-forward gap and the year end.
+    assert.equal(todayIn("America/New_York", new Date("2026-03-08T06:59:00Z")), "2026-03-08");
+    assert.equal(todayIn("America/New_York", new Date("2027-01-01T04:59:59Z")), "2026-12-31");
+  });
+
+  it("builds presets ending today and bounds custom ranges at 366 days", () => {
+    assert.deepEqual(presetRange("7d", "2026-12-03"), { from: "2026-11-27", to: "2026-12-03" });
+    assert.deepEqual(presetRange("30d", "2026-12-03"), { from: "2026-11-04", to: "2026-12-03" });
+    assert.deepEqual(presetRange("all", "2026-12-03"), ALL_TIME);
+    assert.equal(presetRange("custom", "2026-12-03"), null);
+    assert.equal(customRangeProblem("2025-03-01", "2026-03-01"), null); // 366 days
+    assert.match(customRangeProblem("2025-02-28", "2026-03-01") ?? "", /366/);
+    assert.match(customRangeProblem("2026-03-02", "2026-03-01") ?? "", /before/);
+    assert.ok(customRangeProblem(undefined, "2026-03-01"));
+    assert.deepEqual(windowEnding("2026-03-01", OVERVIEW_WINDOW_DAYS), { from: "2026-01-31", to: "2026-03-01" });
+  });
+
+  it("defaults to today unless the latest public results are older", () => {
+    const catalog = (latest: Array<string | null>): Catalog => ({
+      reportingZone: "America/New_York",
+      games: latest.map((date, i) => ({
+        slug: `g${i}`, name: `G${i}`, puzzleKind: "date", metric: "score", higherIsBetter: true,
+        latestPuzzle: date === null ? undefined : { puzzleKey: date, puzzleDate: date },
+      })),
+    });
+    assert.equal(defaultDate(catalog(["2026-12-01", "2026-11-30"]), "2026-12-03"), "2026-12-01");
+    assert.equal(defaultDate(catalog(["2026-12-04", "2026-12-02"]), "2026-12-03"), "2026-12-03");
+    assert.equal(defaultDate(catalog([null]), "2026-12-03"), "2026-12-03");
+    assert.equal(maxSelectableDate(catalog(["2026-12-04"]), "2026-12-03"), "2026-12-04");
+    assert.equal(maxSelectableDate(catalog(["2026-12-01"]), "2026-12-03"), "2026-12-03");
+  });
+});
+
+describe("Memorycard URL state", () => {
+  it("ignores invalid values", () => {
+    const q = (s: string) => new URLSearchParams(s);
+    assert.equal(parseDate(q("date=2026-12-02")), "2026-12-02");
+    assert.equal(parseDate(q("date=2026-02-30")), undefined);
+    assert.equal(parseGame(q("game=worldle")), "maptap");
+    assert.equal(parseGame(q("game=tradle")), "tradle");
+    assert.deepEqual(parseRange(q("range=bogus"), "2026-12-03").range, { from: "2026-11-04", to: "2026-12-03" });
+    assert.deepEqual(parseRange(q("range=all"), "2026-12-03").range, {});
+    const custom = parseRange(q("range=custom&from=2026-10-01&to=2026-10-31"), "2026-12-03");
+    assert.deepEqual(custom.range, { from: "2026-10-01", to: "2026-10-31" });
+    const broken = parseRange(q("range=custom&from=2026-10-31&to=nope"), "2026-12-03");
+    assert.equal(broken.range, null);
+    assert.equal(broken.from, "2026-10-31");
+    assert.ok(broken.problem);
+    assert.deepEqual(parseSort(q("sort=drop%20table&dir=sideways")), { key: "rank", dir: "asc" });
+    assert.deepEqual(parseSort(q("sort=winPercent&dir=desc")), { key: "winPercent", dir: "desc" });
+    assert.equal(withParams(q("a=1&b=2"), { a: null, c: "3" }).toString(), "b=2&c=3");
+  });
+
+  it("reads preview modes only from known values", () => {
+    assert.equal(parsePreviewParam("1"), "on");
+    assert.equal(parsePreviewParam("partial"), "partial");
+    assert.equal(parsePreviewParam("0"), "off");
+    assert.equal(parsePreviewParam("<script>"), null);
+    assert.equal(parsePreviewParam(null), null);
+  });
+});
+
+describe("Memorycard formatting", () => {
+  it("formats results by game", () => {
+    assert.equal(formatAttempts(true, 3, 6), "3/6");
+    assert.equal(formatAttempts(false, 6, 6), "X/6");
+    assert.equal(formatResult({ score: 1000 }), "1,000");
+    assert.equal(formatResult({ solved: false, attempts: 6, maxAttempts: 6 }), "X/6");
+    assert.equal(formatLongDate("2026-12-03"), "Thu, Dec 3, 2026");
+    assert.equal(formatRange("2026-11-04", "2026-12-03"), "Nov 4 – Dec 3, 2026");
+    assert.equal(formatRange(undefined, undefined), "All time");
+  });
+
+  it("describes the eligibility rule from the response, not constants", () => {
+    const text = describeEligibility({ minimum: 5, fraction: 0.4 }, 20, 8);
+    assert.match(text, /at least 8 puzzles of the 20 available/);
+    assert.match(text, /greater of 5 puzzles or 40%/);
+    assert.match(text, /capped/);
+    assert.match(describeEligibility({ minimum: 1, fraction: 0.125 }, 1, 1), /1 puzzle of the 1 available.*12\.5%/);
+  });
+});
+
+describe("Memorycard transforms", () => {
+  it("joins a day's boards into one row per player with no total", () => {
+    const daily = fixture<Daily>(paths.daily("2026-11-20"));
+    const rows = scoreboardRows(daily);
+    const names = rows.map((r) => r.player.name);
+    assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)));
+    for (const row of rows) {
+      assert.deepEqual(Object.keys(row).sort(), ["cells", "player"]);
+      for (const cell of Object.values(row.cells)) assert.ok(cell);
+    }
+    // The synthetic tie: Falcon and Otter share first place at MapTap.
+    const tied = rows.filter((r) => r.cells.maptap?.tied).map((r) => r.player.name);
+    assert.deepEqual(tied, ["Falcon", "Otter"]);
+    assert.equal(boardsByGame(daily).maptap?.winningMargin, 0);
+  });
+
+  it("explains days without a winner", () => {
+    const failed = boardsByGame(fixture<Daily>(paths.daily("2026-11-14"))).tradle;
+    assert.deepEqual(winnerSummary(failed), { kind: "no-winner", reason: "Nobody solved it" });
+    const solo = boardsByGame(fixture<Daily>(paths.daily("2026-10-05"))).geohistory;
+    assert.equal(winnerSummary(solo).kind, "solo");
+    assert.deepEqual(winnerSummary(undefined), { kind: "no-results" });
+    assert.deepEqual(fixture<Daily>(paths.daily("2026-10-12")).boards, []);
+    assert.equal(boardsByGame(fixture<Daily>(paths.daily("2026-11-28"))).tradle, undefined);
+  });
+
+  it("sorts leaderboard columns without touching the API's ranks", () => {
+    const board = fixture<Leaderboard>(paths.leaderboard("tradle", ALL_TIME));
+    const { ranked, ineligible } = splitLeaderboard(board);
+    assert.ok(ranked.length > 0 && ineligible.length > 0, "the league has ranked and ineligible players");
+    assert.ok(ineligible.every((e) => e.rank === undefined));
+    const byPlayed = sortEntries(ranked, "played", "desc");
+    assert.deepEqual(byPlayed.map((e) => e.played), [...ranked.map((e) => e.played)].sort((a, b) => b - a));
+    assert.deepEqual(new Set(byPlayed.map((e) => e.rank)), new Set(ranked.map((e) => e.rank)));
+    const entries = [
+      { rank: 1, winPercent: 50 },
+      { rank: 2 },
+      { rank: 3, winPercent: 50 },
+    ] as unknown as LeaderboardEntry[];
+    assert.deepEqual(sortEntries(entries, "winPercent", "desc").map((e) => e.rank), [1, 3, 2]); // stable, missing last
+  });
+
+  it("lays calendars out in Sunday-first weeks", () => {
+    const points = [{ puzzleKey: "2028-02-29", puzzleDate: "2028-02-29", score: 900, maxScore: 1000 }] as HistoryPoint[];
+    const weeks = calendarWeeks(points, "2028-02-27", "2028-03-04");
+    assert.equal(weeks.length, 1);
+    assert.equal(weeks[0][0].date, "2028-02-27"); // a Sunday
+    assert.equal(weeks[0][2].point?.score, 900);
+    const year = calendarWeeks([], addDays(TODAY, -(PLAYER_WINDOW_DAYS - 1)), TODAY);
+    assert.ok(year.length === 53 || year.length === 54);
+    assert.ok(year[0].some((c) => c.outside));
+    assert.equal(performanceLevel({ score: 1000, maxScore: 1000 } as HistoryPoint), 4);
+    assert.equal(performanceLevel({ solved: false, attempts: 6, maxAttempts: 6 } as HistoryPoint), 0);
+  });
+
+  it("computes shares for drawing only", () => {
+    assert.deepEqual(shares([{ key: "a", count: 1 }, { key: "b", count: 3 }]).map((s) => s.share), [25, 75]);
+    assert.deepEqual(shares([{ key: "a", count: 0 }]).map((s) => s.share), [0]);
+  });
+});
+
+describe("Memorycard preview fixtures", () => {
+  it("cover every request of normal navigation", () => {
+    // Mirrors what the views request: keep in step with MemorycardPreviewFixturesTest.requests().
+    const expected = new Set<string>([paths.catalog(), paths.players()]);
+    const catalog = fixture<Catalog>(paths.catalog());
+    const first = "2026-09-13";
+    for (let day = first; day <= TODAY; day = addDays(day, 1)) {
+      expected.add(paths.daily(day));
+      const window = windowEnding(day, OVERVIEW_WINDOW_DAYS);
+      for (const game of GAME_SLUGS) expected.add(paths.puzzles(game, window));
+      expected.add(paths.rounds("geohistory", window));
+      expected.add(paths.rounds("tradle", window));
+    }
+    for (const game of GAME_SLUGS) {
+      for (const kind of ["7d", "30d", "all"] as const) {
+        const range = presetRange(kind, TODAY)!;
+        expected.add(paths.leaderboard(game, range));
+        expected.add(paths.rounds(game, range));
+        expected.add(paths.puzzles(game, range));
+        expected.add(paths.records(game, range));
+      }
+    }
+    const directory = fixture<PlayerDirectory>(paths.players());
+    for (const { player } of directory.players) {
+      for (const game of GAME_SLUGS) {
+        expected.add(paths.history(game, player.slug, windowEnding(TODAY, PLAYER_WINDOW_DAYS)));
+        expected.add(paths.records(game, ALL_TIME, player.slug));
+      }
+      expected.add(paths.rounds("maptap", ALL_TIME, player.slug));
+      expected.add(paths.rounds("geohistory", ALL_TIME, player.slug));
+    }
+    const missing = [...expected].filter((p) => !(p in FIXTURES));
+    assert.deepEqual(missing, []);
+    assert.equal(defaultDate(catalog, TODAY), TODAY);
+  });
+
+  it("are synthetic and public only", () => {
+    const directory = fixture<PlayerDirectory>(paths.players());
+    assert.deepEqual(directory.players.map((p) => p.player.name), ["Comet", "Falcon", "Juniper", "Maple", "Otter", "Pixel"]);
+    assert.doesNotMatch(JSON.stringify(FIXTURES), /\d{17,}/);
+  });
+});

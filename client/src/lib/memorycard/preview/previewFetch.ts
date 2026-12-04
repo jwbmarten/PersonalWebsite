@@ -1,0 +1,91 @@
+// DEVELOPMENT ONLY. Answers dashboard requests from synthetic fixtures recorded from the real
+// API by MemorycardPreviewFixturesTest (services/api). It is loaded only through a dynamic import
+// inside an `import.meta.env.DEV` branch of client.ts, so production builds never include it or
+// the fixtures; scripts/check-memorycard-build.mjs verifies that.
+
+import fixturesUrl from "./fixtures.json?url";
+import { ApiError } from "../errors.ts";
+import type { PreviewMode } from "./mode.ts";
+
+type Fixtures = Record<string, unknown> & { _meta: { today: string; marker: string } };
+
+let loaded: Promise<Fixtures> | null = null;
+
+function fixtures(): Promise<Fixtures> {
+  loaded ??= fetch(fixturesUrl).then((res) => {
+    if (!res.ok) throw new ApiError(res.status, "not_recorded_in_preview");
+    return res.json() as Promise<Fixtures>;
+  });
+  return loaded;
+}
+
+/** The fixtures' fixed "today" in the reporting zone. */
+export async function previewToday(): Promise<string> {
+  return (await fixtures())._meta.today;
+}
+
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    });
+  });
+}
+
+export async function previewFetch(path: string, mode: PreviewMode, signal?: AbortSignal): Promise<unknown> {
+  const data = await fixtures();
+  await wait(mode === "slow" ? 2500 : 120, signal);
+  if (mode === "error") throw new ApiError(503, "database_unavailable");
+  if (mode === "empty") return emptyResponse(path, data);
+  if (mode === "partial") {
+    if (path.startsWith("/games/tradle/")) throw new ApiError(503, "database_unavailable");
+    if (path.startsWith("/games/daily")) {
+      const daily = recorded(path, data) as { date: string; boards: Array<{ game: string }> };
+      return { ...daily, boards: daily.boards.filter((b) => b.game !== "tradle") };
+    }
+  }
+  return recorded(path, data);
+}
+
+function recorded(path: string, data: Fixtures): unknown {
+  if (!(path in data) || path === "_meta") throw new ApiError(404, "not_recorded_in_preview");
+  return structuredClone(data[path]);
+}
+
+function recordedRule(data: Fixtures): unknown {
+  return (data["/games/maptap/leaderboard"] as { rule: unknown }).rule;
+}
+
+/** What the API answers with no public results at all. */
+function emptyResponse(path: string, data: Fixtures): unknown {
+  const [route, query = ""] = path.split("?");
+  const params = new URLSearchParams(query);
+  const range = params.has("from") ? { from: params.get("from"), to: params.get("to") } : {};
+  const segments = route.split("/").filter(Boolean); // ["games", game, kind, ...]
+  const game = segments[1];
+  if (route === "/games") {
+    const catalog = structuredClone(data["/games"]) as { games: Array<Record<string, unknown>> };
+    catalog.games.forEach((g) => delete g.latestPuzzle);
+    return catalog;
+  }
+  if (route === "/games/players") return { players: [] };
+  if (route === "/games/daily") return { date: params.get("date"), boards: [] };
+  switch (segments[2]) {
+    case "puzzles":
+      if (segments.length > 3) throw new ApiError(404, "puzzle_not_found");
+      return { game, ...range, puzzles: [], hardest: [], easiest: [] };
+    case "leaderboard":
+      // The rule as the recorded API applied it, so nothing here restates the configuration.
+      return { game, ...range, available: 0, minPlayed: 0, rule: recordedRule(data), players: [] };
+    case "rounds":
+      return { game, ...range, results: 0 };
+    case "records":
+      return { game, ...range, topResults: [], biggestMargins: [] };
+    case "players":
+      throw new ApiError(404, "player_not_found");
+    default:
+      throw new ApiError(404, "not_recorded_in_preview");
+  }
+}
