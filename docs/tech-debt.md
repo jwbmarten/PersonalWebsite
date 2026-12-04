@@ -45,7 +45,7 @@ Items tied to the site redesign (Phase 5/6 below) are deferred with it (2026-12-
 | Tailwind 4.0.12: some classes generate no CSS | `text-shadow-*` (Tailwind 4.1+), `prose`/`prose-invert` (no typography plugin), `text-md`, `shadow-inset-*`, `font-paragraph`, `text-skin-base`, `r-4` | Resolve during the redesign (Phase 5/6); a Tailwind upgrade is decision 10. |
 | Duplicate polling | `ServerStatusCard` and `ServerPingCard` each poll every 30 s; `/status` adds 3 more fetches every 30 s | Consolidate during the `/status` and Home redesign, without changing the visible behavior. |
 | No `prefers-reduced-motion` handling | Motion fades, marquee, nav animations | Required by the new design system (Phase 5/6). |
-| Single 1.1 MB JS bundle | No route-level code splitting; Recharts ships on every page | Route `lazy()` for chart pages (Phase 5 prep, decision 10). |
+| Single 1.1 MB JS bundle | `/memorycard` is split into its own chunk (D41), but Recharts still ships in the main bundle for `/stats` and `/status` | Route `lazy()` for those pages too (decision 10). |
 | Touch devices get no chart tooltips | `MetricChart`/`SiteStats` set `pointerEvents: none` on coarse pointers (the scroll fix) | Keep the scroll fix. Consider tap-friendly alternatives during the redesign. |
 | Limited frontend tests | Pure helpers are tested with Node's built-in runner (`npm test`, no dependencies). There are no component or browser tests. | Vitest or Testing Library only if approved (decision 10). The screenshot and smoke scripts cover integration. |
 | Invisible Home nav still intercepts clicks | `Home.tsx`: the nav fades to opacity 0 but stays fixed at `z-50` | Fix in the shell redesign (Phase 6). |
@@ -64,6 +64,9 @@ Items tied to the site redesign (Phase 5/6 below) are deferred with it (2026-12-
 | Pre-existing lint problems (12 errors, 2 warnings) | Listed in [`baseline.md`](baseline.md). Fix opportunistically when touching those files; don't add new ones. |
 | `esbuild` postinstall not run by npm 11 (`allowScripts` warning) | Builds work. If it ever breaks, review it with `npm install-scripts ls`. |
 | Production `client/dist` may still contain old `*:Zone.Identifier` files from earlier deploys | Check, and optionally remove by hand, during a deploy; the deploy script never deletes remote files. |
+| Dev-only React warning from `NavSocials` | `NavSocials.tsx` passes a stray boolean `shadow-xl` attribute to two `motion.img` elements; React warns in `npm run dev` on every page (production builds don't log it). The Memorycard preview capture reports it separately instead of counting it. Fix by removing the attribute (or moving it into `className`) when the nav is next touched. |
+| Memorycard preview fixtures are 1.7 MB | Development only (a lazy chunk the production build never contains, checked by `check-memorycard-build.mjs`), but they make diffs to `fixtures.json` large. If they grow, trim the per-player history requests or gzip them. |
+| Memorycard calendars mostly empty | The player calendars span 365 days, so a league younger than a year (like the preview's) fills only their right edge. Consider starting them at the player's first result once real data exists. |
 | Hard-coded Raspberry Pi spec card | `/status` hard-codes the model and specs, and the image alt says "Raspberry Pi 4" while the card says Pi 5. |
 
 ## D. Resolved

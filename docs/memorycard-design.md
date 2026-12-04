@@ -408,11 +408,13 @@ The API is served by Spring at `/games/**` with `Cache-Control: no-store` (as bu
 | `GET /games/{slug}/players/{publicSlug}/history?from=&to=` | Time series and rolling averages |
 | `GET /games/{slug}/rounds?from=&to=` | MapTap per-round statistics; GeoHistory symbol distributions |
 
+A board as built (from the synthetic preview fixtures; invented player):
+
 ```json
-{"game":"maptap","puzzleKey":"2026-03-03","puzzleDate":"2026-03-03","participants":3,"competitive":true,
- "groupAverage":803.3,"winningMargin":12,
- "entries":[{"rank":1,"player":{"slug":"falcon","name":"Falcon"},"winner":true,"score":833,
-             "rounds":[{"score":95,"emoji":"🏅"}, "…"]}]}
+{"game":"maptap","puzzleKey":"2026-11-20","puzzleDate":"2026-11-20","participants":4,"competitive":true,
+ "winningMargin":0,"group":{"average":873.0,"median":903.0},
+ "entries":[{"rank":1,"player":{"slug":"falcon","name":"Falcon"},"winner":true,"score":949,"maxScore":1000,
+             "details":{"rounds":[{"emoji":"🔥","score":95}, "…"]}}]}
 ```
 
 ### 9.1 As built (Milestone 2, 2026-12-03)
@@ -433,6 +435,17 @@ The API is served by Spring at `/games/**` with `Cache-Control: no-store` (as bu
 | `GET /games/{game}/players/{slug}/history?from&to` | The player's series and a rolling 7-result average |
 | `GET /games/{game}/rounds?from&to` | MapTap per-round averages, perfect rounds and weighted loss (overall and per player); GeoHistory symbol and tier distributions (overall and per round); Tradle's distribution |
 
+- **Added in Milestone 3 (2026-12-04, read-only, no migration; for the dashboard):**
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /games/players` | `{players: [{player, games: [{game, played, firstPuzzleDate, lastPuzzleDate}]}]}`: public players with at least one counted result, ordered like every other list (E1) |
+| `GET /games/{game}/rounds?from&to&player=` | With `player`, the same breakdown restricted to that public player's results (E2). `PlayerRounds` now carries `perfect[5]` and `averageWeightedLoss[5]` beside `averages[5]` (E3, additive) |
+| `GET /games/{game}/records?from&to&player=` | `{game, from, to, player?, topResults[≤5], biggestMargins[≤5]}`. A top result is `{player, puzzleKey, puzzleDate, value fields, rank, participants, winner}`, best first, then most recent; failures never count. A margin is `{puzzleKey, puzzleDate, winner, margin, participants}` for outright wins (margin > 0), largest first, then most recent (E4) |
+
+  With `player`, every puzzle is ranked among **all public players first**, and only then filtered to that player: a personal best shows its real rank and participant count, and a "biggest win" is a margin over the rest of the public field. An unknown or hidden `player` gets the usual 404 `player_not_found`; a blank one a 400 `invalid_parameter`.
+
+  Example (synthetic): `{"topResults":[{"player":{"slug":"falcon","name":"Falcon"},"puzzleKey":"2026-11-12","puzzleDate":"2026-11-12","score":967,"maxScore":1000,"rank":1,"participants":4,"winner":true}],"biggestMargins":[{"puzzleKey":"2026-11-12","puzzleDate":"2026-11-12","winner":{"slug":"falcon","name":"Falcon"},"margin":152,"participants":4}]}`.
 - **Ranges:** both `from` and `to`, or neither (all time). Dates are strict `YYYY-MM-DD`; `from ≤ to`; an explicit range spans at most 366 days.
 - **Errors:** `{error, message}` with fixed text that never echoes the input: 400 `invalid_date`, `invalid_range` or `invalid_parameter`; one 404 `player_not_found` for both an unknown and a hidden slug; 404 `game_not_found`, `puzzle_not_found`; 503 when the database is down.
 - **Internal counterparts** (population ALL, token-guarded, §8): `GET /internal/memorycard/stats/{game}/leaderboard` (players by internal ID and Discord ID) and the recap data (§11.1).
@@ -714,6 +727,39 @@ These are computed over `counted_game_results` for the chosen population (D8, D1
 - threads;
 - additional games.
 
+### 14.1 As built (Milestone 3, 2026-12-04; awaiting the owner's visual review)
+
+Branch `memorycard-m3-dashboard`. Decisions D40–D46. The page follows the owner's mockup and logo: cream paper with charcoal panels, bevelled corners, condensed italic headings, dense tables and flat colour (no gradients).
+
+**Routes** (one lazy-loaded route; every view keeps its state in the URL, so links and Back work):
+
+| Route | View |
+| --- | --- |
+| `/memorycard?date=YYYY-MM-DD` | **Overview** (recap links land here; no `date` means min(New York today, the latest public puzzle)) |
+| `/memorycard/leaderboards?game&range=7d\|30d\|all\|custom&from&to&sort&dir` | **Leaderboards** |
+| `/memorycard/players`, `/memorycard/players/{slug}?game` | **Players**: directory, then a profile |
+| `/memorycard/analysis?game&range…` | **Analysis** |
+
+Invalid values fall back to defaults and are never sent to the API. A custom range is checked before fetching (from ≤ to, at most 366 days).
+
+- **Overview:** a date stepper (with a native date input), the daily winners strip (ties say "tied"; nobody wins a solo puzzle or a Tradle everyone failed), and the daily scoreboard: one row per player, a column per game, **no total**, each game ranked on its own (`#rank`), and winners marked with a trophy and screen-reader text. A row expands to that day's MapTap rounds, GeoHistory symbols and Tradle grid. Beside it are a leaderboard snapshot (game, 7d/30d/all ending today, eligible players only) and streaks "as of today". Below are performance (the group's daily average over the 30 days ending on the selected date, one game at a time; Tradle on its own reversed guesses axis), the day's MapTap round heatmap, GeoHistory tiers and symbols, and the Tradle guess distribution over the same 30 days.
+- **Leaderboards:** the backend's ranks and eligibility. Sorting only reorders rows; the rank stays visible. Unranked players are listed separately under a sentence built from the response's `rule` and `minPlayed`, never hard-coded.
+- **Players:** a directory (E1), then a profile with a player picker and game tabs:
+  - three all-time cards from the all-time leaderboard entries;
+  - a 365-day history with a 7-result rolling average;
+  - records (E4, ranked against the public field);
+  - participation and performance calendars (GitHub-style, Sunday-first weeks);
+  - MapTap rounds (E2/E3) or GeoHistory symbols (E2) or the Tradle distribution.
+- **Analysis:** per game and period: MapTap weighted loss by round, round averages and perfect rounds, and players × rounds (average, perfect or weighted loss); GeoHistory tiers overall and per round; Tradle's distribution, solve rate and average guesses; a puzzle table (participants, group average or solve rate and average guesses, winners, hardest and easiest) whose rows expand to that puzzle's board; and records.
+- **Scope tags** on every panel say what a figure covers: the selected **day**, a **period** (with its dates), **all time**, or **as of today**.
+- **Scales:** each game keeps its own (MapTap and GeoHistory 0–1,000 with MapTap rounds 0–100; Tradle `a/max` or `X/max`, fewer is better). No chart puts two games on one axis, and nothing is summed across games. The heat colours mean only "round score out of 100"; counts and losses are printed plainly.
+- **States:** every panel has its own loading skeleton, empty text and error with retry; a day without one game's board shows the others.
+- **Themes:** paper (default) and night, toggled on the page and remembered in `localStorage` (`theme`). The tokens are promotable to the whole site (D40).
+- **Accessibility:** keyboard-operable tabs, segmented controls (`aria-pressed`), sortable headers (`aria-sort`), expandable rows (`aria-expanded`); a visible focus ring; every chart has a text summary and a "Show data table" alternative; tables have captions and scoped headers; animations stop under `prefers-reduced-motion`; the text and background pairs were checked against WCAG AA (4.5:1) in both themes, and game colours other than MapTap's darker green are used only for fills and lines.
+- **Responsive:** checked at 1440, 768, 390 and 320 px. Below 640 px the scoreboard keeps all three games in view with icon-only headers (names stay for screen readers) and no per-cell rank; wide tables scroll inside their panel with a sticky player column.
+- **Development preview** (D42): `npm run dev`, then `/memorycard?preview=1` (or `empty`, `error`, `slow`, `partial`; `?preview=0` exits). It answers from fixtures recorded from the real API on a synthetic league, under a permanent banner. Production builds contain neither the fixtures nor the preview fetcher, and `scripts/check-memorycard-build.mjs` fails a build that does.
+- **Not built:** multi-player chart overlays and a player palette (D46), head-to-head, awards, annual summaries, normalized difficulty.
+
 ## 15. Testing
 
 | Layer | Where | Covers |
@@ -724,7 +770,8 @@ These are computed over `counted_game_results` for the chosen population (D8, D1
 | Backend web | `@WebMvcTest` | Token filter (401/404), validation (400/413), no Discord IDs in public JSON |
 | Backend data | Testcontainers PostgreSQL (decision 8) | R1–R8 and A1–A2, every statistics definition (ties, Tradle where everyone failed, n < 2, eligibility, streaks), population filtering, recap states, the derived Tradle date |
 | Integration | `scripts/smoke-local.sh` (extended) | `/api/internal/*` returns 404 through Caddy; public game endpoints are free of IDs; existing checks unchanged |
-| Frontend | `npm test`, `capture-screenshots.mjs` with `/memorycard` | Formatting helpers; existing pages unchanged |
+| Frontend | `npm test`, `capture-screenshots.mjs` (also `MEMORYCARD_PREVIEW=1`), `check-memorycard-build.mjs` | Ranges and timezones, URL state, formatting, transforms against the recorded fixtures (ties, solo, empty and partial days, failed Tradles); the fixtures cover every request of normal navigation; existing pages unchanged; no preview data in `dist` |
+| Preview fixtures | `MemorycardPreviewFixturesTest` (Testcontainers) | Regenerates every recorded response from the synthetic league and fails if `fixtures.json` drifts: a contract check between the API and the dashboard |
 | Discord drills | Private test server, development app | Post, edit, delete, bulk delete, several games, X/6, corrupt edit and fix, offline edits and deletes, kill during a batch, recap restart |
 
 ## 16. Local development

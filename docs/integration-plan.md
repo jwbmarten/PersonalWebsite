@@ -2,7 +2,7 @@
 
 Living roadmap for Memorycard and its `/memorycard` page on this site. (It originally also covered a site redesign, which is now deferred: see [Scope revision](#scope-revision-2026-12-03).) Read this, [`decisions.md`](decisions.md) and [`memorycard-design.md`](memorycard-design.md) at the start of every session, work only on the **current phase**, and stop at its review checkpoint. Nothing is committed, pushed, published, or deployed without the owner's explicit approval.
 
-**Current phase: Milestone 2 (Phases 4a.5 and 4b) is complete (2026-12-03); Milestone 3 (Phase 5) has not started.** Local commits only, on `memorycard-m2-stats-recaps` here (stacked on `memorycard-m1-ingestion`) and `m2-import-recaps` in Memorycard (stacked on `m1-live-bot`); nothing pushed, merged or deployed. V5 is applied to the local pwDEV only (after a verified backup and a rehearsal); pwDEV holds no Memorycard data. Milestone 1 (4a.2–4a.4) is approved and its test-server drills passed; Phase 4a.1 is complete (2026-12-03).
+**Current phase: Milestone 3 (Phase 5, the `/memorycard` dashboard) is implemented and awaiting the owner's visual review (2026-12-04); it is not yet complete.** Local commits only, on `memorycard-m3-dashboard` here (stacked on `memorycard-m2-stats-recaps`, itself on `memorycard-m1-ingestion`) and `m2-import-recaps` in Memorycard (stacked on `m1-live-bot`; unchanged by Milestone 3); nothing pushed, merged or deployed. Milestone 2 (Phases 4a.5 and 4b) is complete (2026-12-03). V5 is applied to the local pwDEV only (after a verified backup and a rehearsal); pwDEV holds no Memorycard data. Milestone 1 (4a.2–4a.4) is approved and its test-server drills passed; Phase 4a.1 is complete (2026-12-03).
 - **Phase 0:** complete and merged into `trunk` on 2026-12-02.
 - **Phase 1:** approved with amendments on 2026-12-02; its documentation is final.
 - **Phases 2, 3a and 3b:** complete on 2026-12-02, in the private Memorycard repository. The parsers needed no change after the real-history dry run (summary under Phase 3 below; details in [`decisions.md`](decisions.md)).
@@ -24,7 +24,7 @@ Living roadmap for Memorycard and its `/memorycard` page on this site. (It origi
 | 4a.4 Checkpoints, retries, catch-up, recovery | **Implemented and verified** 2026-12-03 (Milestone 1, approved); test-server drills passed |
 | 4a.5 Local integration test and import rehearsal | **Complete** 2026-12-03: synthetic e2e rehearsal, then the real legacy rehearsal into the disposable drill database (matched the dry run; idempotent); access revoked again |
 | 4b Statistics API and daily recaps | **Complete** 2026-12-03: recap drills passed on the test server, the owner's statistics spot check passed, eligibility set (D39), V5 applied to pwDEV |
-| 5 `/memorycard` dashboard (within the existing site) | Not started |
+| 5 `/memorycard` dashboard (within the existing site) | **Implemented** 2026-12-04 (Milestone 3); awaiting the owner's visual review; not deployed |
 | 6 Site redesign | **Deferred** indefinitely; not a Memorycard dependency |
 | 7 Full local system test and release prep | Not started |
 | 8 Production deployment | Not started (explicit approval per step) |
@@ -362,6 +362,17 @@ A polished page integrated into the **existing** site design. Design tokens and 
 - Works at 1440, 390, and 320 px.
 - Works on an empty dataset and on the rehearsal dataset.
 - Old pages are unchanged.
+
+#### Milestone 3 as built (Phase 5, 2026-12-04; awaiting the owner's visual review)
+- **Scope** (approved 2026-12-03 with the owner's refinements; decisions D40–D46): the four-view dashboard ([`memorycard-design.md`](memorycard-design.md) §14.1) following the owner's mockup and logo; the scoped paper/night theme with promotable tokens; four read-only API additions (§9.1); the development preview recorded from the real API; no migration; Memorycard unchanged.
+- **Commits** on `memorycard-m3-dashboard`: the API additions and their tests; the preview fixture generator and fixtures; the data layer and preview; the dashboard; the smoke, screenshot and build-guard scripts; a night-theme contrast fix; these docs.
+- **Verified locally (2026-12-04):**
+  - `./mvnw test` (full suite, Testcontainers), including the fixture drift check; client `npm run build`, `npm test` (27 tests), `npm run lint` (exactly the baseline's 14 problems), `scripts/check-memorycard-build.mjs` (no preview data in `dist`);
+  - the local `site_api` rebuilt with the API additions (Flyway still V5, no data inserted; the previous image remains tagged `personalwebsite-site_api:m2-eligibility`); `scripts/smoke-local.sh`, now with the games endpoints (shape, no IDs, 400/404) and the `/memorycard` routes; `scripts/check-caddy-internal-block.sh`;
+  - `capture-screenshots.mjs` against the built site: existing pages unchanged apart from the new navigation link, AnalyticsPing on every page, no console errors, and `/memorycard` showing its empty states on the real (empty) API;
+  - the preview captures at 1440, 768, 390 and 320 px in both themes (overview, a tie day, leaderboards, players, a profile, analysis per game, empty and error states): no page wider than the viewport, no console errors besides a pre-existing dev-only React warning from `NavSocials`;
+  - keyboard and focus (tabs, controls, sortable headers, expandable rows, theme toggle), chart data tables, reduced motion, and contrast of the text pairs in both themes (a night-theme shortfall was found and fixed).
+- **Not yet done:** the owner's visual review; a check on the rehearsal dataset (pwDEV has no game data, and synthetic or real results are not to be inserted there; the preview is the stand-in); Phase 5's categorical player palette (deferred, D46).
 
 ### Phase 6: Site redesign, page by page (deferred indefinitely, 2026-12-03)
 Not a Memorycard dependency or deliverable. Kept for reference; not scheduled.

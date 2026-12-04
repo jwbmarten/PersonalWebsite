@@ -6,8 +6,8 @@ Personal portfolio and recommendation/analytics site, hosted on a Raspberry Pi v
 
 | Path | Purpose |
 | --- | --- |
-| `client/` | React/Vite frontend. `npm run build` writes `client/dist`, which Caddy serves. |
-| `services/api/` | Spring Boot API (Maven wrapper, `Dockerfile`). Flyway migrations in `src/main/resources/db/migration/`. V4 adds the Memorycard games schema; its JDBC persistence layer is in `model.games` and `repo.games`. The token-protected internal Memorycard API is in `memorycard` (`/internal/memorycard/**`, never served through Caddy; disabled unless `MEMORYCARD_INGEST_TOKEN` is set). No public games endpoints yet. |
+| `client/` | React/Vite frontend. `npm run build` writes `client/dist`, which Caddy serves. Routes: `/`, `/stats`, `/status`, `/projects`, and the lazy-loaded Memorycard dashboard `/memorycard/*` (`components/pages/Memorycard.tsx`, `components/memorycard/`, `lib/memorycard/`). |
+| `services/api/` | Spring Boot API (Maven wrapper, `Dockerfile`). Flyway migrations in `src/main/resources/db/migration/`. V4 adds the Memorycard games schema; its JDBC persistence layer is in `model.games` and `repo.games`. The token-protected internal Memorycard API is in `memorycard` (`/internal/memorycard/**`, never served through Caddy; disabled unless `MEMORYCARD_INGEST_TOKEN` is set). The public, read-only games API (`/games/**`, public players only) is in `gamestats`. |
 | `caddy/Caddyfile` | Serves `/srv` (= `client/dist`) as a SPA; `handle_path /api/*` strips `/api` and proxies to `site_api:8080`. |
 | `docker-compose.yml` | Base services: `caddy`, `site_api`, `postgres`. |
 | `docker-compose.override.yml` | Local development only (loaded automatically by plain `docker compose`). Publishes Postgres on 5432. |
@@ -45,6 +45,8 @@ code .
 
 In a second terminal: `cd ~/dev/PersonalWebsite/client && npm run dev`. Open http://localhost:5173 for Vite hot reload, or http://localhost:8088 for the built site via Caddy. Vite proxies `/api` to Caddy, which strips the prefix before routing to Spring Boot, so Spring controllers map `/ping`, not `/api/ping`. After changing Java, use `docker compose up -d --build site_api` from the repository root. Rebuild `client/dist` using `(cd client && npm run build)` to refresh the Caddy-served frontend. Stop Vite with Ctrl+C and containers with `docker compose stop`. This preserves the local database volume.
 
+**Memorycard dashboard preview.** pwDEV holds no game results, so http://localhost:5173/memorycard shows its empty states. To review it populated, open http://localhost:5173/memorycard?preview=1 under `npm run dev`: a synthetic league (invented players, recorded from the real API by `MemorycardPreviewFixturesTest`) under a permanent "Preview · Synthetic data" banner. `?preview=empty|error|slow|partial` forces each state and `?preview=0` exits. The preview exists only in the dev server; production builds ignore `?preview` and contain no fixtures. After changing the public games API, regenerate the fixtures with `(cd services/api && ./mvnw test -Dtest=MemorycardPreviewFixturesTest -Dmemorycard.preview.write=true)`; without the flag the test fails if they drift.
+
 Checks:
 
 ```bash
@@ -52,14 +54,18 @@ Checks:
 (cd client && npm run lint)         # may report existing issues
 curl -i http://localhost:8088/api/ping
 curl -s http://localhost:8088/api/actuator/health   # {"status":"UP"} once Spring and the DB are ready
-(cd client && npm test)             # date/time helper tests; Node's built-in runner (Node 22.18+ runs TypeScript directly)
-bash scripts/smoke-local.sh         # public API endpoints, input validation (no 500s), SPA routes; asserts stats never return IPs
+(cd client && npm test)             # date/time and Memorycard helper tests; Node's built-in runner (Node 22.18+ runs TypeScript directly)
+bash scripts/smoke-local.sh         # public API endpoints (including /api/games), input validation (no 500s), SPA routes;
+                                    # asserts stats never return IPs and games responses never contain Discord IDs
+node scripts/check-memorycard-build.mjs  # after npm run build: fails if client/dist contains Memorycard preview data
 bash scripts/smoke-local.sh --track # also POSTs one /api/track row (refuses non-localhost URLs)
 
 # Screenshots (viewport + full page at 1440/390/320 px) into the gitignored .baseline/screenshots,
 # plus console-error and AnalyticsPing checks. Uses a local headless Chrome: set CHROME_PATH,
 # or it finds a Playwright headless shell under ~/.cache/ms-playwright. Writes local /api/track rows.
 node scripts/capture-screenshots.mjs
+# The Memorycard synthetic preview (Vite dev server only), both themes, four widths; ONLY=<regex> limits a run:
+BASE_URL=http://localhost:5173 MEMORYCARD_PREVIEW=1 node scripts/capture-screenshots.mjs .baseline/screenshots/memorycard
 
 # Web-layer controller tests (@WebMvcTest) need no database and no Docker:
 (cd services/api && ./mvnw test -Dtest='*ControllerTest')

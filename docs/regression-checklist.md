@@ -10,16 +10,19 @@ docker compose up -d --build                  # or just site_api after Java chan
                                               # That needs explicit authorization and a verified backup first (README).
 (cd client && npm run build)                  # run these three separately, so lint's baseline
 (cd client && npm run lint)                   # failure (exit 1) can't stop the tests; lint: exactly the baseline's 14
-(cd client && npm test)                       # date/time helper tests (Node's built-in runner)
+(cd client && npm test)                       # date/time and Memorycard helper tests (Node's built-in runner)
+node scripts/check-memorycard-build.mjs       # after the build: no Memorycard preview data in client/dist
 (cd services/api && ./mvnw test -Dtest='*ControllerTest')   # web-layer tests; no database or Docker needed
 (cd services/api && ./mvnw test)                            # full suite; needs Docker (Testcontainers PostgreSQL, never pwDEV)
-bash scripts/smoke-local.sh                   # API endpoints, input validation, SPA routes, no IPs in stats
-node scripts/capture-screenshots.mjs          # screenshots, console errors, AnalyticsPing
+bash scripts/smoke-local.sh                   # API endpoints (incl. /api/games), input validation, SPA routes, no IPs or Discord IDs
+node scripts/capture-screenshots.mjs          # screenshots, console errors, AnalyticsPing (incl. /memorycard on the real API)
+# With `npm run dev` running: the Memorycard synthetic preview, both themes, 1440/768/390/320 px
+BASE_URL=http://localhost:5173 MEMORYCARD_PREVIEW=1 node scripts/capture-screenshots.mjs .baseline/screenshots/memorycard
 ```
 
 For visual changes, keep the previous `.baseline/screenshots/` by copying the folder first. Then compare the before and after images at 1440, 390 and 320 px.
 
-`bash scripts/smoke-local.sh` alone writes no analytics. `--track` writes 2 local `page_views` rows, and the screenshot script writes one per page load (11 in total).
+`bash scripts/smoke-local.sh` alone writes no analytics. `--track` writes 2 local `page_views` rows, and the screenshot script writes one per page load (23 against the built site, Memorycard pages included; 52 for a full preview run, which goes through the Vite proxy to the same local API).
 
 ### Database (after a migration; read-only)
 
@@ -57,8 +60,20 @@ Run these in a real browser at http://localhost:8088 (the built site) or http://
 - [ ] The server status and latency cards behave as on `/status`.
 - [ ] Section fade-ins play on scroll, and the nav fades out after the hero.
 
+### `/memorycard` (dashboard)
+Review populated views on the development preview (`npm run dev`, then http://localhost:5173/memorycard?preview=1) and empty states on the real API (http://localhost:8088/memorycard while pwDEV has no game data).
+- [ ] The "Preview · Synthetic data" banner shows whenever the preview is on; `?preview=0` leaves it. The built site (8088) ignores `?preview` and shows real (empty) data.
+- [ ] Overview: the stepper moves a day at a time and stops at the latest date; `?date=2026-11-20` (preview) opens that day with a MapTap tie (both players win, "tied"); a recap link `/memorycard?date=YYYY-MM-DD` opens that date. The scoreboard has one column per game and no total; a row expands with its rounds, symbols and grid.
+- [ ] Leaderboards: 7d, 30d, all-time and a custom range (an invalid or longer-than-366-day range is refused before any request); sorting keeps the rank column; unranked players are listed separately with the rule from the API; names open profiles. Reloading keeps game, range and sort.
+- [ ] Players: the directory lists public players only; a profile switches player and game; the calendars and history cover the last 365 days; an unknown slug shows "Player not found".
+- [ ] Analysis: each game's panels; puzzle rows expand to their board; hardest and easiest are marked.
+- [ ] `?preview=empty`, `error` (Retry), `slow` (skeletons) and `partial` behave as described in the banner.
+- [ ] The paper/night toggle switches and persists across reloads; text stays legible in both. Other pages are unaffected by the choice.
+- [ ] Keyboard only: tabs, segmented controls, sort headers, row expanders, "Show data table" and the theme toggle are reachable with a visible focus ring. With reduced motion, charts don't animate.
+- [ ] 1440, 768, 390 and 320 px: no horizontal page overflow; the scoreboard shows all three games at 320 px; wide tables scroll inside their panel.
+
 ### Navigation and responsive behavior
-- [ ] On desktop, the nav links go to Home, RPi Metrics and Site Analytics, and the GitHub and LinkedIn links open.
+- [ ] On desktop, the nav links go to Home, RPi Metrics, Site Analytics and Memorycard, and the GitHub and LinkedIn links open. The mobile menu lists the same pages.
 - [ ] On mobile (390 px), the hamburger opens the menu. Escape and a backdrop click close it, and focus returns to the hamburger.
 - [ ] Touch-emulated scrolling (DevTools device mode) over a chart scrolls the page rather than getting stuck. This is the `pointer: coarse` fix; tooltips are disabled on touch, which is pre-existing behavior.
 - [ ] There is no horizontal overflow at 320 px on any page.
