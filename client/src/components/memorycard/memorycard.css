@@ -1856,6 +1856,60 @@
     }
   }
 
+  /* GeoHistory players by round: the tier key sits where MapTap's metric switch does, and each
+     cell holds the player's tier mix for the round as a small 100% bar (shares in its tooltip,
+     screen reader text and the data table). Cells share the heatmap's rhythm and dividers. */
+  .mc-metric--key {
+    padding-bottom: 0.35rem;
+  }
+  .mc-metric--key .mc-tierkey {
+    margin: 0;
+  }
+  .mc-heat.mc-geopbr td.mc-geopbr__cell {
+    min-width: 4.4rem;
+    padding: 0.45rem 0.4rem;
+    border-left: 2px solid var(--surface-raised);
+    vertical-align: middle;
+  }
+  .mc-root[data-theme="night"] .mc-heat.mc-geopbr td.mc-geopbr__cell {
+    border-left-color: var(--surface-panel);
+  }
+  .mc-ministack {
+    display: flex;
+    height: 1.6rem;
+    border: 2px solid var(--color-charcoal-950);
+    background: var(--surface-sunken);
+    overflow: hidden;
+  }
+  .mc-ministack > span {
+    min-width: 0;
+  }
+  .mc-ministack > span + span {
+    box-shadow: inset 1px 0 0 rgb(21 21 21 / 0.45);
+  }
+  .mc-geopbr__foot {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.1rem 1rem 0.75rem;
+  }
+  .mc-geopbr__data {
+    padding: 0 0.5rem 0.75rem;
+  }
+  @media (max-width: 639px) {
+    .mc-heat.mc-geopbr td.mc-geopbr__cell {
+      min-width: 0;
+      padding-inline: 0.18rem;
+      border-left-width: 1px;
+    }
+    .mc-ministack {
+      height: 1.35rem;
+      border-width: 1.5px;
+    }
+    .mc-geopbr__foot {
+      padding-inline: 0.75rem;
+    }
+  }
+
   /* A chart's axis title, above the plot. */
   .mc-axis-title {
     font-size: 0.8rem;

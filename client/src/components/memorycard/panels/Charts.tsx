@@ -17,9 +17,11 @@ import {
   type TooltipContentProps,
 } from "recharts";
 import { formatDecimal, formatInteger, formatPercent, formatShortDate } from "../../../lib/memorycard/format";
-import { GAME_SLUGS, GAMES, GEO_TIER_NAMES, GEO_TIER_SYMBOLS, GEO_TIERS, MAPTAP_WEIGHTS, TRADLE_X_RULE, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
+import { GAME_SLUGS, GAMES, GEO_TIER_NAMES, GEO_TIER_SYMBOLS, MAPTAP_WEIGHTS, TRADLE_X_RULE, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
 import {
   combinedPerformance,
+  geoRoundMix,
+  geoTiersShown,
   historySeries,
   performanceByDay,
   shares,
@@ -335,7 +337,7 @@ function tierInk(tier: string): string | undefined {
 }
 
 /** A tier's name and band with its flat symbol, e.g. "🟢 Great 90–100". */
-function TierName({ tier }: { tier: string }): JSX.Element {
+export function TierName({ tier }: { tier: string }): JSX.Element {
   const info = GEO_TIER_NAMES[tier] ?? { name: tier };
   return (
     <span className="mc-tiername">
@@ -422,6 +424,20 @@ function segmentLabel(share: number): string {
   return share >= 6 ? `${Math.round(share)}%` : "";
 }
 
+/** The tier colours' key: swatch, flat symbol, name and band. */
+export function TierKey({ tiers }: { tiers: readonly string[] }): JSX.Element {
+  return (
+    <ul className="mc-tierkey" aria-label="Tiers">
+      {tiers.map((t) => (
+        <li key={t}>
+          <span className="mc-swatch" style={{ background: `var(--mc-tier-${t})` }} aria-hidden="true" />
+          <TierName tier={t} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Round performance: one 100% bar per round, split by tier, with a compact legend. Exact shares
  * and counts are in each segment's tooltip and in the data table; unrecognised symbols are
@@ -429,20 +445,8 @@ function segmentLabel(share: number): string {
  */
 export function GeoRoundBars({ rounds }: { rounds: RoundSymbols[] }): JSX.Element {
   const ordered = [...rounds].sort((a, b) => a.round - b.round);
-  const present = new Set(ordered.flatMap((r) => r.tiers.filter((t) => t.count > 0).map((t) => t.key)));
-  const tiers = GEO_TIERS.filter((t) => t !== "unknown" || present.has("unknown"));
-  const data = ordered.map((r) => {
-    const total = r.tiers.reduce((sum, t) => sum + t.count, 0);
-    return {
-      round: r.round,
-      total,
-      odd: unrecognisedGeoSymbols(r.symbols),
-      cells: tiers.map((tier) => {
-        const count = r.tiers.find((t) => t.key === tier)?.count ?? 0;
-        return { tier, count, share: total ? (count * 100) / total : 0 };
-      }),
-    };
-  });
+  const tiers = geoTiersShown(ordered);
+  const data = ordered.map((r) => geoRoundMix(r, tiers));
   const anyOdd = data.some((r) => r.odd.length > 0);
   const name = (tier: string) => GEO_TIER_NAMES[tier]?.name ?? tier;
   const summary = `GeoHistory rounds by tier: ${data
@@ -452,16 +456,7 @@ export function GeoRoundBars({ rounds }: { rounds: RoundSymbols[] }): JSX.Elemen
     <ChartFrame
       height={null}
       summary={summary}
-      header={
-        <ul className="mc-tierkey" aria-label="Tiers">
-          {tiers.map((t) => (
-            <li key={t}>
-              <span className="mc-swatch" style={{ background: `var(--mc-tier-${t})` }} aria-hidden="true" />
-              <TierName tier={t} />
-            </li>
-          ))}
-        </ul>
-      }
+      header={<TierKey tiers={tiers} />}
       table={
         <div className="mc-table-wrap">
           <table className="mc-table mc-table--compact">

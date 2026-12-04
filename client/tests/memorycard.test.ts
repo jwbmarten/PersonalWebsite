@@ -27,7 +27,9 @@ import {
   collectionStart,
   combinedPerformance,
   geoHistoryDayHeatmap,
+  geoRoundMix,
   geoRoundTiers,
+  geoTiersShown,
   unrecognisedGeoSymbols,
   performanceByDay,
   performanceLevel,
@@ -370,6 +372,33 @@ describe("Memorycard transforms", () => {
     for (let i = 0; i < 5; i++) {
       assert.equal(fromFixture[0].cells[i].total, b.results);
       assert.ok(Math.abs(fromFixture.reduce((sum, r) => sum + (r.cells[i].share ?? 0), 0) - 100) < 1e-9);
+    }
+  });
+
+  it("mixes each player's GeoHistory rounds from counts, matching the period's per-player breakdown", () => {
+    const round = { round: 3, symbols: [{ key: "🟡", count: 3 }, { key: "🟣", count: 1 }],
+      tiers: [{ key: "ballpark", count: 3 }, { key: "unknown", count: 1 }] };
+    assert.deepEqual(geoTiersShown([round]), ["perfect", "great", "ballpark", "off", "zero", "unknown"]);
+    assert.deepEqual(geoTiersShown([{ round: 1, symbols: [], tiers: [{ key: "unknown", count: 0 }] }]),
+      ["perfect", "great", "ballpark", "off", "zero"]);
+    const mix = geoRoundMix(round, geoTiersShown([round]));
+    assert.equal(mix.total, 4);
+    assert.deepEqual(mix.cells.filter((c) => c.count > 0).map((c) => [c.tier, c.share]), [["ballpark", 75], ["unknown", 25]]);
+    assert.deepEqual(mix.odd, [{ key: "🟣", count: 1 }]);
+    assert.deepEqual(geoRoundMix({ round: 1, symbols: [], tiers: [] }, ["great"]).cells, [{ tier: "great", count: 0, share: 0 }]);
+
+    // Every public player's rounds over 30 days: shares total 100% and counts total their results.
+    const b = fixture<Breakdown>(paths.rounds("geohistory", { from: "2026-11-04", to: "2026-12-03" }));
+    const players = b.geohistory!.players;
+    assert.ok(players.length > 1);
+    assert.equal(players.reduce((sum, p) => sum + p.results, 0), b.results);
+    for (const p of players) {
+      assert.equal(p.rounds.length, 5);
+      for (const r of p.rounds) {
+        const m = geoRoundMix(r, geoTiersShown(p.rounds));
+        assert.equal(m.total, p.results);
+        assert.ok(Math.abs(m.cells.reduce((sum, c) => sum + c.share, 0) - 100) < 1e-9);
+      }
     }
   });
 

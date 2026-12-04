@@ -1,12 +1,14 @@
 // Round tables. MapTap: only averages out of 100 get the heat colours (the Overview heatmap's
 // fixed bands), counts and weighted losses are printed plainly, so the colour scale always means
 // "round score out of 100". GeoHistory: shares of each tier per round, tinted in the tier's colour.
-import { useState, type CSSProperties, type JSX } from "react";
-import { formatDecimal, formatInteger } from "../../../lib/memorycard/format";
+import { Fragment, useId, useState, type CSSProperties, type JSX } from "react";
+import { Link } from "react-router-dom";
+import { formatDecimal, formatInteger, formatPercent } from "../../../lib/memorycard/format";
 import { GEO_TIER_LABELS, GEO_TIER_NAMES, GEO_TIER_SYMBOLS, MAPTAP_WEIGHTS } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
-import { geoRoundTiers, type GeoTierRoundCell } from "../../../lib/memorycard/transform";
-import type { PlayerRounds, RoundSymbols } from "../../../lib/memorycard/types";
+import { geoRoundMix, geoRoundTiers, geoTiersShown, type GeoRoundMix, type GeoTierRoundCell } from "../../../lib/memorycard/transform";
+import type { PlayerRounds, PlayerRoundSymbols, RoundSymbols } from "../../../lib/memorycard/types";
+import { TierKey } from "./Charts";
 import { GeoSymbol } from "../ui/GeoSymbol";
 import { Heatmap } from "../ui/Heatmap";
 import { heatStep } from "../ui/heat";
@@ -63,6 +65,125 @@ export function PlayersRoundsMatrix({ players }: { players: PlayerRounds[] }): J
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+/** "Great 35% (8 of 23)" for each tier a round holds. */
+function mixText(mix: GeoRoundMix): string {
+  return mix.cells
+    .filter((c) => c.count > 0)
+    .map((c) => `${GEO_TIER_NAMES[c.tier]?.name ?? c.tier} ${formatPercent(c.share)} (${formatInteger(c.count)} of ${formatInteger(mix.total)})`)
+    .join(" · ");
+}
+
+/**
+ * GeoHistory players × rounds (Analysis): each cell is the player's tier mix for that round as a
+ * small 100% bar in the tier colours. Shares and counts are in each cell's tooltip, its screen
+ * reader text and the data table; the symbols carry tiers, not scores, so none are shown.
+ */
+export function GeoPlayersRounds({ players }: { players: PlayerRoundSymbols[] }): JSX.Element {
+  const [showTable, setShowTable] = useState(false);
+  const tableId = useId();
+  const tiers = geoTiersShown(players.flatMap((p) => p.rounds));
+  const rows = players.map((p) => ({
+    player: p.player,
+    results: p.results,
+    rounds: [...p.rounds].sort((a, b) => a.round - b.round).map((r) => geoRoundMix(r, tiers)),
+  }));
+  const roundCount = Math.max(5, ...rows.map((r) => r.rounds.length));
+  const roundNumbers = Array.from({ length: roundCount }, (_, i) => i + 1);
+  const anyOdd = rows.some((r) => r.rounds.some((m) => m.odd.length > 0));
+  const name = (tier: string) => GEO_TIER_NAMES[tier]?.name ?? tier;
+  return (
+    <div className="mc-pbr flex flex-col gap-2">
+      <div className="mc-metric mc-metric--key">
+        <TierKey tiers={tiers} />
+      </div>
+      <div className="mc-table-wrap">
+        <table className="mc-table mc-table--compact mc-heat mc-geopbr">
+          <caption className="mc-sr-only">GeoHistory tiers by round and player, as a share of each player's results</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="mc-sticky">Player</th>
+              {roundNumbers.map((n) => (
+                <th key={n} scope="col" className="mc-center">R{n}</th>
+              ))}
+              <th scope="col" className="mc-num">Results</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.player.slug}>
+                <th scope="row" className="mc-sticky">
+                  <Link className="mc-link" to={routes.player(row.player.slug, "geohistory")}>{row.player.name}</Link>
+                </th>
+                {roundNumbers.map((n) => {
+                  const mix = row.rounds.find((m) => m.round === n);
+                  if (!mix || mix.total === 0) {
+                    return <td key={n} className="mc-geopbr__cell mc-center">–</td>;
+                  }
+                  const text = mixText(mix);
+                  return (
+                    <td key={n} className="mc-geopbr__cell" title={`${row.player.name} · R${n}: ${text}`}>
+                      <span className="mc-ministack" aria-hidden="true">
+                        {mix.cells.filter((c) => c.count > 0).map((c) => (
+                          <span key={c.tier} style={{ width: `${c.share}%`, background: `var(--mc-tier-${c.tier})` }} />
+                        ))}
+                      </span>
+                      <span className="mc-sr-only">{text}</span>
+                    </td>
+                  );
+                })}
+                <td className="mc-num font-bold">{formatInteger(row.results)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mc-geopbr__foot">
+        <button type="button" className="mc-label underline decoration-2 underline-offset-4 opacity-80 hover:opacity-100"
+          aria-expanded={showTable} aria-controls={tableId} onClick={() => setShowTable((v) => !v)}>
+          {showTable ? "Hide data table" : "Show data table"}
+        </button>
+      </div>
+      <div id={tableId} hidden={!showTable} className="mc-geopbr__data">
+        <div className="mc-table-wrap">
+          <table className="mc-table mc-table--compact mc-table--striped">
+            <caption className="mc-sr-only">GeoHistory tiers per player and round: share of the round's results (count)</caption>
+            <thead>
+              <tr>
+                <th scope="col">Player</th>
+                <th scope="col">Round</th>
+                {tiers.map((t) => (
+                  <th key={t} scope="col" className="mc-num">{name(t)}</th>
+                ))}
+                <th scope="col" className="mc-num">Results</th>
+                {anyOdd && <th scope="col">Unrecognised</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <Fragment key={row.player.slug}>
+                  {row.rounds.map((mix, i) => (
+                    <tr key={mix.round}>
+                      {i === 0 && <th scope="rowgroup" rowSpan={row.rounds.length}>{row.player.name}</th>}
+                      <th scope="row">R{mix.round}</th>
+                      {mix.cells.map((c) => (
+                        <td key={c.tier} className="mc-num">
+                          {formatPercent(mix.total ? c.share : null)} <span className="text-xs opacity-70">({formatInteger(c.count)})</span>
+                        </td>
+                      ))}
+                      <td className="mc-num">{formatInteger(mix.total)}</td>
+                      {anyOdd && <td>{mix.odd.map((o) => `${o.key} ${o.count}`).join(", ") || "–"}</td>}
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }

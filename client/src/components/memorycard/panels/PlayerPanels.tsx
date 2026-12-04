@@ -98,24 +98,28 @@ function RecordRow({ value, unit, player, date, puzzleKey, meta, game }: {
  * bests and biggest wins (Players): ruled rows and fixed, shared columns. The two lists sit side
  * by side only when each has room, and stack otherwise.
  */
-export function RecordsList({ records, game, showPlayer }: {
+export function RecordsList({ records, game, showPlayer, limit }: {
   records: Records;
   game: GameSlug;
   showPlayer: boolean;
+  /** Show only the first n of each list, in the API's order (Analysis shows three). */
+  limit?: number;
 }): JSX.Element {
   const unit = game === "tradle" ? "guesses" : "points";
+  const topResults = records.topResults.slice(0, limit);
+  const biggestMargins = records.biggestMargins.slice(0, limit);
   return (
     <div className={`mc-records mc-records--${game}${showPlayer ? " mc-records--players" : ""}`}>
       <div className="mc-records__list">
         <h3 className="mc-label m-0 mb-1">{showPlayer ? "Best results" : "Personal bests"}</h3>
-        {records.topResults.length === 0 ? (
+        {topResults.length === 0 ? (
           <p className="m-0 text-sm">{game === "tradle" ? "No solves yet." : "No results yet."}</p>
         ) : (
           <table className="mc-table mc-table--compact">
             <caption className="mc-sr-only">Best {GAMES[game].name} results</caption>
             <RecordColumns />
             <tbody>
-              {records.topResults.map((r) => (
+              {topResults.map((r) => (
                 <RecordRow key={`${r.player.slug}-${r.puzzleKey}`} value={formatResult(r)} unit={unit} game={game}
                   player={showPlayer ? r.player : undefined} date={r.puzzleDate} puzzleKey={r.puzzleKey}
                   meta={r.winner ? "Won" : `#${r.rank} of ${r.participants}`} />
@@ -126,14 +130,14 @@ export function RecordsList({ records, game, showPlayer }: {
       </div>
       <div className="mc-records__list">
         <h3 className="mc-label m-0 mb-1">{showPlayer ? "Biggest winning margins" : "Biggest wins"}</h3>
-        {records.biggestMargins.length === 0 ? (
+        {biggestMargins.length === 0 ? (
           <p className="m-0 text-sm">No outright wins yet.</p>
         ) : (
           <table className="mc-table mc-table--compact">
             <caption className="mc-sr-only">Biggest {GAMES[game].name} winning margins</caption>
             <RecordColumns />
             <tbody>
-              {records.biggestMargins.map((m) => (
+              {biggestMargins.map((m) => (
                 <RecordRow key={m.puzzleKey} value={`+${formatInteger(m.margin)}`} unit={unit} game={game}
                   player={showPlayer ? m.winner : undefined} date={m.puzzleDate} puzzleKey={m.puzzleKey}
                   meta={`${m.participants} players`} />

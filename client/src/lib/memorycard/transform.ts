@@ -465,6 +465,36 @@ export function geoRoundTiers(rounds: RoundSymbols[]): Array<{ tier: string; cel
   })).filter((row) => row.tier !== "unknown" || row.cells.some((c) => c.count > 0));
 }
 
+/** The tiers to show for some GeoHistory rounds: the five named ones, and "unknown" only if used. */
+export function geoTiersShown(rounds: RoundSymbols[]): string[] {
+  const used = rounds.some((r) => r.tiers.some((t) => t.key === "unknown" && t.count > 0));
+  return GEO_TIERS.filter((t) => t !== "unknown" || used);
+}
+
+export interface GeoRoundMix {
+  round: number;
+  /** The round's results with any tier, the shares' denominator. */
+  total: number;
+  /** One cell per shown tier, in tier order; share is a percent (0 for a round with none). */
+  cells: Array<{ tier: string; count: number; share: number }>;
+  /** Recorded symbols without a tier (counted as "unknown"). */
+  odd: Count[];
+}
+
+/** One GeoHistory round's tier mix for a 100% bar: counts and shares only, never scores. */
+export function geoRoundMix(round: RoundSymbols, tiers: readonly string[]): GeoRoundMix {
+  const total = round.tiers.reduce((sum, t) => sum + t.count, 0);
+  return {
+    round: round.round,
+    total,
+    odd: unrecognisedGeoSymbols(round.symbols),
+    cells: tiers.map((tier) => {
+      const count = round.tiers.find((t) => t.key === tier)?.count ?? 0;
+      return { tier, count, share: total ? (count * 100) / total : 0 };
+    }),
+  };
+}
+
 /** Variation selectors don't change which symbol it is. */
 function plainSymbol(symbol: string): string {
   return symbol.replace(/[\uFE0E\uFE0F]/g, "");

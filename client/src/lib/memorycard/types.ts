@@ -228,13 +228,20 @@ export interface RoundSymbols {
   tiers: Count[];
 }
 
+/** One player's GeoHistory symbol and tier counts per round, over their results in the range. */
+export interface PlayerRoundSymbols {
+  player: Player;
+  results: number;
+  rounds: RoundSymbols[];
+}
+
 export interface Breakdown {
   game: string;
   from?: string;
   to?: string;
   results: number;
   maptap?: { rounds: MapTapRound[]; players: PlayerRounds[] };
-  geohistory?: { symbols: Count[]; tiers: Count[]; rounds: RoundSymbols[] };
+  geohistory?: { symbols: Count[]; tiers: Count[]; rounds: RoundSymbols[]; players: PlayerRoundSymbols[] };
   attempts?: AttemptsStats;
 }
 

@@ -11,9 +11,9 @@ import { boardsByGame } from "../../../lib/memorycard/transform";
 import type { Board, Breakdown, Daily, GameSlug, PuzzleList, PuzzleSummary, Records } from "../../../lib/memorycard/types";
 import { parseGame, parseRange, periodLabel, withParams } from "../../../lib/memorycard/urlState";
 import { useDashboard } from "../context";
-import { GeoRoundBars, GeoTierBreakdown, MapTapRoundsChart, TradleDistribution } from "../panels/Charts";
+import { GeoRoundBars, MapTapRoundsChart, TradleDistribution } from "../panels/Charts";
 import { RecordsList } from "../panels/PlayerPanels";
-import { PlayersRoundsMatrix } from "../panels/RoundsTables";
+import { GeoPlayersRounds, PlayersRoundsMatrix } from "../panels/RoundsTables";
 import { GameNav } from "../ui/GameNav";
 import { ChartIcon, GameIcon, StarIcon, TrophyIcon } from "../ui/icons";
 import { Panel } from "../ui/Panel";
@@ -35,13 +35,13 @@ export function AnalysisView(): JSX.Element {
   const period = periodLabel(range);
   const name = GAMES[game].name;
   const noResults = <span className="block px-4">No public {name} results in this period.</span>;
-  // A new game or timeframe starts the history list afresh (ten rows, nothing open).
+  // A new game or timeframe starts the history list afresh (seven rows, nothing open).
   const listKey = `${game}|${range.range?.from ?? ""}|${range.range?.to ?? ""}`;
 
   const recordsPanel = (
     <Panel title="Records" icon={<StarIcon />} period={period} footer={RECORDS_NOTE}>
-      <Query query={records} rows={6}>
-        {(r) => <RecordsList records={r} game={game} showPlayer />}
+      <Query query={records} rows={4}>
+        {(r) => <RecordsList records={r} game={game} showPlayer limit={3} />}
       </Query>
     </Panel>
   );
@@ -76,54 +76,50 @@ export function AnalysisView(): JSX.Element {
           {/* Source order is the phone reading order; wide screens place the panels in a grid. */}
           {game === "maptap" && (
             <>
-              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-                {recordsPanel}
+              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
                 <Panel title="Players by round" icon={<GameIcon game="maptap" />} period={period} flush
                   footer="Average round scores out of 100 (coloured on the Overview heatmap's fixed bands), perfect rounds (exactly 100) or weighted points lost, per player.">
                   <Query query={breakdown} rows={6} isEmpty={(b) => !b.maptap} empty={noResults}>
                     {(b) => <PlayersRoundsMatrix players={b.maptap!.players} />}
                   </Query>
                 </Panel>
+                {recordsPanel}
               </div>
               <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-                <div className="min-w-0 xl:col-start-2 xl:row-start-1">
-                  <Panel title="Points lost by round" icon={<ChartIcon />} period={period}
-                    footer={`Weighted loss = (100 − round score) × the round's weight (×${MAPTAP_WEIGHTS.join(", ×")}), averaged over the period's results; the last two rounds count triple.`}>
-                    <Query query={breakdown} rows={6} isEmpty={(b) => !b.maptap} empty={noResults}>
-                      {(b) => (
-                        <div className="flex flex-col gap-4">
-                          <MapTapRoundsChart rounds={b.maptap!.rounds} />
-                          <RoundsSummary breakdown={b} />
-                        </div>
-                      )}
-                    </Query>
-                  </Panel>
-                </div>
-                <div className="min-w-0 xl:col-start-1 xl:row-start-1">{historyPanel}</div>
+                {historyPanel}
+                <Panel title="Points lost by round" icon={<ChartIcon />} period={period}
+                  footer={`Weighted loss = (100 − round score) × the round's weight (×${MAPTAP_WEIGHTS.join(", ×")}), averaged over the period's results; the last two rounds count triple.`}>
+                  <Query query={breakdown} rows={6} isEmpty={(b) => !b.maptap} empty={noResults}>
+                    {(b) => (
+                      <div className="flex flex-col gap-4">
+                        <MapTapRoundsChart rounds={b.maptap!.rounds} />
+                        <RoundsSummary breakdown={b} />
+                      </div>
+                    )}
+                  </Query>
+                </Panel>
               </div>
             </>
           )}
           {game === "geohistory" && (
             <>
-              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+                <Panel title="Players by round" icon={<GameIcon game="geohistory" />} period={period} flush
+                  footer="Each player's results per round by tier, from the symbol shared for it. Hover or open the data table for exact shares and counts; shares don't include round scores, so none are shown.">
+                  <Query query={breakdown} rows={6} isEmpty={(b) => !b.geohistory} empty={noResults}>
+                    {(b) => <GeoPlayersRounds players={b.geohistory!.players} />}
+                  </Query>
+                </Panel>
                 {recordsPanel}
+              </div>
+              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+                {historyPanel}
                 <Panel title="Round performance" icon={<ChartIcon />} period={period}
                   footer="Each round's results by tier, from the symbol shared for it. Shares don't include round scores, so none are shown.">
                   <Query query={breakdown} rows={6} isEmpty={(b) => !b.geohistory} empty={noResults}>
                     {(b) => <GeoRoundBars rounds={b.geohistory!.rounds} />}
                   </Query>
                 </Panel>
-              </div>
-              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-                <div className="min-w-0 xl:col-start-2 xl:row-start-1">
-                  <Panel title="Overall round performance" icon={<GameIcon game="geohistory" />} period={period}
-                    footer="Every round played in the period, by tier.">
-                    <Query query={breakdown} rows={6} isEmpty={(b) => !b.geohistory} empty={noResults}>
-                      {(b) => <GeoTierBreakdown tiers={b.geohistory!.tiers} symbols={b.geohistory!.symbols} />}
-                    </Query>
-                  </Panel>
-                </div>
-                <div className="min-w-0 xl:col-start-1 xl:row-start-1">{historyPanel}</div>
               </div>
             </>
           )}
@@ -192,7 +188,7 @@ function RoundsSummary({ breakdown }: { breakdown: Breakdown }): JSX.Element {
 }
 
 /** How many puzzles the history shows at first, and adds per "Show more". */
-const HISTORY_PAGE = 10;
+const HISTORY_PAGE = 7;
 
 /** A chevron that turns down when its row is open. */
 function Chevron(): JSX.Element {
@@ -211,7 +207,7 @@ function Difficulty({ hard, easy, rated }: { hard: boolean; easy: boolean; rated
 }
 
 /**
- * The period's puzzles, most recent first: ten at first, then ten more per "Show more" until
+ * The period's puzzles, most recent first: seven at first, then seven more per "Show more" until
  * all are shown (nothing in the period is left out). Rows open to that puzzle's board; open rows
  * stay open while more are shown.
  */
