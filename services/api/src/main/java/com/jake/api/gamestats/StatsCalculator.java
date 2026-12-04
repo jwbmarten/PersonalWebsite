@@ -409,7 +409,7 @@ public final class StatsCalculator<P> {
 
     public Stats.Breakdown<P> breakdown(List<StatsRow<P>> rows, LocalDate from, LocalDate to) {
         Stats.MapTapRounds<P> maptap = null;
-        Stats.GeoHistorySymbols geohistory = null;
+        Stats.GeoHistorySymbols<P> geohistory = null;
         Stats.AttemptsStats attempts = null;
         if (!rows.isEmpty()) {
             if ("maptap".equals(game.slug())) {
@@ -487,33 +487,52 @@ public final class StatsCalculator<P> {
         return scores;
     }
 
-    private static <P> Stats.GeoHistorySymbols geoHistorySymbols(List<StatsRow<P>> rows) {
-        Map<String, Integer> symbols = new HashMap<>();
-        Map<String, Integer> tiers = new HashMap<>();
-        List<Map<String, Integer>> roundSymbols = new ArrayList<>();
-        List<Map<String, Integer>> roundTiers = new ArrayList<>();
-        for (StatsRow<P> row : rows) {
-            JsonNode rounds = row.details().path("rounds");
-            for (int i = 0; i < rounds.size(); i++) {
-                while (roundSymbols.size() <= i) {
-                    roundSymbols.add(new HashMap<>());
-                    roundTiers.add(new HashMap<>());
+    private Stats.GeoHistorySymbols<P> geoHistorySymbols(List<StatsRow<P>> rows) {
+        SymbolTally all = SymbolTally.of(rows);
+        List<Stats.PlayerRoundSymbols<P>> players = new ArrayList<>();
+        for (List<StatsRow<P>> playerRows : byPlayer(rows).values()) {
+            players.add(new Stats.PlayerRoundSymbols<>(playerRows.get(0).player(), playerRows.size(),
+                    SymbolTally.of(playerRows).perRound()));
+        }
+        players.sort(Comparator.comparing(Stats.PlayerRoundSymbols::player, playerOrder));
+        return new Stats.GeoHistorySymbols<>(symbolCounts(all.symbols), tierCounts(all.tiers), all.perRound(),
+                players);
+    }
+
+    /** GeoHistory symbol and tier counts, overall and per round, for some rows. */
+    private record SymbolTally(Map<String, Integer> symbols, Map<String, Integer> tiers,
+                               List<Map<String, Integer>> roundSymbols, List<Map<String, Integer>> roundTiers) {
+
+        static SymbolTally of(List<? extends StatsRow<?>> rows) {
+            SymbolTally tally = new SymbolTally(new HashMap<>(), new HashMap<>(), new ArrayList<>(), new ArrayList<>());
+            for (StatsRow<?> row : rows) {
+                JsonNode rounds = row.details().path("rounds");
+                for (int i = 0; i < rounds.size(); i++) {
+                    while (tally.roundSymbols.size() <= i) {
+                        tally.roundSymbols.add(new HashMap<>());
+                        tally.roundTiers.add(new HashMap<>());
+                    }
+                    JsonNode round = rounds.get(i);
+                    String symbol = round.path("symbol").asText();
+                    JsonNode tierNode = round.path("tier");
+                    String tier = tierNode.isTextual() ? tierNode.asText() : "unknown";
+                    tally.symbols.merge(symbol, 1, Integer::sum);
+                    tally.tiers.merge(tier, 1, Integer::sum);
+                    tally.roundSymbols.get(i).merge(symbol, 1, Integer::sum);
+                    tally.roundTiers.get(i).merge(tier, 1, Integer::sum);
                 }
-                JsonNode round = rounds.get(i);
-                String symbol = round.path("symbol").asText();
-                JsonNode tierNode = round.path("tier");
-                String tier = tierNode.isTextual() ? tierNode.asText() : "unknown";
-                symbols.merge(symbol, 1, Integer::sum);
-                tiers.merge(tier, 1, Integer::sum);
-                roundSymbols.get(i).merge(symbol, 1, Integer::sum);
-                roundTiers.get(i).merge(tier, 1, Integer::sum);
             }
+            return tally;
         }
-        List<Stats.RoundSymbols> perRound = new ArrayList<>();
-        for (int i = 0; i < roundSymbols.size(); i++) {
-            perRound.add(new Stats.RoundSymbols(i + 1, symbolCounts(roundSymbols.get(i)), tierCounts(roundTiers.get(i))));
+
+        List<Stats.RoundSymbols> perRound() {
+            List<Stats.RoundSymbols> perRound = new ArrayList<>();
+            for (int i = 0; i < roundSymbols.size(); i++) {
+                perRound.add(new Stats.RoundSymbols(i + 1, symbolCounts(roundSymbols.get(i)),
+                        tierCounts(roundTiers.get(i))));
+            }
+            return perRound;
         }
-        return new Stats.GeoHistorySymbols(symbolCounts(symbols), tierCounts(tiers), perRound);
     }
 
     /** Most frequent first, then by symbol. */

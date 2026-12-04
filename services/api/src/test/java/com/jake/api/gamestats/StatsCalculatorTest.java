@@ -492,7 +492,7 @@ class StatsCalculatorTest {
             List<StatsRow<String>> rows = List.of(
                     geohistory("Al", D1, "🟢", "great", "📜", "perfect", "🟡", "ballpark", "🔴", "off", "❓", null),
                     geohistory("Bo", D1, "🟢", "great", "🟢", "great", "🟡", "ballpark", "🔴", "off", "🔴", "off"));
-            Stats.GeoHistorySymbols symbols = calculator(GEOHISTORY).breakdown(rows, null, null).geohistory();
+            Stats.GeoHistorySymbols<String> symbols = calculator(GEOHISTORY).breakdown(rows, null, null).geohistory();
             assertThat(symbols.symbols()).extracting(Stats.Count::key, Stats.Count::count).containsExactly(
                     // Most frequent first, then by code point (U+1F534 before U+1F7E2).
                     tuple("🔴", 3), tuple("🟢", 3), tuple("🟡", 2), tuple("❓", 1), tuple("📜", 1));
@@ -502,6 +502,31 @@ class StatsCalculatorTest {
             assertThat(symbols.rounds()).hasSize(5);
             assertThat(symbols.rounds().get(4).tiers()).extracting(Stats.Count::key, Stats.Count::count)
                     .contains(tuple("unknown", 1), tuple("off", 1));
+        }
+
+        @Test
+        void geoHistoryCountsTiersPerPlayerPerRound() {
+            List<StatsRow<String>> rows = List.of(
+                    geohistory("Bo", D1, "🟢", "great", "🟢", "great", "🟡", "ballpark", "🔴", "off", "⚫", "zero"),
+                    geohistory("Al", D1, "📜", "perfect", "🟢", "great", "🟡", "ballpark", "🔴", "off", "❓", null),
+                    geohistory("Al", D1.plusDays(1), "🟢", "great", "🔴", "off", "🟡", "ballpark", "🔴", "off",
+                            "🟢", "great"));
+            Stats.GeoHistorySymbols<String> symbols = calculator(GEOHISTORY).breakdown(rows, null, null).geohistory();
+            assertThat(symbols.players()).extracting(Stats.PlayerRoundSymbols::player,
+                    Stats.PlayerRoundSymbols::results).containsExactly(tuple("Al", 2), tuple("Bo", 1));
+            Stats.PlayerRoundSymbols<String> al = symbols.players().get(0);
+            assertThat(al.rounds()).hasSize(5);
+            assertThat(al.rounds().get(0).tiers()).extracting(Stats.Count::key, Stats.Count::count).containsExactly(
+                    tuple("perfect", 1), tuple("great", 1), tuple("ballpark", 0), tuple("off", 0), tuple("zero", 0),
+                    tuple("unknown", 0));
+            assertThat(al.rounds().get(4).tiers()).extracting(Stats.Count::key, Stats.Count::count)
+                    .contains(tuple("great", 1), tuple("unknown", 1));
+            assertThat(al.rounds().get(4).symbols()).extracting(Stats.Count::key).containsExactly("❓", "🟢");
+            // Each player's rounds sum to their results; the overall counts are unchanged.
+            assertThat(symbols.players().get(1).rounds()).allSatisfy(round ->
+                    assertThat(round.tiers().stream().mapToInt(Stats.Count::count).sum()).isEqualTo(1));
+            assertThat(symbols.rounds().get(0).tiers()).extracting(Stats.Count::key, Stats.Count::count)
+                    .contains(tuple("perfect", 1), tuple("great", 2));
         }
 
         @Test

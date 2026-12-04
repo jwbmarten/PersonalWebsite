@@ -142,7 +142,7 @@ public final class Stats {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Breakdown<P>(String game, LocalDate from, LocalDate to, int results, MapTapRounds<P> maptap,
-                               GeoHistorySymbols geohistory, AttemptsStats attempts) {
+                               GeoHistorySymbols<P> geohistory, AttemptsStats attempts) {
     }
 
     /** Per-round statistics and a players × rounds heatmap of averages. */
@@ -161,8 +161,16 @@ public final class Stats {
                                   List<BigDecimal> averageWeightedLoss) {
     }
 
-    /** Symbol and tier counts, overall and per round. An unknown symbol's tier is "unknown". No values are invented. */
-    public record GeoHistorySymbols(List<Count> symbols, List<Count> tiers, List<RoundSymbols> rounds) {
+    /**
+     * Symbol and tier counts, overall, per round and per player per round. An unknown symbol's
+     * tier is "unknown". No values are invented: the symbols carry tiers, not scores.
+     */
+    public record GeoHistorySymbols<P>(List<Count> symbols, List<Count> tiers, List<RoundSymbols> rounds,
+                                       List<PlayerRoundSymbols<P>> players) {
+    }
+
+    /** One player's symbol and tier counts per round (1–5), over their {@code results} in the range. */
+    public record PlayerRoundSymbols<P>(P player, int results, List<RoundSymbols> rounds) {
     }
 
     public record RoundSymbols(int round, List<Count> symbols, List<Count> tiers) {

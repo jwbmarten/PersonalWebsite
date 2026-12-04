@@ -335,6 +335,17 @@ class GameStatsDatabaseTest extends MemorycardDatabaseTest {
                 .andExpect(jsonPath("$.maptap.players[0].player.slug").value("alice"))
                 .andExpect(jsonPath("$.maptap.players[0].perfect.length()").value(5))
                 .andExpect(jsonPath("$.maptap.players[0].averageWeightedLoss.length()").value(5));
+        // GeoHistory per-player round tiers: the public players only, Bob's (hidden) round never counted.
+        LocalDate geoDay = D1.plusDays(3);
+        post(ALICE, geoDay, geoHistory(0, geoDay, 700));
+        post(BOB, geoDay, geoHistory(0, geoDay, 950));
+        mvc.perform(get("/games/geohistory/rounds")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.results").value(1))
+                .andExpect(jsonPath("$.geohistory.players.length()").value(1))
+                .andExpect(jsonPath("$.geohistory.players[0].player.slug").value("alice"))
+                .andExpect(jsonPath("$.geohistory.players[0].results").value(1))
+                .andExpect(jsonPath("$.geohistory.players[0].rounds.length()").value(5))
+                .andExpect(jsonPath("$.geohistory.players[0].rounds[0].tiers.length()").value(6));
         // A public player with no results for the game: an empty breakdown and no records, not a 404.
         mvc.perform(get("/games/geohistory/rounds?player=carol")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.results").value(0));
