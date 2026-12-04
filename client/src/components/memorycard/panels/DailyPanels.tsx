@@ -114,7 +114,7 @@ function Cell({ cell }: { cell: ScoreCell | undefined }): JSX.Element {
   return (
     <td className={`mc-num ${entry.winner ? "mc-win" : ""}`}>
       <span className="inline-flex items-center justify-end gap-1">
-        {entry.winner && <TrophyIcon className="h-4 w-4 text-[var(--color-wine-600)]" />}
+        {entry.winner && <TrophyIcon className="h-4 w-4 text-[var(--mc-trophy)]" />}
         <span>{formatResult(entry)}</span>
         <span className="hidden text-[0.7rem] font-medium opacity-60 sm:inline">#{entry.rank}</span>
       </span>

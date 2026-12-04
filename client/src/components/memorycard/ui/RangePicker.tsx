@@ -61,7 +61,7 @@ export function RangePicker({ state, today, onPreset, onCustom }: Props): JSX.El
           <button type="submit" className="mc-button mc-slant">Apply</button>
           <span className="w-full text-xs opacity-75">Up to {MAX_RANGE_DAYS} days.</span>
           {(problem ?? state.problem) && (
-            <span role="alert" className="w-full font-bold text-[var(--color-wine-600)]">
+            <span role="alert" className="w-full font-bold text-[var(--mc-loss)]">
               {problem ?? state.problem}
             </span>
           )}

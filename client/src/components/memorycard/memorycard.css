@@ -78,6 +78,11 @@
     --mc-solved: var(--color-leaf-400);
     --mc-failed: var(--color-vermilion-500);
 
+    /* Text and icon accents on the page surface, per theme (contrast checked against both) */
+    --mc-loss: var(--color-wine-600);
+    --mc-gain: #2a7354;
+    --mc-trophy: var(--color-wine-600);
+
     /* Charts on dark panels */
     --mc-chart-grid: rgb(245 233 206 / 0.12);
     --mc-chart-axis: #c2b8a6;
@@ -91,13 +96,17 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Darker steps in night, so cream figures keep at least 5.6:1 on every step. */
   .mc-root[data-theme="night"] {
-    --mc-heat-0: #a4472f;
-    --mc-heat-1: #a9683b;
-    --mc-heat-2: #8e7a32;
-    --mc-heat-3: #6c7a3a;
-    --mc-heat-4: #3f7a52;
-    --mc-heat-5: #2b8059;
+    --mc-heat-0: #94402a;
+    --mc-heat-1: #8a5530;
+    --mc-heat-2: #6e5f24;
+    --mc-heat-3: #55602c;
+    --mc-heat-4: #33643f;
+    --mc-heat-5: #236848;
+    --mc-loss: var(--color-vermilion-400);
+    --mc-gain: var(--color-leaf-300);
+    --mc-trophy: var(--color-sun-300);
   }
 
   .mc-root *:focus-visible {

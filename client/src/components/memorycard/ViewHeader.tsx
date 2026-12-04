@@ -14,8 +14,8 @@ export function LogoBlock({ compact = false }: { compact?: boolean }): JSX.Eleme
         Daily puzzle scoreboard
       </p>
       <p className="m-0 text-center italic text-ink-muted">
-        MapTap <span className="text-[var(--color-wine-600)]">/</span> GeoHistory{" "}
-        <span className="text-[var(--color-wine-600)]">/</span> Tradle
+        MapTap <span className="text-[var(--mc-loss)]">/</span> GeoHistory{" "}
+        <span className="text-[var(--mc-loss)]">/</span> Tradle
       </p>
     </div>
   );

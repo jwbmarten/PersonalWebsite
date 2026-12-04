@@ -251,8 +251,8 @@ function PuzzleTable({ list, game }: { list: PuzzleList; game: GameSlug }): JSX.
                         ))}
                   </td>
                   <td>
-                    {hardest.has(p.puzzleKey) && <span className="mc-label text-[var(--color-wine-600)]">Hardest</span>}
-                    {easiest.has(p.puzzleKey) && <span className="mc-label text-[var(--mc-maptap)]">Easiest</span>}
+                    {hardest.has(p.puzzleKey) && <span className="mc-label text-[var(--mc-loss)]">Hardest</span>}
+                    {easiest.has(p.puzzleKey) && <span className="mc-label text-[var(--mc-gain)]">Easiest</span>}
                     {!p.difficultyRated && <span className="text-xs opacity-60">Not rated</span>}
                   </td>
                 </tr>
@@ -293,7 +293,7 @@ function PuzzleBoard({ summary, game }: { summary: PuzzleSummary; game: GameSlug
               <li key={e.player.slug}>
                 <span className="opacity-70">{e.rank}.</span> <strong>{e.player.name}</strong> {formatResult(e)}
                 {e.winner && <span className="mc-sr-only"> (winner)</span>}
-                {e.winner && <TrophyIcon className="ml-1 inline h-3.5 w-3.5 text-[var(--color-wine-600)]" />}
+                {e.winner && <TrophyIcon className="ml-1 inline h-3.5 w-3.5 text-[var(--mc-trophy)]" />}
               </li>
             ))}
             {summary.puzzleDate && (
