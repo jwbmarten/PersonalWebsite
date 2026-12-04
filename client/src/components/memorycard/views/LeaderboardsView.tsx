@@ -4,11 +4,11 @@
 // (from the Overview's "Full leaderboard" link) scrolls to that game's table.
 import { useEffect, useRef, type JSX } from "react";
 import { useSearchParams } from "react-router-dom";
-import { describeEligibility, formatRange } from "../../../lib/memorycard/format";
+import { describeEligibility } from "../../../lib/memorycard/format";
 import { GAME_SLUGS, GAMES } from "../../../lib/memorycard/games";
 import { paths } from "../../../lib/memorycard/paths";
 import type { GameSlug, Leaderboard } from "../../../lib/memorycard/types";
-import { gameSortParam, parseGameSort, parseRange, withParams, type RangeState } from "../../../lib/memorycard/urlState";
+import { gameSortParam, parseGameSort, parseRange, periodLabel, withParams, type RangeState } from "../../../lib/memorycard/urlState";
 import { useDashboard } from "../context";
 import { LeaderboardTable } from "../panels/LeaderboardPanels";
 import { GameIcon } from "../ui/icons";
@@ -17,14 +17,6 @@ import { RangePicker } from "../ui/RangePicker";
 import { Query } from "../ui/StatusState";
 import { useGamesQuery } from "../useGamesQuery";
 import { ViewHeader } from "../ViewHeader";
-
-/** The shared timeframe in words, for the panel footers. */
-function periodLabel(range: RangeState): string {
-  if (!range.range) return "Custom range";
-  if (range.kind === "all") return "All time";
-  const dates = formatRange(range.range.from, range.range.to);
-  return range.kind === "7d" ? `Past 7 days · ${dates}` : range.kind === "30d" ? `Past 30 days · ${dates}` : dates;
-}
 
 export function LeaderboardsView(): JSX.Element {
   const { today } = useDashboard();

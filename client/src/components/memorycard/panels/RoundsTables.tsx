@@ -16,8 +16,8 @@ const ROUND_HEADERS = MAPTAP_WEIGHTS.map((w, i) => `R${i + 1} ×${w}`);
 
 type Metric = "average" | "perfect" | "loss";
 const METRICS: Array<{ value: Metric; label: string }> = [
-  { value: "average", label: "Avg / 100" },
-  { value: "perfect", label: "Perfect" },
+  { value: "average", label: "Average / 100" },
+  { value: "perfect", label: "Perfect rounds" },
   { value: "loss", label: "Weighted loss" },
 ];
 
@@ -25,9 +25,10 @@ const METRICS: Array<{ value: Metric; label: string }> = [
 export function PlayersRoundsMatrix({ players }: { players: PlayerRounds[] }): JSX.Element {
   const [metric, setMetric] = useState<Metric>("average");
   return (
-    <div className="flex flex-col gap-2">
-      <div className="px-3 pt-3">
-        <SegmentedControl label="Round metric" options={METRICS} value={metric} onChange={setMetric} />
+    <div className="mc-pbr flex flex-col gap-2">
+      <div className="mc-metric">
+        <span className="mc-metric__label mc-display" aria-hidden="true">Show</span>
+        <SegmentedControl className="mc-seg--large" label="Round metric" options={METRICS} value={metric} onChange={setMetric} />
       </div>
       {metric === "average" ? (
         <Heatmap caption="Average MapTap round scores by player, out of 100" columns={ROUND_HEADERS} decimals

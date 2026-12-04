@@ -1816,6 +1816,319 @@
     }
   }
 
+  /* --- Analysis ------------------------------------------------------------------------------ */
+
+  /* The shared timeframe, centred under the game bar. */
+  .mc-timeframe--center {
+    align-self: center;
+    justify-content: center;
+  }
+
+  /* Players by round: a labelled, full-size metric switch. */
+  .mc-metric {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    padding: 0.9rem 1rem 0.5rem;
+  }
+  .mc-metric__label {
+    font-size: 1rem;
+    color: var(--ink-on-panel-muted);
+  }
+  /* Phones: the three choices share the width, their labels wrapping if need be. */
+  @media (max-width: 479px) {
+    .mc-metric {
+      padding-inline: 0.75rem;
+    }
+    .mc-metric__label {
+      display: none;
+    }
+    .mc-metric .mc-seg {
+      display: flex;
+      width: 100%;
+    }
+    .mc-metric .mc-seg button {
+      flex: 1 1 0;
+      min-width: 0;
+      white-space: normal;
+      line-height: 1.15;
+    }
+  }
+
+  /* A chart's axis title, above the plot. */
+  .mc-axis-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--mc-chart-axis);
+  }
+
+  /* Points lost: the round figures under the chart, centred under their rounds. */
+  .mc-table.mc-roundsum tbody td {
+    font-size: 1.05rem;
+  }
+
+  /* GeoHistory: tier names with their flat symbol and band, a compact key, and one 100% bar per
+     round (segment labels drop out where a segment is too narrow to hold one). */
+  .mc-tiername {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .mc-tiername__band {
+    font-size: 0.82em;
+    opacity: 0.72;
+  }
+  .mc-tiername__nosym {
+    width: 0.7rem;
+  }
+  .mc-tierkey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.1rem;
+    margin: 0 0 0.35rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.92rem;
+  }
+  .mc-tierkey li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+  .mc-roundbars {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .mc-roundbar {
+    display: grid;
+    grid-template-columns: 2.1rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .mc-roundbar__label {
+    font-size: 1.15rem;
+  }
+  .mc-stack.mc-stack--round {
+    height: 2.5rem;
+  }
+  .mc-stack--round > div {
+    font-size: 0.92rem;
+  }
+  @container (max-width: 36rem) {
+    .mc-stack--round > div[data-size="s"] span {
+      visibility: hidden;
+    }
+  }
+  @container (max-width: 20rem) {
+    .mc-stack--round > div[data-size="m"] span {
+      visibility: hidden;
+    }
+  }
+
+  /* Game history: the Leaderboards' table (cream body, the game's colour in the head) with a
+     prominent date and an open/close chevron, centred figures, quiet difficulty tags, and a
+     "Show more" row instead of a scrolling box. */
+  .mc-table.mc-history th,
+  .mc-table.mc-history td {
+    vertical-align: middle;
+  }
+  .mc-table.mc-history .mc-history__date {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    text-align: left;
+    box-shadow: inset -2px 0 0 var(--rule-soft);
+  }
+  .mc-table.mc-history thead .mc-history__date {
+    z-index: 2;
+  }
+  .mc-history__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.1rem 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .mc-chevron {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--ink-muted);
+    transition: transform 0.15s ease;
+  }
+  .mc-history__toggle[aria-expanded="true"] .mc-chevron {
+    transform: rotate(90deg);
+    color: var(--ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mc-chevron {
+      transition: none;
+    }
+  }
+  .mc-history__when {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+  .mc-history__day {
+    font-size: 1.12rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .mc-history__toggle:hover .mc-history__day {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .mc-history__key {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+  .mc-table.mc-history .mc-history__winner {
+    white-space: normal;
+  }
+  .mc-history__none {
+    color: var(--ink-muted);
+  }
+  .mc-history__meta {
+    display: none;
+  }
+  .mc-table.mc-history tbody tr.mc-history__board > td {
+    padding: 0.55rem 1rem 0.8rem 2.3rem;
+    background-color: color-mix(in srgb, var(--surface-sunken) 85%, var(--surface-raised));
+    white-space: normal;
+  }
+  .mc-diff {
+    display: inline-block;
+    padding: 0.12rem 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .mc-diff--hard {
+    color: var(--mc-loss);
+    background: color-mix(in srgb, var(--mc-loss) 11%, transparent);
+  }
+  .mc-diff--easy {
+    color: var(--mc-gain);
+    background: color-mix(in srgb, var(--mc-gain) 12%, transparent);
+  }
+  .mc-diff--none {
+    padding-inline: 0;
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink-muted);
+  }
+  .mc-history__more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--rule-soft);
+    font-size: 0.9rem;
+    color: var(--ink-muted);
+  }
+  /* Phones: the player count and difficulty move under the date and the cells tighten, so the
+     date, average(s) and winner fit without sideways scrolling. */
+  @media (max-width: 639px) {
+    .mc-table.mc-history .mc-history__wide {
+      display: none;
+    }
+    .mc-history__meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.15rem 0.45rem;
+      margin: 0.15rem 0 0 1.2rem;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+    .mc-history__meta .mc-diff {
+      padding: 0.05rem 0.35rem;
+      font-size: 0.66rem;
+    }
+    .mc-table.mc-history th,
+    .mc-table.mc-history td {
+      padding-inline: 0.4rem;
+    }
+    .mc-table.mc-history thead th {
+      white-space: normal;
+      line-height: 1.15;
+    }
+    .mc-history__day {
+      font-size: 1rem;
+    }
+    .mc-history__toggle {
+      gap: 0.35rem;
+    }
+    .mc-chevron {
+      width: 0.85rem;
+      height: 0.85rem;
+    }
+    /* The points-lost round figures: tighter cells. */
+    .mc-table.mc-roundsum th,
+    .mc-table.mc-roundsum td {
+      padding-inline: 0.3rem;
+    }
+    .mc-table.mc-roundsum tbody th {
+      white-space: normal;
+    }
+  }
+  /* Narrow phones: the points-lost figures and the players-by-round heatmap a touch smaller,
+     so all five rounds fit. (Scoped to Analysis; the Overview heatmap is unchanged.) */
+  @media (max-width: 379px) {
+    .mc-pbr .mc-heat td.mc-heat__cell,
+    .mc-pbr .mc-heat tbody td.mc-num {
+      font-size: 0.86rem;
+      padding-inline: 0.12rem;
+    }
+    .mc-pbr .mc-heat td.mc-heat__cell {
+      letter-spacing: -0.02em;
+    }
+    .mc-pbr .mc-heat tbody th {
+      padding-right: 0.15rem;
+    }
+    .mc-pbr .mc-heat tbody th {
+      font-size: 0.84rem;
+      padding-left: 0.25rem;
+    }
+    .mc-pbr .mc-heat thead th {
+      padding-inline: 0.12rem;
+      font-size: 0.62rem;
+    }
+    .mc-table.mc-roundsum th,
+    .mc-table.mc-roundsum td {
+      padding-inline: 0.2rem;
+    }
+    .mc-table.mc-roundsum tbody th {
+      font-size: 0.88rem;
+    }
+    .mc-table.mc-roundsum tbody td {
+      font-size: 0.88rem;
+    }
+    .mc-table.mc-history tbody tr.mc-history__board > td {
+      padding-left: 0.75rem;
+    }
+  }
+
   /* --- Players ------------------------------------------------------------------------------- */
 
   /* Directory: player cards in a grid (1, 2, then 3 columns), styled like panels, after a
@@ -2157,9 +2470,22 @@
     opacity: 0.7;
   }
 
-  /* Records on a profile: ruled rows, slightly larger text, and fixed columns that both lists
-     share, so figures (right-aligned, the unit in a slot of its own), dates (one left edge) and
-     ranks or player counts (right-aligned) line up down each list and across the two. */
+  /* Records (Players and Analysis): ruled rows, slightly larger text, and fixed columns that both
+     lists share, so figures (right-aligned, the unit in a slot of its own), dates (one left edge)
+     and ranks or player counts (right-aligned) line up down each list and across the two. The
+     lists sit side by side only when each has room. */
+  .mc-records {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  }
+  .mc-records--players {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr));
+  }
+  .mc-records__list {
+    min-width: 0;
+    container-type: inline-size;
+  }
   .mc-records .mc-table {
     table-layout: fixed;
     width: 100%;
@@ -2189,11 +2515,37 @@
     font-size: 1.12rem;
     white-space: nowrap;
   }
-  .mc-records .mc-table td.text-xs {
-    font-size: 0.82rem;
-  }
-  .mc-records .mc-records__meta {
+  .mc-records .mc-table td.mc-records__meta {
     text-align: right;
+    font-size: 0.82rem;
+    opacity: 0.75;
+  }
+  /* Analysis: the player and the date share the row header; two aligned columns when the list
+     is wide enough, otherwise the date under the name. */
+  .mc-records .mc-table th.mc-records__entry {
+    font-weight: 400;
+    text-align: left;
+  }
+  .mc-records__entry-grid {
+    display: grid;
+    row-gap: 0.1rem;
+  }
+  .mc-records__who {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .mc-records__when {
+    font-size: 0.92em;
+  }
+  @container (min-width: 29rem) {
+    .mc-records__entry-grid {
+      grid-template-columns: minmax(0, 1fr) 7.6rem;
+      column-gap: 0.75rem;
+      align-items: baseline;
+    }
+    .mc-records__when {
+      font-size: 1em;
+    }
   }
   .mc-records .mc-records__unit {
     display: inline-block;
@@ -2212,7 +2564,8 @@
     .mc-records .mc-records__col-meta {
       width: 5rem;
     }
-    .mc-records .mc-table td.mc-records__date {
+    .mc-records .mc-table td.mc-records__date,
+    .mc-records .mc-table th.mc-records__entry {
       padding-right: 0.25rem;
     }
     .mc-records .mc-records__unit {
@@ -2229,7 +2582,8 @@
     .mc-records .mc-table td.mc-num {
       font-size: 1.05rem;
     }
-    .mc-records .mc-table td.mc-records__date {
+    .mc-records .mc-table td.mc-records__date,
+    .mc-records .mc-table th.mc-records__entry {
       font-size: 0.95rem;
     }
     .mc-records .mc-records__col-value {

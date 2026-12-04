@@ -3,6 +3,7 @@
 //
 // Erasable TypeScript only (Node runs the tests directly).
 
+import { formatRange } from "./format.ts";
 import { isGameSlug } from "./games.ts";
 import { customRangeProblem, isCalendarDate, presetRange, type DateRange, type RangeKind } from "./ranges.ts";
 import type { SortDir, SortKey } from "./transform.ts";
@@ -93,4 +94,12 @@ export function withParams(params: URLSearchParams, changes: Record<string, stri
     else next.set(key, value);
   }
   return next;
+}
+
+/** A timeframe in words, for panel footers: "Past 7 days · Nov 27 – Dec 3, 2026", "All time". */
+export function periodLabel(state: RangeState): string {
+  if (!state.range) return "Custom range";
+  if (state.kind === "all") return "All time";
+  const dates = formatRange(state.range.from, state.range.to);
+  return state.kind === "7d" ? `Past 7 days · ${dates}` : state.kind === "30d" ? `Past 30 days · ${dates}` : dates;
 }

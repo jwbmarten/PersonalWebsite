@@ -13,13 +13,14 @@ import { ALL_TIME, PLAYER_WINDOW_DAYS, windowEnding } from "../../../lib/memoryc
 import { routes } from "../../../lib/memorycard/routes";
 import { collectionStart } from "../../../lib/memorycard/transform";
 import type { Breakdown, History, Leaderboard, PlayerDirectory, PlayerGame, Records } from "../../../lib/memorycard/types";
-import { parseGame, withParams } from "../../../lib/memorycard/urlState";
+import { parseGame } from "../../../lib/memorycard/urlState";
 import { useDashboard } from "../context";
 import { HistoryChart, TradleDistribution } from "../panels/Charts";
 import { GameCard, PlayerCalendar, RecordsList } from "../panels/PlayerPanels";
 import { PlayerGeoRoundsTable, PlayerRoundsTable } from "../panels/RoundsTables";
 import { ChartIcon, GameIcon, StarIcon } from "../ui/icons";
 import { Panel } from "../ui/Panel";
+import { GameNav } from "../ui/GameNav";
 import { ErrorState, Loading, Query } from "../ui/StatusState";
 import { useGamesQuery } from "../useGamesQuery";
 import { ViewHeader } from "../ViewHeader";
@@ -159,19 +160,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
       <section className="mc-breakdown flex flex-col gap-7" aria-labelledby="mc-breakdown-title">
         <div className="flex flex-col gap-4">
           <h3 className="mc-subhead mc-subhead--major mc-display" id="mc-breakdown-title">Game breakdown</h3>
-          <nav className={`mc-gamenav mc-gamenav--${game}`} aria-labelledby="mc-breakdown-title">
-            <ul className="mc-gamenav__list mc-bevel">
-              {GAME_SLUGS.map((g) => (
-                <li key={g}>
-                  <Link className={`mc-gamenav__link mc-gamenav__link--${g} mc-slant mc-display`}
-                    to={{ search: `?${withParams(params, { game: g })}` }} aria-current={g === game ? "true" : undefined}>
-                    <GameIcon game={g} className="mc-gamenav__icon" aria-hidden="true" />
-                    <span>{GAMES[g].name}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <GameNav game={game} labelledBy="mc-breakdown-title" />
         </div>
 
         <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
@@ -184,7 +173,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
           <Panel title="Records" icon={<StarIcon />} period="All time"
             footer="Ranks and margins are against every public player on the day.">
             <Query query={records} rows={6}>
-              {(r) => <RecordsList records={r} game={game} showPlayer={false} roomy />}
+              {(r) => <RecordsList records={r} game={game} showPlayer={false} />}
             </Query>
           </Panel>
         </div>

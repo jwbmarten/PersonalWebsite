@@ -5,7 +5,8 @@ interface ChartFrameProps {
   summary: string;
   /** The same data as a table: the chart's accessible alternative, also shown on request. */
   table: ReactNode;
-  height?: number;
+  /** The plot's height in px; null lets the content set it (charts drawn with HTML). */
+  height?: number | null;
   /** Shown above the plot: a colour key and axis titles. Not part of the graphic's summary. */
   header?: ReactNode;
   /** Shown under the plot and above the data-table toggle, e.g. a StatStrip. */
@@ -23,7 +24,7 @@ export function ChartFrame({ summary, table, height = 220, header, below, childr
   return (
     <figure className="m-0 flex flex-col gap-2">
       {header && <div className="flex flex-col gap-1.5">{header}</div>}
-      <div role="img" aria-label={summary} style={{ height }} className="w-full min-w-0">
+      <div role="img" aria-label={summary} style={height === null ? undefined : { height }} className="w-full min-w-0">
         {children}
       </div>
       {below}

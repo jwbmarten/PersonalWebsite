@@ -28,6 +28,7 @@ import {
   combinedPerformance,
   geoHistoryDayHeatmap,
   geoRoundTiers,
+  unrecognisedGeoSymbols,
   performanceByDay,
   performanceLevel,
   scoreboardRows,
@@ -38,7 +39,7 @@ import {
   boardsByGame,
 } from "../src/lib/memorycard/transform.ts";
 import type { Board, Breakdown, Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory, PuzzleList } from "../src/lib/memorycard/types.ts";
-import { gameSortParam, parseDate, parseGame, parseGameSort, parseRange, parseSort, withParams } from "../src/lib/memorycard/urlState.ts";
+import { gameSortParam, parseDate, parseGame, parseGameSort, parseRange, parseSort, periodLabel, withParams } from "../src/lib/memorycard/urlState.ts";
 
 // The synthetic preview fixtures, recorded from the real API (MemorycardPreviewFixturesTest).
 const FIXTURES = JSON.parse(
@@ -165,6 +166,12 @@ describe("Memorycard URL state", () => {
     assert.equal(broken.range, null);
     assert.equal(broken.from, "2026-10-31");
     assert.ok(broken.problem);
+    // Panel footers name the timeframe in words.
+    assert.equal(periodLabel(parseRange(q("range=all"), "2026-12-03")), "All time");
+    assert.equal(periodLabel(broken), "Custom range");
+    assert.equal(periodLabel(parseRange(q("range=7d"), "2026-12-03")), `Past 7 days · ${formatRange("2026-11-27", "2026-12-03")}`);
+    assert.equal(periodLabel(parseRange(q("range=30d"), "2026-12-03")), `Past 30 days · ${formatRange("2026-11-04", "2026-12-03")}`);
+    assert.equal(periodLabel(custom), formatRange("2026-10-01", "2026-10-31"));
     assert.deepEqual(parseSort(q("sort=drop%20table&dir=sideways")), { key: "rank", dir: "asc" });
     assert.deepEqual(parseSort(q("sort=winPercent&dir=desc")), { key: "winPercent", dir: "desc" });
     // Each leaderboard keeps its own sort.
@@ -364,6 +371,12 @@ describe("Memorycard transforms", () => {
       assert.equal(fromFixture[0].cells[i].total, b.results);
       assert.ok(Math.abs(fromFixture.reduce((sum, r) => sum + (r.cells[i].share ?? 0), 0) - 100) < 1e-9);
     }
+  });
+
+  it("keeps unrecognised GeoHistory symbols apart from the tier symbols", () => {
+    const symbols = [{ key: "🟡", count: 9 }, { key: "📜", count: 2 }, { key: "⚫️", count: 1 }, { key: "🟣", count: 3 }, { key: "❓", count: 0 }];
+    assert.deepEqual(unrecognisedGeoSymbols(symbols), [{ key: "🟣", count: 3 }]);
+    assert.deepEqual(unrecognisedGeoSymbols([]), []);
   });
 
   it("computes shares for drawing only", () => {

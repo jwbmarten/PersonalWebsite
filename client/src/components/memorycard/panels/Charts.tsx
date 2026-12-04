@@ -17,15 +17,16 @@ import {
   type TooltipContentProps,
 } from "recharts";
 import { formatDecimal, formatInteger, formatPercent, formatShortDate } from "../../../lib/memorycard/format";
-import { GAME_SLUGS, GAMES, GEO_TIER_LABELS, MAPTAP_WEIGHTS, TRADLE_X_RULE, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
+import { GAME_SLUGS, GAMES, GEO_TIER_NAMES, GEO_TIER_SYMBOLS, GEO_TIERS, MAPTAP_WEIGHTS, TRADLE_X_RULE, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
 import {
   combinedPerformance,
   historySeries,
   performanceByDay,
   shares,
+  unrecognisedGeoSymbols,
   type HistorySeriesPoint,
 } from "../../../lib/memorycard/transform";
-import type { AttemptsStats, Count, GameSlug, History, MapTapRound, PuzzleList } from "../../../lib/memorycard/types";
+import type { AttemptsStats, Count, GameSlug, History, MapTapRound, PuzzleList, RoundSymbols } from "../../../lib/memorycard/types";
 import { ChartFrame } from "../ui/ChartFrame";
 import { GeoSymbol } from "../ui/GeoSymbol";
 import { LayersIcon, TargetIcon, TrophyIcon } from "../ui/icons";
@@ -328,6 +329,45 @@ function HistoryTable({ series, game }: { series: Array<HistorySeriesPoint & { x
 
 // --- GeoHistory tiers -----------------------------------------------------------------------
 
+/** A tier's text colour on its bar segment: cream on the dark tiers, charcoal on the rest. */
+function tierInk(tier: string): string | undefined {
+  return tier === "perfect" || tier === "zero" ? "var(--color-cream-50)" : undefined;
+}
+
+/** A tier's name and band with its flat symbol, e.g. "🟢 Great 90–100". */
+function TierName({ tier }: { tier: string }): JSX.Element {
+  const info = GEO_TIER_NAMES[tier] ?? { name: tier };
+  return (
+    <span className="mc-tiername">
+      {GEO_TIER_SYMBOLS[tier] ? <GeoSymbol symbol={GEO_TIER_SYMBOLS[tier]} size="key" /> : <span className="mc-tiername__nosym" aria-hidden="true" />}
+      <span>{info.name}</span>
+      {info.band && <span className="mc-tiername__band">{info.band}</span>}
+    </span>
+  );
+}
+
+/** Recorded symbols the parser doesn't recognise (the "unknown" tier), listed as recorded. */
+function UnrecognisedSymbols({ symbols }: { symbols?: Count[] }): JSX.Element | null {
+  const odd = unrecognisedGeoSymbols(symbols ?? []);
+  if (odd.length === 0) return null;
+  return (
+    <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <span className="mc-label opacity-75">Unrecognised symbols</span>
+      {odd.map((s) => (
+        <span key={s.key} className="inline-flex items-center gap-1 whitespace-nowrap">
+          <GeoSymbol symbol={s.key} />
+          <span className="mc-num font-semibold">{formatInteger(s.count)}</span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/**
+ * Overall round performance: every round of the period by tier, as one 100% bar and a legend
+ * that carries the tier definitions, shares and counts. Tiers come from the recorded symbols;
+ * no round scores are inferred.
+ */
 export function GeoTierBreakdown({ tiers, symbols }: { tiers: Count[]; symbols?: Count[] }): JSX.Element {
   const rows = shares(tiers);
   const total = tiers.reduce((sum, t) => sum + t.count, 0);
@@ -337,14 +377,14 @@ export function GeoTierBreakdown({ tiers, symbols }: { tiers: Count[]; symbols?:
     <div className="flex flex-col gap-4">
       <div className="mc-stack" aria-hidden="true">
         {rows.filter((r) => r.count > 0).map((r) => (
-          <div key={r.key} style={{ width: `${r.share}%`, background: `var(--mc-tier-${r.key})`,
-            color: r.key === "perfect" || r.key === "zero" ? "var(--color-cream-50)" : undefined }}>
+          <div key={r.key} style={{ width: `${r.share}%`, background: `var(--mc-tier-${r.key})`, color: tierInk(r.key) }}
+            title={`${GEO_TIER_NAMES[r.key]?.name ?? r.key}: ${formatPercent(r.share)} (${formatInteger(r.count)} rounds)`}>
             {r.share >= 8 ? `${Math.round(r.share)}%` : ""}
           </div>
         ))}
       </div>
       <table className="mc-table mc-geo-legend">
-        <caption className="mc-sr-only">GeoHistory results: rounds by tier, of {formatInteger(total)} rounds</caption>
+        <caption className="mc-sr-only">GeoHistory rounds by tier, of {formatInteger(total)} rounds</caption>
         <thead className="mc-sr-only">
           <tr>
             <th scope="col">Tier</th>
@@ -357,7 +397,7 @@ export function GeoTierBreakdown({ tiers, symbols }: { tiers: Count[]; symbols?:
             <tr key={r.key}>
               <th scope="row">
                 <span className="mc-geo-legend__swatch" style={{ background: `var(--mc-tier-${r.key})` }} />
-                {GEO_TIER_LABELS[r.key] ?? r.key}
+                <TierName tier={r.key} />
               </th>
               <td className="mc-num mc-geo-legend__share">{formatPercent(r.share)}</td>
               <td className="mc-num mc-geo-legend__count">{formatInteger(r.count)}</td>
@@ -372,19 +412,105 @@ export function GeoTierBreakdown({ tiers, symbols }: { tiers: Count[]; symbols?:
           </tr>
         </tfoot>
       </table>
-      {symbols && symbols.length > 0 && (
-        <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <span className="mc-label opacity-75">Symbols seen</span>
-          {symbols.map((s) => (
-            <span key={s.key} className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <GeoSymbol symbol={s.key} />
-              <span className="mc-sr-only">symbol</span>
-              <span className="mc-num font-semibold">{formatInteger(s.count)}</span>
-            </span>
-          ))}
-        </p>
-      )}
+      <UnrecognisedSymbols symbols={symbols} />
     </div>
+  );
+}
+
+/** A whole-percent segment label, or nothing when the segment is too narrow to hold one. */
+function segmentLabel(share: number): string {
+  return share >= 6 ? `${Math.round(share)}%` : "";
+}
+
+/**
+ * Round performance: one 100% bar per round, split by tier, with a compact legend. Exact shares
+ * and counts are in each segment's tooltip and in the data table; unrecognised symbols are
+ * listed in the table. Tiers only: no round scores are inferred.
+ */
+export function GeoRoundBars({ rounds }: { rounds: RoundSymbols[] }): JSX.Element {
+  const ordered = [...rounds].sort((a, b) => a.round - b.round);
+  const present = new Set(ordered.flatMap((r) => r.tiers.filter((t) => t.count > 0).map((t) => t.key)));
+  const tiers = GEO_TIERS.filter((t) => t !== "unknown" || present.has("unknown"));
+  const data = ordered.map((r) => {
+    const total = r.tiers.reduce((sum, t) => sum + t.count, 0);
+    return {
+      round: r.round,
+      total,
+      odd: unrecognisedGeoSymbols(r.symbols),
+      cells: tiers.map((tier) => {
+        const count = r.tiers.find((t) => t.key === tier)?.count ?? 0;
+        return { tier, count, share: total ? (count * 100) / total : 0 };
+      }),
+    };
+  });
+  const anyOdd = data.some((r) => r.odd.length > 0);
+  const name = (tier: string) => GEO_TIER_NAMES[tier]?.name ?? tier;
+  const summary = `GeoHistory rounds by tier: ${data
+    .map((r) => `round ${r.round}, ${r.cells.filter((c) => c.count > 0).map((c) => `${name(c.tier)} ${Math.round(c.share)}%`).join(", ")}`)
+    .join("; ")}.`;
+  return (
+    <ChartFrame
+      height={null}
+      summary={summary}
+      header={
+        <ul className="mc-tierkey" aria-label="Tiers">
+          {tiers.map((t) => (
+            <li key={t}>
+              <span className="mc-swatch" style={{ background: `var(--mc-tier-${t})` }} aria-hidden="true" />
+              <TierName tier={t} />
+            </li>
+          ))}
+        </ul>
+      }
+      table={
+        <div className="mc-table-wrap">
+          <table className="mc-table mc-table--compact">
+            <caption className="mc-sr-only">GeoHistory tiers per round: share of the round's results (count)</caption>
+            <thead>
+              <tr>
+                <th scope="col">Round</th>
+                {tiers.map((t) => (
+                  <th key={t} scope="col" className="mc-num">{name(t)}</th>
+                ))}
+                <th scope="col" className="mc-num">Results</th>
+                {anyOdd && <th scope="col">Unrecognised</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((r) => (
+                <tr key={r.round}>
+                  <th scope="row">R{r.round}</th>
+                  {r.cells.map((c) => (
+                    <td key={c.tier} className="mc-num">
+                      {formatPercent(r.total ? c.share : null)} <span className="text-xs opacity-70">({formatInteger(c.count)})</span>
+                    </td>
+                  ))}
+                  <td className="mc-num">{formatInteger(r.total)}</td>
+                  {anyOdd && <td>{r.odd.map((s) => `${s.key} ${s.count}`).join(", ") || "–"}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      }
+    >
+      <div className="mc-roundbars">
+        {data.map((r) => (
+          <div key={r.round} className="mc-roundbar">
+            <span className="mc-roundbar__label mc-display">R{r.round}</span>
+            <div className="mc-stack mc-stack--round">
+              {r.cells.filter((c) => c.count > 0).map((c) => (
+                <div key={c.tier} data-size={c.share >= 20 ? "l" : c.share >= 15 ? "m" : "s"}
+                  style={{ width: `${c.share}%`, background: `var(--mc-tier-${c.tier})`, color: tierInk(c.tier) }}
+                  title={`Round ${r.round} · ${name(c.tier)}: ${formatPercent(c.share)} (${formatInteger(c.count)} of ${formatInteger(r.total)})`}>
+                  <span>{segmentLabel(c.share)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </ChartFrame>
   );
 }
 
@@ -479,7 +605,8 @@ export function MapTapRoundsChart({ rounds }: { rounds: MapTapRound[] }): JSX.El
   const rows = rounds.map((r) => ({ ...r, label: `R${r.round} ×${r.weight}` }));
   return (
     <ChartFrame
-      height={200}
+      height={240}
+      header={<p className="mc-axis-title m-0">Average weighted points lost</p>}
       summary={`MapTap average weighted points lost per round: ${rows.map((r) => `${r.label} ${formatDecimal(r.averageWeightedLoss)}`).join(", ")}.`}
       table={
         <table className="mc-table mc-table--compact">
@@ -506,15 +633,15 @@ export function MapTapRoundsChart({ rounds }: { rounds: MapTapRound[] }): JSX.El
       }
     >
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={rows} margin={{ top: 20, right: 8, bottom: 0, left: -12 }}>
+        <BarChart data={rows} margin={{ top: 24, right: 8, bottom: 0, left: -12 }} barCategoryGap="22%">
           <CartesianGrid {...chart.grid} vertical={false} />
-          <XAxis dataKey="label" tick={chart.axisTick} axisLine={chart.axisLine} tickLine={false} />
+          <XAxis dataKey="label" tick={{ ...chart.axisTick, fontSize: 12.5, fontWeight: 600 }} axisLine={chart.axisLine} tickLine={false} interval={0} />
           <YAxis tick={chart.axisTick} axisLine={false} tickLine={false} width={44} />
           <ReferenceLine y={0} stroke="var(--mc-chart-grid)" />
           <Tooltip {...chart.tooltip} formatter={(v) => [formatDecimal(Number(v)), "Avg weighted points lost"]} />
           <Bar dataKey="averageWeightedLoss" fill="var(--mc-tradle-line)" stroke="var(--color-charcoal-950)" strokeWidth={2}
             isAnimationActive={false}>
-            <LabelList dataKey="averageWeightedLoss" position="top" fill="var(--color-cream-100)" fontSize={12}
+            <LabelList dataKey="averageWeightedLoss" position="top" fill="var(--color-cream-100)" fontSize={15} fontWeight={700}
               formatter={(v) => formatDecimal(Number(v))} />
           </Bar>
         </BarChart>

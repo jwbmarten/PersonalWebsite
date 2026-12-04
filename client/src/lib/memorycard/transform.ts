@@ -5,7 +5,7 @@
 //
 // Erasable TypeScript only (Node runs the tests directly).
 
-import { GEO_TIERS } from "./games.ts";
+import { GEO_TIER_SYMBOLS, GEO_TIERS } from "./games.ts";
 import { addDays, daysBetween, weekday } from "./ranges.ts";
 import type {
   Board,
@@ -463,4 +463,18 @@ export function geoRoundTiers(rounds: RoundSymbols[]): Array<{ tier: string; cel
       return { count, total: totals[i], share: totals[i] ? (count * 100) / totals[i] : null };
     }),
   })).filter((row) => row.tier !== "unknown" || row.cells.some((c) => c.count > 0));
+}
+
+/** Variation selectors don't change which symbol it is. */
+function plainSymbol(symbol: string): string {
+  return symbol.replace(/[\uFE0E\uFE0F]/g, "");
+}
+
+/**
+ * Recorded GeoHistory symbols the parser doesn't map to a tier (counted as "unknown" by the
+ * API), with their counts, so they can be listed rather than lost. The tier symbols are omitted.
+ */
+export function unrecognisedGeoSymbols(symbols: Count[]): Count[] {
+  const known = new Set(Object.values(GEO_TIER_SYMBOLS).map(plainSymbol));
+  return symbols.filter((s) => s.count > 0 && !known.has(plainSymbol(s.key)));
 }
