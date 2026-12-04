@@ -3,42 +3,64 @@ import logo from "../../assets/memorycard/memorycard-logo.png";
 import logoIntro from "../../assets/memorycard/memorycard-logo-intro.webp";
 
 // The logo's intro: the supplied animation (lossless animated WebP, 1.2 s, set to play once and
-// rest on its final coloured frame) on the first Memorycard visit in a tab; the static PNG after
-// that, for reduced motion, and wherever animated WebP isn't supported.
-const INTRO_KEY = "memorycard.logoIntro";
+// rest on its final coloured frame) plays each time Memorycard is opened: a load, a refresh, or a
+// return from another page of the site. The masthead stays mounted while the dashboard's views,
+// dates, filters and theme change, so those never replay it. Reduced motion, a failed download
+// and browsers without animated WebP get the static PNG.
+//
+// The file is fetched once (the HTTP cache applies) and each visit shows it through its own blob:
+// URL. A browser shares one decoded animation per image URL, so a single-play image shown again
+// at the same URL could appear already finished; a fresh URL starts from the first frame.
+let introBlob: Promise<Blob> | null = null;
+function loadIntro(): Promise<Blob> {
+  introBlob ??= fetch(logoIntro).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`logo intro ${r.status}`))));
+  introBlob.catch(() => {
+    introBlob = null; // Try again on the next visit.
+  });
+  return introBlob;
+}
 
-/** Whether this tab still has the intro to play (read only: the mark is set after mounting). */
-function introPending(): boolean {
-  try {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return false;
-    return sessionStorage.getItem(INTRO_KEY) === null;
-  } catch {
-    return false; // Storage disabled: no way to play it only once, so stay static.
-  }
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
 /**
  * The dashboard's masthead, centred above the view tabs: the supplied logo (cropped by CSS, never
- * redrawn; animated once per tab, see above), the banner and the games line.
+ * redrawn; animated on each visit, see above), the banner and the games line.
  */
 export function LogoBlock(): JSX.Element {
-  // Decided once per mount; the masthead stays mounted across views, filters and themes.
-  const [intro] = useState(introPending);
+  // "pending" until the animation is ready (the logo frame keeps its size meanwhile, so nothing
+  // shifts), then the blob URL to play, or "static" for the PNG.
+  const [intro, setIntro] = useState<string>(() => (prefersReducedMotion() ? "static" : "pending"));
   useEffect(() => {
-    if (!intro) return;
-    try {
-      sessionStorage.setItem(INTRO_KEY, "played");
-    } catch {
-      // Unreachable in practice (introPending needed storage); nothing to do.
-    }
-  }, [intro]);
+    if (prefersReducedMotion()) return;
+    let cancelled = false;
+    let url: string | null = null;
+    loadIntro().then(
+      (blob) => {
+        if (cancelled) return;
+        url = URL.createObjectURL(blob);
+        setIntro(url);
+      },
+      () => {
+        if (!cancelled) setIntro("static");
+      },
+    );
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, []);
+  const playing = intro !== "pending" && intro !== "static";
   return (
     <div className="mx-auto flex w-full max-w-[250px] flex-col items-center gap-2.5 sm:max-w-[330px]">
       <h1 className="m-0 w-full">
         <span className="mc-logo block w-full">
           <picture>
-            {intro && <source type="image/webp" srcSet={logoIntro} />}
-            <img src={logo} alt="Memorycard" width={1448} height={1086} decoding="async" />
+            {playing && <source type="image/webp" srcSet={intro} />}
+            {/* Transparent, not hidden, while the animation loads: the name stays available. */}
+            <img src={logo} alt="Memorycard" width={1448} height={1086} decoding="async"
+              style={intro === "pending" ? { opacity: 0 } : undefined} />
           </picture>
         </span>
       </h1>
