@@ -1,0 +1,103 @@
+/*
+ * Design tokens, in two layers. Today only the Memorycard dashboard uses them (scoped by a
+ * data-theme attribute on its root); they are named so they can later become the whole site's
+ * light ("paper") and dark ("night") themes by moving data-theme to <html> and adding a site
+ * toggle. Unused tokens and utilities change nothing on other pages.
+ *
+ *   1. Primitive palette: @theme colours (bg-cream-100, …), from the Memorycard logo and the
+ *      site's existing dark look (#0c1019 and #fdd262). "static" emits every step as a CSS
+ *      variable even when no utility uses it, because the chart and tier tokens refer to them.
+ *   2. Semantic tokens: --surface-*, --ink-*, --rule-*, --accent-*, defined per theme and
+ *      exposed to Tailwind with @theme inline (bg-surface-page, text-ink, …), so a utility
+ *      resolves on the element that carries data-theme.
+ */
+
+@theme static {
+  --color-cream-50: #fbf5e6;
+  --color-cream-100: #f5e9ce;
+  --color-cream-200: #ecdcb7;
+  --color-cream-300: #dcc89c;
+
+  --color-charcoal-600: #4a4644;
+  --color-charcoal-700: #393634;
+  --color-charcoal-800: #2d2b2a;
+  --color-charcoal-900: #242323;
+  --color-charcoal-950: #1b1a1a;
+
+  --color-sun-300: #fff76b;
+  --color-sun-400: #fdd262;
+  --color-sun-500: #f2c14e;
+
+  --color-leaf-300: #7fcaa2;
+  --color-leaf-400: #4fb287;
+  --color-leaf-500: #368e69;
+  --color-leaf-700: #23664b;
+
+  --color-vermilion-400: #f07a5e;
+  --color-vermilion-500: #e75838;
+  --color-wine-600: #982c38;
+  --color-wine-700: #7a2330;
+
+  --color-night-950: #0c1019;
+  --color-night-900: #121722;
+  --color-night-800: #1a2130;
+  --color-night-700: #273044;
+}
+
+[data-theme="paper"] {
+  color-scheme: light;
+  --surface-page: var(--color-cream-100);
+  --surface-raised: var(--color-cream-50);
+  --surface-sunken: var(--color-cream-200);
+  --surface-panel: var(--color-charcoal-900);
+  --surface-panel-raised: var(--color-charcoal-800);
+  --ink: var(--color-charcoal-900);
+  --ink-muted: #5d554b;
+  --ink-on-panel: var(--color-cream-100);
+  --ink-on-panel-muted: #c2b8a6;
+  --rule: var(--color-charcoal-900);
+  --rule-soft: rgb(36 35 35 / 0.16);
+  --rule-panel: var(--color-sun-500);
+  --accent: var(--color-sun-300);
+  --accent-strong: var(--color-sun-500);
+  --ink-on-accent: var(--color-charcoal-900);
+  --shadow: var(--color-charcoal-900);
+  --highlight: #fff3a6;
+}
+
+[data-theme="night"] {
+  color-scheme: dark;
+  --surface-page: var(--color-night-950);
+  --surface-raised: var(--color-night-900);
+  --surface-sunken: var(--color-night-800);
+  --surface-panel: var(--color-night-900);
+  --surface-panel-raised: var(--color-night-800);
+  --ink: var(--color-cream-100);
+  --ink-muted: #aba392;
+  --ink-on-panel: var(--color-cream-100);
+  --ink-on-panel-muted: #aba392;
+  --rule: var(--color-sun-400);
+  --rule-soft: rgb(245 233 206 / 0.14);
+  --rule-panel: var(--color-sun-400);
+  --accent: var(--color-sun-400);
+  --accent-strong: var(--color-sun-400);
+  --ink-on-accent: var(--color-charcoal-900);
+  --shadow: #000;
+  --highlight: #3d3a1f;
+}
+
+@theme inline {
+  --color-surface-page: var(--surface-page);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-surface-panel: var(--surface-panel);
+  --color-surface-panel-raised: var(--surface-panel-raised);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-on-panel: var(--ink-on-panel);
+  --color-ink-on-panel-muted: var(--ink-on-panel-muted);
+  --color-rule: var(--rule);
+  --color-rule-soft: var(--rule-soft);
+  --color-accent: var(--accent);
+  --color-ink-on-accent: var(--ink-on-accent);
+}

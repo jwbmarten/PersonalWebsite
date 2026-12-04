@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import './App.css'
 
@@ -6,6 +7,9 @@ import AnalyticsPing from "./components/analytics/AnalyticsPing";
 import Stats from "./components/pages/Stats";
 import Projects from "./components/pages/Projects";
 import Status from "./components/pages/Status";
+
+// Loaded on demand: the dashboard and its charts stay out of the other pages' bundle.
+const Memorycard = lazy(() => import("./components/pages/Memorycard"));
 
 function App() {
   return (
@@ -17,6 +21,7 @@ function App() {
         <Route path="/stats" element={<Stats/>} />
         <Route path="/projects" element={<Projects/>} />
         <Route path="/status" element={<Status/>} />
+        <Route path="/memorycard/*" element={<Suspense fallback={null}><Memorycard/></Suspense>} />
       </Routes>
     </>
   )

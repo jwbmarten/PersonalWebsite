@@ -1,0 +1,86 @@
+import type { JSX, ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { formatDecimal } from "../../../lib/memorycard/format";
+import type { HeatmapRow } from "../../../lib/memorycard/transform";
+import { TrophyIcon } from "./icons";
+import { heatStep } from "./heat";
+
+interface HeatmapProps {
+  caption: string;
+  columns: string[];
+  rows: HeatmapRow[];
+  /** Header for the optional total column. */
+  totalLabel?: string;
+  decimals?: boolean;
+  playerLink?: (slug: string) => string;
+  footer?: ReactNode;
+}
+
+/**
+ * Players × columns of values out of 100. It is a real table with every value printed, so the
+ * colour is never the only carrier of the information.
+ */
+export function Heatmap({ caption, columns, rows, totalLabel, decimals, playerLink }: HeatmapProps): JSX.Element {
+  return (
+    <div className="mc-table-wrap">
+      <table className="mc-table mc-table--compact mc-heat">
+        <caption className="mc-sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col" className="mc-sticky">
+              Player
+            </th>
+            {columns.map((c) => (
+              <th key={c} scope="col" className="mc-center">
+                {c}
+              </th>
+            ))}
+            {totalLabel && (
+              <th scope="col" className="mc-num">
+                {totalLabel}
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.player.slug}>
+              <th scope="row" className="mc-sticky">
+                <span className="inline-flex items-center gap-1">
+                  {row.highlight && (
+                    <>
+                      <TrophyIcon className="h-4 w-4 text-[var(--accent-strong)]" />
+                      <span className="mc-sr-only">Winner: </span>
+                    </>
+                  )}
+                  {playerLink ? (
+                    <Link className="mc-link" to={playerLink(row.player.slug)}>
+                      {row.player.name}
+                    </Link>
+                  ) : (
+                    row.player.name
+                  )}
+                </span>
+              </th>
+              {row.values.map((value, i) => (
+                <td
+                  key={i}
+                  className="mc-heat__cell"
+                  style={value === null ? undefined : { background: `var(--mc-heat-${heatStep(value)})` }}
+                >
+                  {value === null ? "–" : decimals ? formatDecimal(value) : value}
+                  {row.labels?.[i] && (
+                    <span className="mc-heat__emoji" aria-hidden="true">
+                      {row.labels[i]}
+                    </span>
+                  )}
+                </td>
+              ))}
+              {totalLabel && <td className="mc-num font-bold">{row.total ?? "–"}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

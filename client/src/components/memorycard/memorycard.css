@@ -1,0 +1,721 @@
+/*
+ * Memorycard dashboard styles. Everything is scoped under .mc-root, so other pages are unchanged.
+ * Colours come from the semantic tokens in src/styles/theme.css (paper and night themes);
+ * Memorycard-only tokens (game accents, the heatmap ramp, bevels, type roles) are defined here.
+ * Loaded only with the lazy /memorycard route.
+ */
+
+@font-face {
+  font-family: "MC Condensed";
+  src: url("../../assets/Roboto/static/Roboto_Condensed-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "MC Condensed";
+  src: url("../../assets/Roboto/static/Roboto_Condensed-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "MC Condensed";
+  src: url("../../assets/Roboto/static/Roboto_Condensed-BoldItalic.ttf") format("truetype");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "MC Condensed";
+  src: url("../../assets/Roboto/static/Roboto_Condensed-ExtraBoldItalic.ttf") format("truetype");
+  font-weight: 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* Component rules sit in Tailwind's components layer, so utility classes in the markup
+   (whitespace-normal, padding, colours) can override them. */
+@layer components {
+  .mc-root {
+    /* Type roles */
+    --mc-font-display: "MC Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+    --mc-font-data: "MC Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+
+    /* Border treatments */
+    --mc-border: 3px;
+    --mc-bevel: 14px;
+    --mc-bevel-sm: 8px;
+    --mc-shadow-offset: 4px;
+    --mc-pad: 0.875rem;
+
+    /* Game accents: header fills (with their text colours) and chart strokes on dark panels */
+    --mc-maptap: #2a7354;
+    --mc-maptap-ink: var(--color-cream-50);
+    --mc-maptap-line: var(--color-leaf-400);
+    --mc-geohistory: var(--color-sun-500);
+    --mc-geohistory-ink: var(--color-charcoal-900);
+    --mc-geohistory-line: var(--color-sun-500);
+    --mc-tradle: var(--color-wine-600);
+    --mc-tradle-ink: var(--color-cream-100);
+    --mc-tradle-line: var(--color-vermilion-400);
+
+    /* Heatmap ramp for round scores out of 100 (charcoal text on every step) */
+    --mc-heat-0: #ee8a72;
+    --mc-heat-1: #f4ae84;
+    --mc-heat-2: #f7d47f;
+    --mc-heat-3: #dfe492;
+    --mc-heat-4: #a9d79c;
+    --mc-heat-5: #6fbf8c;
+
+    /* GeoHistory tiers and Tradle outcomes */
+    --mc-tier-perfect: var(--color-leaf-700);
+    --mc-tier-great: var(--color-leaf-400);
+    --mc-tier-ballpark: var(--color-sun-500);
+    --mc-tier-off: var(--color-vermilion-500);
+    --mc-tier-zero: #6b6560;
+    --mc-tier-unknown: #9b958a;
+    --mc-solved: var(--color-leaf-400);
+    --mc-failed: var(--color-vermilion-500);
+
+    /* Charts on dark panels */
+    --mc-chart-grid: rgb(245 233 206 / 0.12);
+    --mc-chart-axis: #c2b8a6;
+    --mc-chart-rolling: var(--color-sun-300);
+
+    min-height: 100vh;
+    background: var(--surface-page);
+    color: var(--ink);
+    font-family: var(--mc-font-data);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mc-root[data-theme="night"] {
+    --mc-heat-0: #a4472f;
+    --mc-heat-1: #a9683b;
+    --mc-heat-2: #8e7a32;
+    --mc-heat-3: #6c7a3a;
+    --mc-heat-4: #3f7a52;
+    --mc-heat-5: #2b8059;
+  }
+
+  .mc-root *:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--color-charcoal-900);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mc-root *,
+    .mc-root *::before,
+    .mc-root *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* --- Type ------------------------------------------------------------------------------------ */
+
+  .mc-display {
+    font-family: var(--mc-font-display);
+    font-weight: 800;
+    font-style: italic;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    line-height: 1.05;
+  }
+
+  .mc-label {
+    font-family: var(--mc-font-data);
+    font-weight: 700;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .mc-num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mc-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* --- The logo -------------------------------------------------------------------------------- */
+
+  /* Crops the artwork's transparent margins (opaque area 1374 × 738 of 1448 × 1086) without
+     distorting it: the image keeps its own aspect ratio and is only offset inside the frame. */
+  .mc-logo {
+    position: relative;
+    aspect-ratio: 1374 / 738;
+    overflow: hidden;
+  }
+  .mc-logo img {
+    position: absolute;
+    left: -2.33%;
+    top: -24.53%;
+    width: 105.39%;
+    max-width: none;
+    height: auto;
+  }
+
+  /* --- Bevelled panels ------------------------------------------------------------------------- */
+
+  .mc-bevel {
+    clip-path: polygon(
+      var(--b, var(--mc-bevel)) 0,
+      100% 0,
+      100% calc(100% - var(--b, var(--mc-bevel))),
+      calc(100% - var(--b, var(--mc-bevel))) 100%,
+      0 100%,
+      0 var(--b, var(--mc-bevel))
+    );
+  }
+
+  /* A panel is three layers: a hard drop shadow, a frame (the border colour, clipped) and the
+     body (the fill, clipped slightly tighter). */
+  .mc-panel {
+    position: relative;
+    filter: drop-shadow(var(--mc-shadow-offset) var(--mc-shadow-offset) 0 var(--shadow));
+    min-width: 0;
+  }
+  .mc-panel__frame {
+    --b: var(--mc-bevel);
+    background: var(--rule);
+    padding: var(--mc-border);
+    height: 100%;
+  }
+  .mc-panel--dark .mc-panel__frame {
+    background: var(--rule-panel);
+  }
+  .mc-panel__body {
+    --b: calc(var(--mc-bevel) - 1px);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .mc-panel--light .mc-panel__body {
+    background: var(--surface-raised);
+    color: var(--ink);
+  }
+  .mc-panel--dark .mc-panel__body {
+    background: var(--surface-panel);
+    color: var(--ink-on-panel);
+  }
+
+  .mc-panel__header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    padding: 0.55rem var(--mc-pad) 0.5rem calc(var(--mc-pad) + 0.25rem);
+    border-bottom: var(--mc-border) solid var(--rule);
+  }
+  .mc-panel--dark .mc-panel__header {
+    border-bottom-color: var(--rule-panel);
+  }
+  .mc-panel--light .mc-panel__header {
+    background: var(--surface-panel);
+    color: var(--ink-on-panel);
+  }
+  .mc-panel__title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: clamp(1.05rem, 0.9rem + 0.5vw, 1.4rem);
+    color: var(--accent);
+  }
+  .mc-panel__title svg {
+    flex: none;
+    width: 1.15em;
+    height: 1.15em;
+  }
+  .mc-panel__actions {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .mc-panel__content {
+    padding: var(--mc-pad);
+    flex: 1;
+    min-width: 0;
+  }
+  .mc-panel__content--flush {
+    padding: 0;
+  }
+  .mc-panel__footer {
+    padding: 0.35rem var(--mc-pad) 0.55rem;
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+  }
+  .mc-panel--dark .mc-panel__footer {
+    color: var(--ink-on-panel-muted);
+  }
+
+  /* A scope tag says which period a figure covers: day, selected period or all time. */
+  .mc-scope {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.1rem 0.45rem;
+    border: 2px solid currentColor;
+    font-family: var(--mc-font-data);
+    font-weight: 700;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transform: skewX(-10deg);
+  }
+  .mc-scope > span {
+    display: inline-block;
+    transform: skewX(10deg);
+  }
+  .mc-scope--day {
+    color: var(--color-sun-300);
+  }
+  .mc-scope--period {
+    color: var(--color-leaf-300);
+  }
+  .mc-scope--alltime {
+    color: #f3a28c;
+  }
+  .mc-scope--today {
+    color: #d7cdbb;
+  }
+
+  /* --- Slanted bars: banners, the date stepper, tabs ------------------------------------------- */
+
+  .mc-slant {
+    clip-path: polygon(var(--s, 14px) 0, 100% 0, calc(100% - var(--s, 14px)) 100%, 0 100%);
+  }
+
+  .mc-banner {
+    --s: 18px;
+    background: var(--color-charcoal-900);
+    color: var(--color-cream-100);
+    padding: 0.45rem 1.75rem;
+    text-align: center;
+    letter-spacing: 0.18em;
+  }
+  .mc-root[data-theme="night"] .mc-banner {
+    background: var(--color-sun-400);
+    color: var(--color-charcoal-900);
+  }
+
+  .mc-stepper {
+    display: flex;
+    align-items: stretch;
+    filter: drop-shadow(var(--mc-shadow-offset) var(--mc-shadow-offset) 0 var(--shadow));
+    min-width: 0;
+  }
+  .mc-stepper__button {
+    --s: 14px;
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    background: var(--accent);
+    color: var(--ink-on-accent);
+    border: 0;
+    cursor: pointer;
+  }
+  .mc-stepper__button:disabled {
+    background: var(--surface-sunken);
+    color: var(--ink-muted);
+    cursor: not-allowed;
+  }
+  .mc-stepper__button svg {
+    width: 1.3rem;
+    height: 1.3rem;
+  }
+  .mc-stepper__date {
+    --s: 14px;
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 0 -10px;
+    padding: 0.5rem 1.6rem;
+    background: var(--color-charcoal-900);
+    color: var(--color-cream-100);
+    min-width: 0;
+  }
+  .mc-stepper__date input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+  }
+  .mc-stepper__date input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+
+  .mc-tabs {
+    display: flex;
+    gap: 0.35rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 0.15rem 0.5rem 0.4rem 0.15rem;
+  }
+  .mc-tab {
+    --s: 10px;
+    flex: none;
+    padding: 0.45rem 1.25rem;
+    background: var(--surface-sunken);
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 1rem;
+  }
+  .mc-tab:hover {
+    background: var(--highlight);
+  }
+  .mc-tab[aria-current="page"] {
+    background: var(--color-charcoal-900);
+    color: var(--color-sun-300);
+  }
+  .mc-root[data-theme="night"] .mc-tab[aria-current="page"] {
+    background: var(--color-sun-400);
+    color: var(--color-charcoal-900);
+  }
+
+  /* Segmented controls (game, period, theme) */
+  .mc-seg {
+    display: inline-flex;
+    border: 2px solid currentColor;
+    transform: skewX(-10deg);
+  }
+  .mc-seg button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 0.2rem 0.6rem;
+    font-family: var(--mc-font-data);
+    font-weight: 700;
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .mc-seg button > span {
+    display: inline-block;
+    transform: skewX(10deg);
+  }
+  .mc-seg button + button {
+    border-left: 2px solid currentColor;
+  }
+  .mc-seg button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--ink-on-accent);
+  }
+  .mc-panel--dark .mc-seg,
+  .mc-panel--light .mc-panel__header .mc-seg {
+    color: var(--ink-on-panel);
+  }
+
+  /* --- Tables ---------------------------------------------------------------------------------- */
+
+  .mc-table-wrap {
+    /* Positioned, so absolutely positioned descendants (screen-reader-only text) are clipped
+       here instead of widening the page on narrow screens. */
+    position: relative;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .mc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .mc-table th,
+  .mc-table td {
+    padding: 0.36rem 0.6rem;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .mc-table thead th {
+    font-family: var(--mc-font-data);
+    font-weight: 700;
+    font-style: italic;
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: var(--color-charcoal-900);
+    color: var(--color-cream-100);
+  }
+  .mc-panel--dark .mc-table thead th {
+    background: var(--surface-panel-raised);
+  }
+  .mc-table tbody tr + tr td,
+  .mc-table tbody tr + tr th {
+    border-top: 1px solid var(--rule-soft);
+  }
+  .mc-table tbody th {
+    font-weight: 700;
+  }
+  .mc-table .mc-num,
+  .mc-table td.mc-num,
+  .mc-table th.mc-num {
+    text-align: right;
+  }
+  /* Below 640px the daily scoreboard keeps all three games in view: icon-only headers (names stay
+     for screen readers), no per-cell rank (the winner keeps the trophy) and tighter cells. */
+  @media (max-width: 639px) {
+    .mc-table.mc-scoreboard th,
+    .mc-table.mc-scoreboard td {
+      padding-left: 0.35rem;
+      padding-right: 0.35rem;
+    }
+  }
+  .mc-table .mc-center {
+    text-align: center;
+  }
+  .mc-table--striped tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--surface-sunken) 55%, transparent);
+  }
+  .mc-table--compact th,
+  .mc-table--compact td {
+    padding: 0.25rem 0.5rem;
+  }
+  .mc-table .mc-sticky {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface-raised);
+  }
+  .mc-panel--dark .mc-table .mc-sticky {
+    background: var(--surface-panel);
+  }
+  /* An opaque sticky cell still shows its row's stripe: the stripe is layered over the cell's own
+     background as a flat (single-colour) image. */
+  .mc-table--striped tbody tr:nth-child(even) .mc-sticky {
+    background-image: linear-gradient(
+      color-mix(in srgb, var(--surface-sunken) 55%, transparent),
+      color-mix(in srgb, var(--surface-sunken) 55%, transparent)
+    );
+  }
+  /* Dark panels stripe with a faint cream tint instead of the page's sunken surface. */
+  .mc-panel--dark .mc-table--striped tbody tr:nth-child(even) {
+    background: rgb(245 233 206 / 0.06);
+  }
+  .mc-panel--dark .mc-table--striped tbody tr:nth-child(even) .mc-sticky {
+    background-image: linear-gradient(rgb(245 233 206 / 0.06), rgb(245 233 206 / 0.06));
+  }
+  .mc-table thead .mc-sticky {
+    z-index: 2;
+    background: var(--color-charcoal-900);
+  }
+
+  /* Game column headers in the scoreboard */
+  .mc-table th.mc-game-maptap {
+    background: var(--mc-maptap);
+    color: var(--mc-maptap-ink);
+  }
+  .mc-table th.mc-game-geohistory {
+    background: var(--mc-geohistory);
+    color: var(--mc-geohistory-ink);
+  }
+  .mc-table th.mc-game-tradle {
+    background: var(--mc-tradle);
+    color: var(--mc-tradle-ink);
+  }
+
+  /* A winning cell: highlighted, with a trophy and a text label for screen readers */
+  .mc-win {
+    background: var(--highlight);
+    font-weight: 700;
+  }
+  .mc-root[data-theme="night"] .mc-win {
+    color: var(--color-sun-300);
+  }
+
+  .mc-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+  }
+  .mc-sort svg {
+    width: 0.8rem;
+    height: 0.8rem;
+    opacity: 0.45;
+  }
+  .mc-sort[data-active="true"] svg {
+    opacity: 1;
+  }
+
+  .mc-link {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-decoration-color: var(--accent-strong);
+    text-underline-offset: 3px;
+  }
+  .mc-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* --- Heatmap --------------------------------------------------------------------------------- */
+
+  .mc-heat td.mc-heat__cell {
+    text-align: center;
+    color: var(--color-charcoal-900);
+    font-weight: 700;
+    border-left: 2px solid var(--surface-raised);
+  }
+  .mc-root[data-theme="night"] .mc-heat td.mc-heat__cell {
+    color: var(--color-cream-50);
+    border-left-color: var(--surface-panel);
+  }
+  .mc-heat__emoji {
+    font-size: 0.75rem;
+    margin-left: 0.25rem;
+    font-weight: 400;
+  }
+
+  /* --- Bars ------------------------------------------------------------------------------------ */
+
+  .mc-stack {
+    display: flex;
+    height: 2.4rem;
+    border: var(--mc-border) solid var(--color-charcoal-950);
+    overflow: hidden;
+  }
+  .mc-stack > div {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 700;
+    color: var(--color-charcoal-900);
+    font-size: 0.85rem;
+  }
+  .mc-swatch {
+    display: inline-block;
+    width: 0.85rem;
+    height: 0.85rem;
+    border: 2px solid var(--color-charcoal-950);
+    vertical-align: -0.1rem;
+  }
+
+  /* --- States ---------------------------------------------------------------------------------- */
+
+  .mc-skeleton {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .mc-skeleton > div {
+    height: 0.9rem;
+    background: linear-gradient(90deg, var(--rule-soft), transparent, var(--rule-soft));
+    background-size: 200% 100%;
+    animation: mc-shimmer 1.4s linear infinite;
+  }
+  @keyframes mc-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  .mc-button {
+    --s: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 0;
+    padding: 0.35rem 1rem;
+    background: var(--accent);
+    color: var(--ink-on-accent);
+    font-family: var(--mc-font-data);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.8rem;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .mc-preview-banner {
+    background: repeating-linear-gradient(-45deg, #f2c14e 0 14px, #242323 14px 28px);
+    padding: 4px;
+  }
+  .mc-preview-banner > div {
+    background: #242323;
+    color: #fff76b;
+  }
+
+  .mc-input {
+    border: 2px solid var(--rule);
+    background: var(--surface-raised);
+    color: var(--ink);
+    padding: 0.2rem 0.4rem;
+    font-family: var(--mc-font-data);
+    font-weight: 500;
+  }
+
+  /* Calendars */
+  .mc-cal {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, var(--cell, 11px));
+    grid-auto-columns: var(--cell, 11px);
+    gap: 3px;
+  }
+  .mc-cal > span {
+    display: block;
+    background: rgb(245 233 206 / 0.08);
+  }
+  .mc-cal > span[data-outside="true"] {
+    background: transparent;
+  }
+  .mc-cal > span[data-level="played"] {
+    background: var(--mc-maptap-line);
+  }
+  .mc-cal > span[data-level="0"] {
+    background: var(--mc-failed);
+  }
+  .mc-cal > span[data-level="1"] {
+    background: #5b7d63;
+  }
+  .mc-cal > span[data-level="2"] {
+    background: #4a9a6f;
+  }
+  .mc-cal > span[data-level="3"] {
+    background: #4fb287;
+  }
+  .mc-cal > span[data-level="4"] {
+    background: #a8e4bd;
+  }
+  .mc-cal > span[data-win="true"] {
+    outline: 2px solid var(--color-sun-300);
+    outline-offset: -2px;
+  }
+}

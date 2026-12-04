@@ -104,6 +104,16 @@ export default function NavBar(): JSX.Element {
                         </div>
                         
                     </li>
+                    <li className='px-1 lg:px-4'>
+                        <div className='flex flex-row items-center justify-center gap-2'>
+                            <img 
+                                src="/icons/memorycard.svg"
+                                alt=""
+                                className="w-6 h-6 flex-shrink-0"
+                            />
+                            <NavText href='/memorycard' text='Memorycard' />
+                        </div>
+                    </li>
                     
                 </ul>
 
@@ -168,6 +178,16 @@ export default function NavBar(): JSX.Element {
                                             className="w-6 h-6 flex-shrink-0"
                                         />
                                         <NavLink to='/stats' onClick={() => setOpen(false)} className='block px-5 py-5 hover:underline text-white text-center font-arvo text-xl'>Site Analytics</NavLink>
+                                        </div>
+                                    </li>
+                                    <li>
+                                        <div className='flex flex-row items-center justify-center'>
+                                        <img 
+                                            src="/icons/memorycard.svg"
+                                            alt=""
+                                            className="w-6 h-6 flex-shrink-0"
+                                        />
+                                        <NavLink to='/memorycard' onClick={() => setOpen(false)} className='block px-5 py-5 hover:underline text-white text-center font-arvo text-xl'>Memorycard</NavLink>
                                         </div>
                                     </li>
                                     
