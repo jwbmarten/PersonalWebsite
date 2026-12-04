@@ -1369,20 +1369,17 @@
 
   /* Calendars: one grid holding the month labels (row 1), the weekday labels (column 1) and the
      days (Sunday-first week columns). Square days grow to fill the panel up to 15 px and shrink
-     to --cal-min (a whole year fits a half-width panel from about 1,300 px), below which the calendar
+     to --cal-min (a whole year fits a half-width panel from 1,280 px), below which the calendar
      scrolls sideways, opening on the latest weeks, with the weekday labels pinned. */
   .mc-cal {
     --cal-min: 8px;
     --cal-gap: 2px;
-    --cal-label: 1.6rem;
+    --cal-label: 1.45rem;
     display: grid;
     grid-template-columns: var(--cal-label) repeat(var(--weeks), minmax(var(--cal-min), 15px));
     gap: var(--cal-gap);
-    box-sizing: border-box;
     width: 100%;
-    /* Room for the last month's label, which can start in the final week. */
-    padding-right: 0.9rem;
-    min-width: calc(var(--cal-label) + var(--weeks) * (var(--cal-min) + var(--cal-gap)) + 0.9rem);
+    min-width: calc(var(--cal-label) + var(--weeks) * (var(--cal-min) + var(--cal-gap)));
     font-size: 0.66rem;
     line-height: 1;
   }
@@ -1393,13 +1390,17 @@
     white-space: nowrap;
     color: var(--ink-on-panel-muted);
   }
+  .mc-cal__month--end {
+    justify-self: end;
+    width: max-content;
+  }
   .mc-cal__weekday {
     grid-column: 1;
     position: sticky;
     left: 0;
     z-index: 1;
     align-self: center;
-    padding-right: 0.35rem;
+    padding-right: 0.25rem;
     background: var(--surface-panel);
     color: var(--ink-on-panel-muted);
   }
@@ -2024,6 +2025,26 @@
     height: 3px;
     background: var(--rule-soft);
   }
+  /* The game breakdown starts a new part of the profile: set apart from the all-time cards
+     (about 44 px on desktop, 34 px on phones, with the page's 24 px gap) and a larger heading. */
+  .mc-breakdown {
+    margin-top: 1.25rem;
+  }
+  .mc-subhead--major {
+    font-size: 1.4rem;
+    color: var(--ink);
+  }
+  .mc-subhead--major::after {
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+  }
+  @media (max-width: 639px) {
+    .mc-breakdown {
+      margin-top: 0.625rem;
+    }
+    .mc-subhead--major {
+      font-size: 1.2rem;
+    }
+  }
 
   /* All-time game cards: the whole card selects its game for the breakdown below. The chosen
      card's frame takes the game's colour and says so. */
@@ -2090,6 +2111,7 @@
   /* The game breakdown bar: the main navigation's angular style one step down (no frame,
      smaller tabs), three equal tabs, the chosen one in its game's colour. */
   .mc-gamenav {
+    align-self: center;
     width: 100%;
     max-width: 50rem;
     filter: drop-shadow(3px 3px 0 var(--shadow));

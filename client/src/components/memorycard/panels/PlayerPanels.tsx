@@ -168,7 +168,10 @@ export function PlayerCalendar({ history, game, from, to, kind, collectedFrom }:
             ? `${history.player.name} played ${GAMES[game].name} on ${played} days between ${formatMediumDate(from)} and ${formatMediumDate(to)}.`
             : `${history.player.name}'s ${GAMES[game].name} results by day; ${wins} wins. The data table under the history chart lists every result.`) + records}>
           {months.map((m) => (
-            <span key={m.month} className="mc-cal__month" style={{ gridColumn: m.week + 2 }}>
+            // A month starting in the last two weeks ends its label at the calendar's edge
+            // (extending left, over weeks without a label) instead of running past it.
+            <span key={m.month} className={`mc-cal__month${weeks.length - m.week <= 2 ? " mc-cal__month--end" : ""}`}
+              style={{ gridColumn: weeks.length - m.week <= 2 ? `${m.week + 2} / -1` : m.week + 2 }}>
               {formatCalendarDate(`${m.month}-01`, { month: "short" }, "en-US")}
             </span>
           ))}

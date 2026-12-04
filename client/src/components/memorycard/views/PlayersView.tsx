@@ -167,9 +167,9 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
         </div>
       </section>
 
-      <section className="mc-breakdown flex flex-col gap-6" aria-labelledby="mc-breakdown-title">
-        <div className="flex flex-col gap-3">
-          <h3 className="mc-subhead mc-display" id="mc-breakdown-title">Game breakdown</h3>
+      <section className="mc-breakdown flex flex-col gap-7" aria-labelledby="mc-breakdown-title">
+        <div className="flex flex-col gap-4">
+          <h3 className="mc-subhead mc-subhead--major mc-display" id="mc-breakdown-title">Game breakdown</h3>
           <nav className={`mc-gamenav mc-gamenav--${game}`} aria-labelledby="mc-breakdown-title">
             <ul className="mc-gamenav__list mc-bevel">
               {GAME_SLUGS.map((g) => (
