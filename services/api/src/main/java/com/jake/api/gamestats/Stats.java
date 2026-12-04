@@ -153,7 +153,12 @@ public final class Stats {
     public record MapTapRound(int round, int weight, BigDecimal average, int perfect, BigDecimal averageWeightedLoss) {
     }
 
-    public record PlayerRounds<P>(P player, int results, List<BigDecimal> averages) {
+    /**
+     * One player's rounds (1–5): the average score, rounds scored exactly 100, and the average
+     * weighted points lost ({@code (100 − score) × weight}).
+     */
+    public record PlayerRounds<P>(P player, int results, List<BigDecimal> averages, List<Integer> perfect,
+                                  List<BigDecimal> averageWeightedLoss) {
     }
 
     /** Symbol and tier counts, overall and per round. An unknown symbol's tier is "unknown". No values are invented. */
@@ -161,5 +166,47 @@ public final class Stats {
     }
 
     public record RoundSymbols(int round, List<Count> symbols, List<Count> tiers) {
+    }
+
+    // --- Records -----------------------------------------------------------------------------
+
+    /**
+     * The best single results and the biggest winning margins in a range. Each puzzle is ranked
+     * among the whole population first; with {@code player}, the lists are then restricted to
+     * that player's results (personal bests) and outright wins.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Records<P>(String game, LocalDate from, LocalDate to, P player, List<RecordResult<P>> topResults,
+                             List<RecordMargin<P>> biggestMargins) {
+    }
+
+    /**
+     * One result: the highest score, or the fewest guesses of a solve (failures are never
+     * records). {@code rank} and {@code participants} are on that puzzle, among the population.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record RecordResult<P>(P player, String puzzleKey, LocalDate puzzleDate, Integer score, Integer maxScore,
+                                  Boolean solved, Integer attempts, Integer maxAttempts, int rank, int participants,
+                                  boolean winner) {
+    }
+
+    /** An outright win (margin above 0) and its margin: points, or guesses with a failure as {@code max + 1}. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record RecordMargin<P>(String puzzleKey, LocalDate puzzleDate, P winner, int margin, int participants) {
+    }
+
+    // --- Players -----------------------------------------------------------------------------
+
+    /** The players of the population with at least one counted result, in player order. */
+    public record PlayerDirectory<P>(List<DirectoryPlayer<P>> players) {
+    }
+
+    /** A player and the games they have played, in catalog order. */
+    public record DirectoryPlayer<P>(P player, List<PlayerGame> games) {
+    }
+
+    /** Dates are puzzle dates; null for a number game without an epoch. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PlayerGame(String game, int played, LocalDate firstPuzzleDate, LocalDate lastPuzzleDate) {
     }
 }

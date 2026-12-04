@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.jake.api.model.games.Game;
+
 /**
  * The public games statistics API (design §9), served at {@code /api/games/**} through Caddy.
  *
@@ -75,11 +77,36 @@ public class PublicGamesController {
         return ok(stats.publicHistory(stats.game(game), player, DateRange.parse(from, to)));
     }
 
+    /** With {@code player}, that public player's own breakdown (404 {@code player_not_found} otherwise). */
     @GetMapping("/{game}/rounds")
     public ResponseEntity<Stats.Breakdown<PlayerView.PublicPlayer>> rounds(
             @PathVariable String game, @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to) {
-        return ok(stats.breakdown(stats.game(game), DateRange.parse(from, to), PlayerView.PUBLIC));
+            @RequestParam(required = false) String to, @RequestParam(required = false) String player) {
+        Game known = stats.game(game);
+        return ok(stats.publicBreakdown(known, DateRange.parse(from, to), playerSlug(player)));
+    }
+
+    /** Best results and biggest margins; with {@code player}, that player's, ranked among everyone. */
+    @GetMapping("/{game}/records")
+    public ResponseEntity<Stats.Records<PlayerView.PublicPlayer>> records(
+            @PathVariable String game, @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to, @RequestParam(required = false) String player) {
+        Game known = stats.game(game);
+        return ok(stats.publicRecords(known, DateRange.parse(from, to), playerSlug(player)));
+    }
+
+    /** Public players with at least one counted result, and the games they have played. */
+    @GetMapping("/players")
+    public ResponseEntity<Stats.PlayerDirectory<PlayerView.PublicPlayer>> players() {
+        return ok(stats.players(PlayerView.PUBLIC));
+    }
+
+    /** An optional player slug; present but blank is a 400 (it can never match a public slug). */
+    private static String playerSlug(String player) {
+        if (player != null && player.isBlank()) {
+            throw StatsException.badRequest("invalid_parameter");
+        }
+        return player;
     }
 
     private static <T> ResponseEntity<T> ok(T body) {

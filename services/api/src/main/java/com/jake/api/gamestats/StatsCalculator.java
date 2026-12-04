@@ -449,19 +449,30 @@ public final class StatsCalculator<P> {
         List<Stats.PlayerRounds<P>> players = new ArrayList<>();
         for (List<StatsRow<P>> playerRows : byPlayer(rows).values()) {
             long[] playerSums = new long[rounds];
+            long[] playerLosses = new long[rounds];
+            int[] playerPerfect = new int[rounds];
             int[] playerCounts = new int[rounds];
             for (StatsRow<P> row : playerRows) {
                 int[] scores = roundScores(row.details());
                 for (int i = 0; i < rounds && i < scores.length; i++) {
                     playerSums[i] += scores[i];
+                    playerLosses[i] += (long) (MAPTAP_ROUND_MAX - scores[i]) * MAPTAP_WEIGHTS[i];
                     playerCounts[i]++;
+                    if (scores[i] == MAPTAP_ROUND_MAX) {
+                        playerPerfect[i]++;
+                    }
                 }
             }
             List<BigDecimal> averages = new ArrayList<>(rounds);
+            List<Integer> perfectRounds = new ArrayList<>(rounds);
+            List<BigDecimal> weightedLoss = new ArrayList<>(rounds);
             for (int i = 0; i < rounds; i++) {
                 averages.add(mean(playerSums[i], playerCounts[i]));
+                perfectRounds.add(playerPerfect[i]);
+                weightedLoss.add(mean(playerLosses[i], playerCounts[i]));
             }
-            players.add(new Stats.PlayerRounds<>(playerRows.get(0).player(), playerRows.size(), averages));
+            players.add(new Stats.PlayerRounds<>(playerRows.get(0).player(), playerRows.size(), averages,
+                    perfectRounds, weightedLoss));
         }
         players.sort(Comparator.comparing(Stats.PlayerRounds::player, playerOrder));
         return new Stats.MapTapRounds<>(perRound, players);
@@ -515,6 +526,81 @@ public final class StatsCalculator<P> {
     /** Every tier in display order, including zero counts, so the shape is stable. */
     private static List<Stats.Count> tierCounts(Map<String, Integer> counts) {
         return TIER_ORDER.stream().map(tier -> new Stats.Count(tier, counts.getOrDefault(tier, 0))).toList();
+    }
+
+    // --- Records -----------------------------------------------------------------------------
+
+    /**
+     * The best {@link #EXTREMES} single results and the {@link #EXTREMES} biggest outright winning
+     * margins. Every puzzle is ranked among all of {@code rows} (the whole population) before
+     * {@code playerId}, if given, restricts the lists to that player's results and wins, so a
+     * player's records carry the same ranks and margins as the public boards.
+     *
+     * <p>Best results: the ranking value (highest score, or fewest guesses of a solve; failures
+     * are never records), then the most recent puzzle, then player order. Margins: larger first,
+     * then the most recent puzzle. A tied first place (margin 0) is not a margin record.
+     */
+    public Stats.Records<P> records(List<StatsRow<P>> rows, Long playerId, P player, LocalDate from, LocalDate to) {
+        record Placed<P>(Ranked<P> entry, int participants) {
+        }
+        List<Placed<P>> results = new ArrayList<>();
+        List<RankedPuzzle<P>> wins = new ArrayList<>();
+        for (List<StatsRow<P>> puzzleRows : byPuzzle(rows)) {
+            RankedPuzzle<P> ranked = rank(puzzleRows);
+            for (Ranked<P> entry : ranked.entries()) {
+                if (entry.row().succeeded() && (playerId == null || entry.row().playerId() == playerId)) {
+                    results.add(new Placed<>(entry, ranked.participants()));
+                }
+            }
+            if (ranked.competitive() && ranked.margin() > 0
+                    && (playerId == null || ranked.entries().get(0).row().playerId() == playerId)) {
+                wins.add(ranked);
+            }
+        }
+        Comparator<Placed<P>> best = Comparator.<Placed<P>>comparingLong(p -> rankKey(p.entry().row()))
+                .thenComparing(Comparator.<Placed<P>>comparingLong(p -> p.entry().row().ordinal()).reversed())
+                .thenComparing(p -> p.entry().row().player(), playerOrder)
+                .thenComparingLong(p -> p.entry().row().playerId());
+        List<Stats.RecordResult<P>> topResults = results.stream().sorted(best).limit(EXTREMES).map(placed -> {
+            Ranked<P> entry = placed.entry();
+            StatsRow<P> row = entry.row();
+            int count = placed.participants();
+            return switch (row.metric()) {
+                case ResultMetric.Score s -> new Stats.RecordResult<>(row.player(), row.puzzle().key(),
+                        row.puzzleDate(), s.score(), s.maxScore(), null, null, null, entry.rank(), count, entry.winner());
+                case ResultMetric.Attempts a -> new Stats.RecordResult<>(row.player(), row.puzzle().key(),
+                        row.puzzleDate(), null, null, a.solved(), a.attempts(), a.maxAttempts(), entry.rank(), count,
+                        entry.winner());
+            };
+        }).toList();
+        List<Stats.RecordMargin<P>> biggestMargins = wins.stream()
+                .sorted(Comparator.<RankedPuzzle<P>>comparingInt(RankedPuzzle::margin).reversed()
+                        .thenComparing(Comparator.<RankedPuzzle<P>>comparingLong(
+                                p -> p.entries().get(0).row().ordinal()).reversed()))
+                .limit(EXTREMES)
+                .map(p -> new Stats.RecordMargin<>(p.puzzle().key(), p.puzzleDate(), p.entries().get(0).row().player(),
+                        p.margin(), p.participants()))
+                .toList();
+        return new Stats.Records<>(game.slug(), from, to, player, topResults, biggestMargins);
+    }
+
+    // --- Participation -----------------------------------------------------------------------
+
+    /** One player's participation in this game (for the player directory). */
+    public record Participation<P>(long playerId, P player, Stats.PlayerGame game) {
+    }
+
+    /** Per player (ordered by internal ID): results played and the first and last puzzle dates. */
+    public List<Participation<P>> participation(List<StatsRow<P>> rows) {
+        List<Participation<P>> players = new ArrayList<>();
+        for (Map.Entry<Long, List<StatsRow<P>>> entry : byPlayer(rows).entrySet()) {
+            List<StatsRow<P>> playerRows = entry.getValue();
+            StatsRow<P> first = playerRows.get(0);
+            StatsRow<P> last = playerRows.get(playerRows.size() - 1);
+            players.add(new Participation<>(entry.getKey(), first.player(),
+                    new Stats.PlayerGame(game.slug(), playerRows.size(), first.puzzleDate(), last.puzzleDate())));
+        }
+        return players;
     }
 
     // --- Arithmetic --------------------------------------------------------------------------

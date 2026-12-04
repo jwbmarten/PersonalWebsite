@@ -139,6 +139,33 @@ public class GameStatsService {
     }
 
     /**
+     * The public breakdown, or with {@code playerSlug} one public player's own rounds, symbols or
+     * guesses. An unknown and a hidden slug are the same 404.
+     */
+    public Stats.Breakdown<PlayerView.PublicPlayer> publicBreakdown(Game game, DateRange range, String playerSlug) {
+        PlayerView<PlayerView.PublicPlayer> view = PlayerView.PUBLIC;
+        if (playerSlug == null) {
+            return breakdown(game, range, view);
+        }
+        PlayerRef player = publicPlayer(playerSlug);
+        List<StatsRow<PlayerView.PublicPlayer>> mine = rangeRows(game, range, view).stream()
+                .filter(row -> row.playerId() == player.playerId()).toList();
+        return calculator(game, view).breakdown(mine, range.from(), range.to());
+    }
+
+    /**
+     * Records: the best results and biggest margins of the public population, or with
+     * {@code playerSlug} that player's own, ranked among everyone first.
+     */
+    public Stats.Records<PlayerView.PublicPlayer> publicRecords(Game game, DateRange range, String playerSlug) {
+        PlayerView<PlayerView.PublicPlayer> view = PlayerView.PUBLIC;
+        PlayerRef player = playerSlug == null ? null : publicPlayer(playerSlug);
+        return calculator(game, view).records(rangeRows(game, range, view),
+                player == null ? null : player.playerId(), player == null ? null : view.map().apply(player),
+                range.from(), range.to());
+    }
+
+    /**
      * One public player's history. An unknown slug and a hidden player's slug are the same 404:
      * the public API never reveals that a hidden player exists.
      */
@@ -148,14 +175,42 @@ public class GameStatsService {
         Optional<GameStatsRepository.Row> mine = rows.stream()
                 .filter(row -> playerSlug.equals(row.player().publicSlug())).findFirst();
         if (mine.isEmpty()) {
-            PlayerView.PublicPlayer player = stats.findPublicPlayer(playerSlug).map(view.map())
-                    .orElseThrow(() -> StatsException.notFound("player_not_found"));
+            PlayerView.PublicPlayer player = view.map().apply(publicPlayer(playerSlug));
             return new Stats.History<>(game.slug(), player, range.from(), range.to(), StatsCalculator.ROLLING_WINDOW,
                     List.of());
         }
         GameStatsRepository.Row row = mine.get();
         return calculator(game, view).history(rows(rows, view), row.player().playerId(),
                 view.map().apply(row.player()), range.from(), range.to());
+    }
+
+    /** A public player by slug, or 404 {@code player_not_found} (also for a hidden player). */
+    private PlayerRef publicPlayer(String slug) {
+        return stats.findPublicPlayer(slug).filter(PlayerRef::isPublic)
+                .orElseThrow(() -> StatsException.notFound("player_not_found"));
+    }
+
+    // --- Players -----------------------------------------------------------------------------
+
+    /**
+     * Every player of the view with at least one counted result in a listed game, in the view's
+     * player order, with their games in catalog order.
+     */
+    public <P> Stats.PlayerDirectory<P> players(PlayerView<P> view) {
+        Map<Long, P> players = new LinkedHashMap<>();
+        Map<Long, List<Stats.PlayerGame>> games = new LinkedHashMap<>();
+        for (Game game : listed()) {
+            for (StatsCalculator.Participation<P> p : calculator(game, view).participation(
+                    rangeRows(game, DateRange.ALL_TIME, view))) {
+                players.putIfAbsent(p.playerId(), p.player());
+                games.computeIfAbsent(p.playerId(), id -> new ArrayList<>()).add(p.game());
+            }
+        }
+        List<Long> order = new ArrayList<>(players.keySet());
+        order.sort(java.util.Comparator.<Long, P>comparing(players::get, view.order())
+                .thenComparing(java.util.Comparator.naturalOrder()));
+        return new Stats.PlayerDirectory<>(order.stream()
+                .map(id -> new Stats.DirectoryPlayer<>(players.get(id), List.copyOf(games.get(id)))).toList());
     }
 
     // --- Helpers -----------------------------------------------------------------------------

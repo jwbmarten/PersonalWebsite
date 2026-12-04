@@ -479,6 +479,12 @@ class StatsCalculatorTest {
             assertThat(rounds.rounds().get(4).averageWeightedLoss()).isEqualByComparingTo("150.0"); // (0 + 300) / 2
             assertThat(rounds.players()).extracting(Stats.PlayerRounds::player).containsExactly("Al", "Bo");
             assertThat(rounds.players().get(1).averages().get(3)).isEqualByComparingTo("100.0");
+            // Per player: perfect rounds and the average weighted loss, (100 - score) x weight.
+            assertThat(rounds.players().get(0).perfect()).containsExactly(1, 0, 0, 0, 1);
+            assertThat(rounds.players().get(1).perfect()).containsExactly(1, 0, 0, 1, 0);
+            assertThat(rounds.players().get(0).averageWeightedLoss()).extracting(BigDecimal::toPlainString)
+                    .containsExactly("0.0", "10.0", "40.0", "90.0", "0.0");
+            assertThat(rounds.players().get(1).averageWeightedLoss().get(4)).isEqualByComparingTo("300.0");
         }
 
         @Test
@@ -516,6 +522,101 @@ class StatsCalculatorTest {
             assertThat(breakdown.results()).isZero();
             assertThat(breakdown.maptap()).isNull();
         }
+    }
+
+    // --- Records -----------------------------------------------------------------------------
+
+    @Nested
+    class Records {
+
+        @Test
+        void bestResultsAreOrderedByValueThenMostRecent() {
+            List<StatsRow<String>> rows = List.of(score("Al", D1, 900), score("Bo", D1, 950),
+                    score("Al", D1.plusDays(1), 950), score("Cy", D1.plusDays(1), 700),
+                    score("Bo", D1.plusDays(2), 600));
+            Stats.Records<String> records = calculator(MAPTAP).records(rows, null, null, null, null);
+            assertThat(records.topResults()).extracting(Stats.RecordResult::player, Stats.RecordResult::puzzleDate,
+                    Stats.RecordResult::score, Stats.RecordResult::rank, Stats.RecordResult::participants,
+                    Stats.RecordResult::winner).containsExactly(
+                    tuple("Al", D1.plusDays(1), 950, 1, 2, true), // equal value: the more recent first
+                    tuple("Bo", D1, 950, 1, 2, true),
+                    tuple("Al", D1, 900, 2, 2, false),
+                    tuple("Cy", D1.plusDays(1), 700, 2, 2, false),
+                    tuple("Bo", D1.plusDays(2), 600, 1, 1, false)); // alone: no win
+            assertThat(records.player()).isNull();
+        }
+
+        @Test
+        void marginsAreOutrightWinsOnly() {
+            List<StatsRow<String>> rows = List.of(score("Al", D1, 900), score("Bo", D1, 900), // tied: no margin
+                    score("Al", D1.plusDays(1), 950), score("Bo", D1.plusDays(1), 700),
+                    score("Bo", D1.plusDays(2), 800), score("Cy", D1.plusDays(2), 790),
+                    score("Cy", D1.plusDays(3), 999)); // one participant: not competitive
+            Stats.Records<String> records = calculator(MAPTAP).records(rows, null, null, null, null);
+            assertThat(records.biggestMargins()).extracting(Stats.RecordMargin::winner, Stats.RecordMargin::margin,
+                    Stats.RecordMargin::participants).containsExactly(tuple("Al", 250, 2), tuple("Bo", 10, 2));
+        }
+
+        @Test
+        void aPlayersRecordsAreRankedAmongEveryoneFirst() {
+            List<StatsRow<String>> rows = List.of(score("Al", D1, 900), score("Bo", D1, 950),
+                    score("Al", D1.plusDays(1), 800), score("Bo", D1.plusDays(1), 500),
+                    score("Al", D1.plusDays(2), 850), score("Cy", D1.plusDays(2), 849));
+            Stats.Records<String> mine = calculator(MAPTAP).records(rows, id("Al"), "Al", D1, D1.plusDays(2));
+            assertThat(mine.player()).isEqualTo("Al");
+            // Al's 900 is second on its puzzle; the rank is among everyone, not among Al's results.
+            assertThat(mine.topResults()).extracting(Stats.RecordResult::score, Stats.RecordResult::rank,
+                    Stats.RecordResult::winner).containsExactly(tuple(900, 2, false), tuple(850, 1, true),
+                    tuple(800, 1, true));
+            // Only Al's outright wins, with margins against the whole field.
+            assertThat(mine.biggestMargins()).extracting(Stats.RecordMargin::puzzleDate, Stats.RecordMargin::margin)
+                    .containsExactly(tuple(D1.plusDays(1), 300), tuple(D1.plusDays(2), 1));
+        }
+
+        @Test
+        void tradleRecordsAreSolvesAndFailuresCountAsMaxPlusOneInMargins() {
+            List<StatsRow<String>> rows = List.of(tradle("Al", 1700, 2, 6), tradle("Bo", 1700, null, 6),
+                    tradle("Al", 1701, null, 6), tradle("Bo", 1701, null, 6),
+                    tradle("Cy", 1702, 1, 6), tradle("Al", 1702, 3, 6));
+            Stats.Records<String> records = calculator(TRADLE).records(rows, null, null, null, null);
+            assertThat(records.topResults()).extracting(Stats.RecordResult::player, Stats.RecordResult::attempts,
+                    Stats.RecordResult::solved).containsExactly(tuple("Cy", 1, true), tuple("Al", 2, true),
+                    tuple("Al", 3, true));
+            assertThat(records.biggestMargins()).extracting(Stats.RecordMargin::winner, Stats.RecordMargin::margin)
+                    .containsExactly(tuple("Al", 5), tuple("Cy", 2)); // 7 - 2; 3 - 1. Everyone failed #1701.
+            Stats.Records<String> bo = calculator(TRADLE).records(rows, id("Bo"), "Bo", null, null);
+            assertThat(bo.topResults()).isEmpty();
+            assertThat(bo.biggestMargins()).isEmpty();
+        }
+
+        @Test
+        void listsAreCappedAndAnEmptyRangeHasNoRecords() {
+            List<StatsRow<String>> rows = new ArrayList<>();
+            for (int day = 0; day < 8; day++) {
+                rows.add(score("Al", D1.plusDays(day), 900 - day));
+                rows.add(score("Bo", D1.plusDays(day), 800));
+            }
+            Stats.Records<String> records = calculator(MAPTAP).records(rows, null, null, null, null);
+            assertThat(records.topResults()).hasSize(StatsCalculator.EXTREMES);
+            assertThat(records.biggestMargins()).hasSize(StatsCalculator.EXTREMES);
+            Stats.Records<String> empty = calculator(MAPTAP).records(List.of(), null, null, D1, D1);
+            assertThat(empty.topResults()).isEmpty();
+            assertThat(empty.biggestMargins()).isEmpty();
+        }
+    }
+
+    // --- Participation -----------------------------------------------------------------------
+
+    @Test
+    void participationCountsResultsAndFirstAndLastDates() {
+        List<StatsRow<String>> rows = List.of(score("Bo", D1.plusDays(4), 1), score("Al", D1.plusDays(2), 1),
+                score("Al", D1, 1), score("Al", D1.plusDays(7), 1));
+        List<StatsCalculator.Participation<String>> players = calculator(MAPTAP).participation(rows);
+        assertThat(players).extracting(p -> p.game().played(), p -> p.game().firstPuzzleDate(),
+                p -> p.game().lastPuzzleDate()).containsExactly(tuple(3, D1, D1.plusDays(7)),
+                tuple(1, D1.plusDays(4), D1.plusDays(4)));
+        assertThat(players.get(0).player()).isEqualTo("Al");
+        assertThat(players.get(0).game().game()).isEqualTo("maptap");
     }
 
     static Stats.LeaderboardEntry<String> entry(Stats.Leaderboard<String> board, String player) {

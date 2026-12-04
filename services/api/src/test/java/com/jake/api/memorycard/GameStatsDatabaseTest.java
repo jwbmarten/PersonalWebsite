@@ -241,7 +241,10 @@ class GameStatsDatabaseTest extends MemorycardDatabaseTest {
         List<String> paths = List.of("/games", "/games/daily?date=" + day, "/games/maptap/puzzles",
                 "/games/maptap/puzzles/latest", "/games/tradle/puzzles/" + number, "/games/maptap/leaderboard",
                 "/games/tradle/leaderboard?from=" + D1 + "&to=" + day, "/games/maptap/players/alice/history",
-                "/games/maptap/rounds", "/games/geohistory/rounds", "/games/tradle/rounds");
+                "/games/maptap/rounds", "/games/geohistory/rounds", "/games/tradle/rounds", "/games/players",
+                "/games/maptap/records", "/games/tradle/records?from=" + D1 + "&to=" + day,
+                "/games/maptap/records?player=alice", "/games/geohistory/rounds?player=alice",
+                "/games/maptap/rounds?player=carol", "/games/tradle/rounds?player=carol");
         for (String path : paths) {
             String body = mvc.perform(get(path)).andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", "no-store"))
@@ -288,8 +291,75 @@ class GameStatsDatabaseTest extends MemorycardDatabaseTest {
                 .andExpect(jsonPath("$.points").isEmpty());
     }
 
+    @Test
+    void thePlayerDirectoryListsPublicPlayersWithResultsOnly() throws Exception {
+        LocalDate day = D1.plusDays(1);
+        post(ALICE, day, tradle(0, tradleNumber(day), true, 3));
+        post(BOB, day, geoHistory(0, day, 900)); // hidden: never listed, even with a game nobody else played
+        jdbc.update("INSERT INTO game_players (discord_user_id, is_public, public_name, public_slug, consent_updated_at) "
+                + "VALUES (412345678901234599, true, 'Dee', 'dee', now())"); // public, but no results
+        mvc.perform(get("/games/players")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.players.length()").value(2))
+                .andExpect(jsonPath("$.players[0].player.slug").value("alice"))
+                .andExpect(jsonPath("$.players[0].games.length()").value(2))
+                .andExpect(jsonPath("$.players[0].games[0].game").value("maptap"))
+                .andExpect(jsonPath("$.players[0].games[0].played").value(1))
+                .andExpect(jsonPath("$.players[0].games[0].firstPuzzleDate").value(D1.toString()))
+                .andExpect(jsonPath("$.players[0].games[1].game").value("tradle"))
+                .andExpect(jsonPath("$.players[0].games[1].lastPuzzleDate").value(day.toString()))
+                .andExpect(jsonPath("$.players[1].player.slug").value("carol"))
+                .andExpect(jsonPath("$.players[1].games.length()").value(1));
+    }
+
+    @Test
+    void aPlayersRecordsAndRoundsAreTheirOwnRankedAmongThePublic() throws Exception {
+        // D1: Bob (hidden) scored 900, but publicly Alice's 700 wins by 100 over Carol's 600.
+        mvc.perform(get("/games/maptap/records?player=alice")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.player.slug").value("alice"))
+                .andExpect(jsonPath("$.topResults.length()").value(1))
+                .andExpect(jsonPath("$.topResults[0].score").value(700))
+                .andExpect(jsonPath("$.topResults[0].rank").value(1))
+                .andExpect(jsonPath("$.topResults[0].participants").value(2))
+                .andExpect(jsonPath("$.topResults[0].winner").value(true))
+                .andExpect(jsonPath("$.biggestMargins[0].margin").value(100));
+        mvc.perform(get("/games/maptap/records?player=carol"))
+                .andExpect(jsonPath("$.topResults[0].rank").value(2))
+                .andExpect(jsonPath("$.biggestMargins").isEmpty());
+        mvc.perform(get("/games/maptap/records"))
+                .andExpect(jsonPath("$.player").doesNotExist())
+                .andExpect(jsonPath("$.topResults.length()").value(2));
+        mvc.perform(get("/games/maptap/rounds?player=alice")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.results").value(1))
+                .andExpect(jsonPath("$.maptap.players.length()").value(1))
+                .andExpect(jsonPath("$.maptap.players[0].player.slug").value("alice"))
+                .andExpect(jsonPath("$.maptap.players[0].perfect.length()").value(5))
+                .andExpect(jsonPath("$.maptap.players[0].averageWeightedLoss.length()").value(5));
+        // A public player with no results for the game: an empty breakdown and no records, not a 404.
+        mvc.perform(get("/games/geohistory/rounds?player=carol")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.results").value(0));
+        mvc.perform(get("/games/tradle/records?player=carol")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.topResults").isEmpty());
+    }
+
+    @Test
+    void playerScopedEndpointsHideHiddenPlayersLikeUnknownOnes() throws Exception {
+        admin.updatePlayer(BOB, new AdminApi.PlayerUpdate(true, "Bob", "bob"));
+        admin.updatePlayer(BOB, new AdminApi.PlayerUpdate(false, "Bob", "bob")); // hidden, slug kept
+        String notFound = "{\"error\":\"player_not_found\",\"message\":\"Not found.\"}";
+        for (String path : List.of("/games/maptap/rounds?player=", "/games/maptap/records?player=")) {
+            assertThat(mvc.perform(get(path + "bob")).andExpect(status().isNotFound())
+                    .andExpect(header().string("Cache-Control", "no-store"))
+                    .andReturn().getResponse().getContentAsString()).isEqualTo(notFound);
+            assertThat(mvc.perform(get(path + "nobody")).andExpect(status().isNotFound())
+                    .andReturn().getResponse().getContentAsString()).isEqualTo(notFound);
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
+            "/games/maptap/records?player=", "/games/maptap/rounds?player=",
+            "/games/maptap/records?from=2026-03-01", "/games/maptap/records?from=2025-02-28&to=2026-03-01",
             "/games/daily", "/games/daily?date=2026-3-01", "/games/daily?date=2026-02-30", "/games/daily?date=tomorrow",
             "/games/maptap/leaderboard?from=2026-03-01", "/games/maptap/leaderboard?to=2026-03-01",
             "/games/maptap/leaderboard?from=2026-03-02&to=2026-03-01",
