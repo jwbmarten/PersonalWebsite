@@ -13,12 +13,13 @@ interface Props<T extends string> {
   options: ReadonlyArray<SegmentOption<T>>;
   value: T;
   onChange: (value: T) => void;
+  className?: string;
 }
 
 /** A row of toggle buttons (aria-pressed): reachable with Tab, chosen with Enter or Space. */
-export function SegmentedControl<T extends string>({ label, options, value, onChange }: Props<T>): JSX.Element {
+export function SegmentedControl<T extends string>({ label, options, value, onChange, className = "" }: Props<T>): JSX.Element {
   return (
-    <div className="mc-seg" role="group" aria-label={label}>
+    <div className={`mc-seg ${className}`} role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.value}

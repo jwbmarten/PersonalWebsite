@@ -34,7 +34,21 @@ import { SegmentedControl } from "../ui/SegmentedControl";
 import { Empty, ErrorState, Loading, Query } from "../ui/StatusState";
 import { useGamesQuery, type QueryState } from "../useGamesQuery";
 
-const GAME_OPTIONS = GAME_SLUGS.map((g) => ({ value: g, label: <GameIcon game={g} className="h-3.5 w-3.5" />, title: GAMES[g].name }));
+/** The panels' game selectors: the chosen game shows its icon and name, the others their icon
+ * only (named by aria-label and a tooltip). The chosen button has a fixed minimum width, so the
+ * control keeps its size whichever game is chosen. */
+function gameOptions(selected: GameSlug) {
+  return GAME_SLUGS.map((g) => ({
+    value: g,
+    title: GAMES[g].name,
+    label: (
+      <span className="mc-seg__game">
+        <GameIcon game={g} className="h-3.5 w-3.5" />
+        {g === selected && <span>{GAMES[g].name}</span>}
+      </span>
+    ),
+  }));
+}
 type PerformanceChoice = GameSlug | "all";
 // "All games" shortens to "All" on narrow screens, so the four options fit at 320px.
 const PERFORMANCE_OPTIONS: Array<{ value: PerformanceChoice; label: ReactNode; title?: string }> = [
@@ -94,9 +108,12 @@ export function OverviewView(): JSX.Element {
         <WinnersStrip daily={day} />
       </div>
 
-      {/* One grid, two shared rows at xl: the scoreboard and leaderboard share the first, the
-          heatmap and streaks the second, so each pair is as tall as its taller panel. The DOM
-          order (scoreboard, leaderboard, streaks, heatmap) is the stacked order below xl. */}
+      {/* One grid. The source order is the reading order on phones and for keyboard and screen
+          reader users: the day's results (scoreboard, heatmap, GeoHistory, Tradle), performance,
+          then the longer-term leaderboard and streaks. At xl the panels are placed explicitly:
+          the scoreboard and leaderboard share the first row and the heatmap and streaks the
+          second, so each pair is as tall as its taller panel; the breakdowns and performance
+          span both columns below. */}
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)]">
         <Panel title="Scoreboard" tone="light" flush id="mc-scoreboard" period={dayPeriod}
           className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-1"
@@ -106,30 +123,9 @@ export function OverviewView(): JSX.Element {
             {(d) => <DailyScoreboard daily={d} />}
           </Query>
         </Panel>
-        <Panel title="Leaderboard" icon={<StarIcon />} period={presetLabel(period, today)}
-          className="xl:col-start-2 xl:row-start-1"
-          actions={
-            <>
-              <SegmentedControl label="Game" options={GAME_OPTIONS} value={snapshotGame} onChange={setSnapshotGame} />
-              <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} />
-            </>
-          }>
-          <Query query={snapshot} rows={5} isEmpty={(b) => b.players.length === 0}
-            empty="No public results in this period.">
-            {(b) => <LeaderboardSnapshot board={b} game={snapshotGame} />}
-          </Query>
-        </Panel>
-        <Panel title="Streaks" icon={<FlameIcon />} period={`As of today · ${formatShortDate(today)}`}
-          className="xl:col-start-2 xl:row-start-2"
-          footer="Best is the longest ever."
-          actions={<SegmentedControl label="Game" options={GAME_OPTIONS} value={streakGame} onChange={setStreakGame} />}>
-          <Query query={streaks} rows={5} isEmpty={(b) => b.players.length === 0} empty="No streaks yet.">
-            {(b) => <StreakList board={b} game={streakGame} />}
-          </Query>
-        </Panel>
         <Panel title="MapTap round heatmap" icon={<PinIcon />} period={dayPeriod} flush
           className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-2"
-          footer="Round scores out of 100 (rounds weighted ×1 ×1 ×2 ×3 ×3), with each share's emoji.">
+          footer={<>Round scores out of 100 (rounds weighted ×1 ×1 ×2 ×3 ×3)<span className="hidden sm:inline">, with each share's emoji</span>.</>}>
           <Query query={daily} rows={5}>
             {() =>
               mapTapBoard ? (
@@ -144,32 +140,51 @@ export function OverviewView(): JSX.Element {
             }
           </Query>
         </Panel>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="GeoHistory results" icon={<ColumnsIcon />} period={dayPeriod}
-          footer={geo.status === "success" && geo.data.results > 0 ? geoParticipation(geo.data) : undefined}>
-          <Query query={geo} rows={5} isEmpty={(b) => !b.geohistory || b.results === 0}
-            empty="No public GeoHistory results for this date.">
-            {(b) => <GeoTierBreakdown tiers={b.geohistory!.tiers} symbols={b.geohistory!.symbols} />}
+        <div className="grid min-w-0 gap-6 md:col-span-2 lg:grid-cols-2 xl:row-start-3">
+          <Panel title="GeoHistory results" icon={<ColumnsIcon />} period={dayPeriod}
+            footer={geo.status === "success" && geo.data.results > 0 ? geoParticipation(geo.data) : undefined}>
+            <Query query={geo} rows={5} isEmpty={(b) => !b.geohistory || b.results === 0}
+              empty="No public GeoHistory results for this date.">
+              {(b) => <GeoTierBreakdown tiers={b.geohistory!.tiers} symbols={b.geohistory!.symbols} />}
+            </Query>
+          </Panel>
+          <Panel title="Tradle guesses" icon={<GridIcon />} period={dayPeriod}
+            footer={tradle.status === "success" && tradle.data.results > 0
+              ? `${plural(tradle.data.results, "public result")} (one per player). ${TRADLE_X_SHORT}.`
+              : undefined}>
+            <Query query={tradle} rows={5} isEmpty={(b) => !b.attempts || b.results === 0}
+              empty="No public Tradle results for this date.">
+              {(b) => <TradleDistribution attempts={b.attempts!} height={190} />}
+            </Query>
+          </Panel>
+        </div>
+        <Panel title="Performance" icon={<ChartIcon />} period={windowPeriod} className="md:col-span-2 xl:row-start-4"
+          actions={<SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} value={performanceGame} onChange={setPerformanceGame} />}
+          footer={performanceNote(performanceGame)}>
+          <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} />
+        </Panel>
+        <Panel title="Leaderboard" icon={<StarIcon />} period={presetLabel(period, today)}
+          className="xl:col-start-2 xl:row-start-1"
+          actions={
+            <>
+              <SegmentedControl label="Game" options={gameOptions(snapshotGame)} className="mc-seg--games" value={snapshotGame} onChange={setSnapshotGame} />
+              <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} />
+            </>
+          }>
+          <Query query={snapshot} rows={5} isEmpty={(b) => b.players.length === 0}
+            empty="No public results in this period.">
+            {(b) => <LeaderboardSnapshot board={b} game={snapshotGame} />}
           </Query>
         </Panel>
-        <Panel title="Tradle guesses" icon={<GridIcon />} period={dayPeriod}
-          footer={tradle.status === "success" && tradle.data.results > 0
-            ? `${plural(tradle.data.results, "public result")} (one per player). ${TRADLE_X_SHORT}.`
-            : undefined}>
-          <Query query={tradle} rows={5} isEmpty={(b) => !b.attempts || b.results === 0}
-            empty="No public Tradle results for this date.">
-            {(b) => <TradleDistribution attempts={b.attempts!} height={190} />}
+        <Panel title="Streaks" icon={<FlameIcon />} period={`As of today · ${formatShortDate(today)}`}
+          className="xl:col-start-2 xl:row-start-2"
+          footer="Best is the longest ever."
+          actions={<SegmentedControl label="Game" options={gameOptions(streakGame)} className="mc-seg--games" value={streakGame} onChange={setStreakGame} />}>
+          <Query query={streaks} rows={5} isEmpty={(b) => b.players.length === 0} empty="No streaks yet.">
+            {(b) => <StreakList board={b} game={streakGame} />}
           </Query>
         </Panel>
       </div>
-
-      <Panel title="Performance" icon={<ChartIcon />} period={windowPeriod}
-        actions={<SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} value={performanceGame} onChange={setPerformanceGame} />}
-        footer={performanceNote(performanceGame)}>
-        <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} />
-      </Panel>
 
       <p className="m-0 text-sm text-ink-muted">
         Statistics include only players who agreed to appear publicly, so wins and averages can differ from the Discord

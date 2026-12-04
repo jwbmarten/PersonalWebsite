@@ -653,6 +653,21 @@
     background: var(--accent);
     color: var(--ink-on-accent);
   }
+  /* Game selectors that name only the chosen game: icon buttons for the others, and a chosen
+     button wide enough for the longest name, so the control keeps one width. */
+  .mc-seg__game {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+  }
+  .mc-seg--games button {
+    width: 2.15rem;
+    padding-inline: 0;
+  }
+  .mc-seg--games button[aria-pressed="true"] {
+    width: 7rem;
+  }
   .mc-panel--dark .mc-seg,
   .mc-panel--light .mc-panel__header .mc-seg {
     color: var(--ink-on-panel);
@@ -1058,6 +1073,12 @@
 
   /* --- Heatmap --------------------------------------------------------------------------------- */
 
+  /* Separate borders: with collapsed borders the table paints the cell lines itself, so they
+     scroll over the sticky player column instead of under it. Spacing 0 looks the same. */
+  .mc-table.mc-heat {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
   /* Values first: large, bold figures; the share's emoji is a small aside. */
   .mc-heat td.mc-heat__cell {
     text-align: center;
@@ -1087,6 +1108,45 @@
     font-weight: 400;
     opacity: 0.8;
     vertical-align: 0.15em;
+  }
+  /* The sticky player column keeps a rule on its right edge, so cells scrolling under it are
+     clearly cut off. */
+  .mc-heat .mc-sticky {
+    box-shadow: inset -2px 0 0 var(--rule-soft);
+  }
+  /* Phones: the player, five rounds and the score fit the panel without scrolling (down to
+     320 px for usual names): tighter cells, no minimum widths, no emoji. Long names or zoom
+     still scroll sideways rather than shrinking the text further. */
+  @media (max-width: 639px) {
+    .mc-heat th,
+    .mc-heat td {
+      padding-left: 0.2rem;
+      padding-right: 0.2rem;
+    }
+    .mc-heat thead th {
+      font-size: 0.68rem;
+      letter-spacing: 0.02em;
+    }
+    .mc-heat td.mc-heat__cell {
+      min-width: 0;
+      font-size: 0.98rem;
+      border-left-width: 1px;
+    }
+    .mc-heat tbody th {
+      padding-left: 0.3rem;
+      font-size: 0.9rem;
+    }
+    .mc-heat tbody th svg {
+      width: 0.85rem;
+      height: 0.85rem;
+    }
+    .mc-heat tbody td.mc-num {
+      font-size: 0.98rem;
+      padding-right: 0.3rem;
+    }
+    .mc-heat__emoji {
+      display: none;
+    }
   }
 
   /* --- Bars ------------------------------------------------------------------------------------ */
