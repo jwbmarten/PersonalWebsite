@@ -45,10 +45,13 @@ public class GameStatsService {
 
     private final GameCatalogRepository catalog;
     private final GameStatsRepository stats;
+    private final Stats.EligibilityRule eligibility;
 
-    public GameStatsService(GameCatalogRepository catalog, GameStatsRepository stats) {
+    public GameStatsService(GameCatalogRepository catalog, GameStatsRepository stats,
+                            Stats.EligibilityRule eligibility) {
         this.catalog = catalog;
         this.stats = stats;
+        this.eligibility = eligibility;
     }
 
     // --- Catalog -----------------------------------------------------------------------------
@@ -174,8 +177,8 @@ public class GameStatsService {
                 row.result().puzzleDate(), row.result().metric(), row.result().details());
     }
 
-    private static <P> StatsCalculator<P> calculator(Game game, PlayerView<P> view) {
-        return new StatsCalculator<>(game, view.order());
+    private <P> StatsCalculator<P> calculator(Game game, PlayerView<P> view) {
+        return new StatsCalculator<>(game, view.order(), eligibility);
     }
 
     private static String code(Enum<?> value) {

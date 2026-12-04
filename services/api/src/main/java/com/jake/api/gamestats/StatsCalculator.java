@@ -43,7 +43,6 @@ public final class StatsCalculator<P> {
     public static final int FORM_RESULTS = 10;
     public static final int ROLLING_WINDOW = 7;
     public static final int EXTREMES = 5;
-    public static final Stats.EligibilityRule ELIGIBILITY = new Stats.EligibilityRule(5, new BigDecimal("0.25"));
 
     /** MapTap's published round weights (design §3). */
     static final int[] MAPTAP_WEIGHTS = {1, 1, 2, 3, 3};
@@ -56,10 +55,13 @@ public final class StatsCalculator<P> {
     private final Game game;
     private final Comparator<StatsRow<P>> entryOrder;
     private final Comparator<P> playerOrder;
+    private final Stats.EligibilityRule eligibility;
 
-    public StatsCalculator(Game game, Comparator<P> playerOrder) {
+    /** {@code eligibility}: the configured leaderboard rule ({@link LeaderboardEligibility}). */
+    public StatsCalculator(Game game, Comparator<P> playerOrder, Stats.EligibilityRule eligibility) {
         this.game = game;
         this.playerOrder = playerOrder;
+        this.eligibility = eligibility;
         this.entryOrder = Comparator.<StatsRow<P>>comparingLong(this::rankKey)
                 .thenComparing(StatsRow::player, playerOrder)
                 .thenComparingLong(StatsRow::playerId);
@@ -213,7 +215,7 @@ public final class StatsCalculator<P> {
             }
         }
         int available = puzzles.size();
-        int minPlayed = minPlayed(available, ELIGIBILITY);
+        int minPlayed = minPlayed(available, eligibility);
         Map<Long, List<StatsRow<P>>> allByPlayer = byPlayer(allRows);
 
         List<Stats.LeaderboardEntry<P>> eligible = new ArrayList<>();
@@ -258,7 +260,7 @@ public final class StatsCalculator<P> {
                     e.wins(), e.competitivePlayed(), e.winPercent(), e.form(), e.streak(), e.attempts()));
         }
         players.addAll(ineligible);
-        return new Stats.Leaderboard<>(game.slug(), from, to, available, minPlayed, ELIGIBILITY, players);
+        return new Stats.Leaderboard<>(game.slug(), from, to, available, minPlayed, eligibility, players);
     }
 
     /** {@code min(available, max(minimum, ceil(fraction × available)))} (D10). */

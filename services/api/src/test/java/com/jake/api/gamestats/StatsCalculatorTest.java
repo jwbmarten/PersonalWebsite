@@ -3,6 +3,7 @@ package com.jake.api.gamestats;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -38,7 +39,15 @@ class StatsCalculatorTest {
     static final LocalDate D1 = LocalDate.of(2026, 11, 1);
 
     static StatsCalculator<String> calculator(Game game) {
-        return new StatsCalculator<>(game, Comparator.<String>naturalOrder());
+        return calculator(game, LeaderboardEligibility.DEFAULT);
+    }
+
+    static StatsCalculator<String> calculator(Game game, Stats.EligibilityRule eligibility) {
+        return new StatsCalculator<>(game, Comparator.<String>naturalOrder(), eligibility);
+    }
+
+    static Stats.EligibilityRule rule(int minimum, String fraction) {
+        return new Stats.EligibilityRule(minimum, new BigDecimal(fraction));
     }
 
     static long id(String name) {
@@ -185,14 +194,71 @@ class StatsCalculatorTest {
     class Leaderboards {
 
         @Test
-        void eligibilityFollowsTheAmendedRule() {
-            Stats.EligibilityRule rule = StatsCalculator.ELIGIBILITY;
+        void eligibilityFollowsTheDefaultRule() {
+            // D39: min(available, max(3, ceil(25% x available))).
+            Stats.EligibilityRule rule = LeaderboardEligibility.DEFAULT;
             assertThat(StatsCalculator.minPlayed(0, rule)).isZero();
+            assertThat(StatsCalculator.minPlayed(2, rule)).isEqualTo(2); // capped at available
             assertThat(StatsCalculator.minPlayed(3, rule)).isEqualTo(3);
-            assertThat(StatsCalculator.minPlayed(5, rule)).isEqualTo(5);
+            assertThat(StatsCalculator.minPlayed(5, rule)).isEqualTo(3); // a weekly range with 5 puzzles
+            assertThat(StatsCalculator.minPlayed(7, rule)).isEqualTo(3);
+            assertThat(StatsCalculator.minPlayed(12, rule)).isEqualTo(3);
+            assertThat(StatsCalculator.minPlayed(13, rule)).isEqualTo(4); // ceil(3.25)
             assertThat(StatsCalculator.minPlayed(20, rule)).isEqualTo(5);
             assertThat(StatsCalculator.minPlayed(21, rule)).isEqualTo(6); // ceil(5.25)
+            assertThat(StatsCalculator.minPlayed(40, rule)).isEqualTo(10);
             assertThat(StatsCalculator.minPlayed(100, rule)).isEqualTo(25);
+        }
+
+        @Test
+        void eligibilityFollowsAConfiguredRule() {
+            assertThat(StatsCalculator.minPlayed(20, rule(5, "0.25"))).isEqualTo(5); // the original rule
+            assertThat(StatsCalculator.minPlayed(7, rule(5, "0.25"))).isEqualTo(5);
+            assertThat(StatsCalculator.minPlayed(4, rule(5, "0.25"))).isEqualTo(4); // still capped
+            assertThat(StatsCalculator.minPlayed(100, rule(3, "0"))).isEqualTo(3); // floor only
+            assertThat(StatsCalculator.minPlayed(9, rule(1, "0.5"))).isEqualTo(5); // ceil(4.5)
+            assertThat(StatsCalculator.minPlayed(30, rule(1, "0.333"))).isEqualTo(10); // ceil(9.99)
+            assertThat(StatsCalculator.minPlayed(30, rule(1, "1"))).isEqualTo(30);
+        }
+
+        @Test
+        void aWeeklyBoardRanksRegularPlayersAndListsTheRestSeparately() {
+            // Seven puzzles: minPlayed 3. Al plays all 7, Bo 4, Cy 3, Di 2.
+            List<StatsRow<String>> rows = new ArrayList<>();
+            for (int day = 0; day < 7; day++) {
+                rows.add(score("Al", D1.plusDays(day), 800));
+                if (day < 4) {
+                    rows.add(score("Bo", D1.plusDays(day), 900));
+                }
+                if (day < 3) {
+                    rows.add(score("Cy", D1.plusDays(day), 850));
+                }
+                if (day < 2) {
+                    rows.add(score("Di", D1.plusDays(day), 990));
+                }
+            }
+            Stats.Leaderboard<String> board = calculator(MAPTAP).leaderboard(rows, rows, D1.plusDays(6),
+                    D1, D1.plusDays(6));
+
+            assertThat(board.available()).isEqualTo(7);
+            assertThat(board.minPlayed()).isEqualTo(3);
+            assertThat(board.rule()).isEqualTo(LeaderboardEligibility.DEFAULT);
+            // Ranked eligible players first, then the ineligible: listed, unranked, best average not ranked.
+            assertThat(board.players()).extracting(Stats.LeaderboardEntry::player)
+                    .containsExactly("Bo", "Cy", "Al", "Di");
+            assertThat(board.players()).extracting(Stats.LeaderboardEntry::rank).containsExactly(1, 2, 3, null);
+            assertThat(board.players()).extracting(Stats.LeaderboardEntry::eligible)
+                    .containsExactly(true, true, true, false);
+            assertThat(entry(board, "Di").played()).isEqualTo(2);
+            assertThat(entry(board, "Di").average()).isEqualByComparingTo("990.0");
+
+            // The same rows under the original floor of 5: only Al is ranked.
+            Stats.Leaderboard<String> strict = calculator(MAPTAP, rule(5, "0.25")).leaderboard(rows, rows,
+                    D1.plusDays(6), D1, D1.plusDays(6));
+            assertThat(strict.minPlayed()).isEqualTo(5);
+            assertThat(strict.players()).extracting(Stats.LeaderboardEntry::rank).containsExactly(1, null, null, null);
+            assertThat(strict.players()).extracting(Stats.LeaderboardEntry::player)
+                    .containsExactly("Al", "Bo", "Cy", "Di");
         }
 
         @Test
@@ -209,7 +275,9 @@ class StatsCalculatorTest {
             rows.add(score("Cy", D1.plusDays(3), 600));
             rows.add(score("Bo", D1.plusDays(4), 700));
             rows.add(score("Bo", D1.plusDays(5), 700));
-            Stats.Leaderboard<String> board = calculator(MAPTAP).leaderboard(rows, rows, D1.plusDays(5), null, null);
+            // A floor of 5 keeps Al (3 played) ineligible; this test is about wins, not the threshold.
+            Stats.Leaderboard<String> board = calculator(MAPTAP, rule(5, "0.25")).leaderboard(rows, rows,
+                    D1.plusDays(5), null, null);
 
             assertThat(board.available()).isEqualTo(6);
             assertThat(board.minPlayed()).isEqualTo(5);
