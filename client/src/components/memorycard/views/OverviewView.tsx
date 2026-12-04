@@ -86,12 +86,13 @@ export function OverviewView(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-7">
+      <div className="grid items-center gap-5 lg:grid-cols-[auto_minmax(0,1fr)]">
+        <DateStepper date={date} max={max} onChange={selectDate} />
+        <WinnersStrip daily={day} />
+      </div>
+
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
-          <div className="grid items-center gap-5 lg:grid-cols-[auto_minmax(0,1fr)]">
-            <DateStepper date={date} max={max} onChange={selectDate} />
-            <WinnersStrip daily={day} />
-          </div>
           <Panel title="Scoreboard" tone="light" flush id="mc-scoreboard" period={dayPeriod}
             footer="Each game is ranked separately (#rank); there is no combined score.">
             <Query query={daily} rows={5} isEmpty={(d) => d.boards.length === 0}
@@ -139,14 +140,8 @@ export function OverviewView(): JSX.Element {
         </div>
       </div>
 
-      <Panel title="Performance" icon={<ChartIcon />} period={windowPeriod}
-        actions={<SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} value={performanceGame} onChange={setPerformanceGame} />}
-        footer={performanceNote(performanceGame)}>
-        <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} />
-      </Panel>
-
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="GeoHistory symbols" icon={<ColumnsIcon />} period={windowPeriod}>
+        <Panel title="GeoHistory results" icon={<ColumnsIcon />} period={windowPeriod}>
           <Query query={geo} rows={5} isEmpty={(b) => !b.geohistory} empty="No public GeoHistory results in these 30 days.">
             {(b) => (
               <div className="flex h-full flex-col justify-center">
@@ -161,6 +156,12 @@ export function OverviewView(): JSX.Element {
           </Query>
         </Panel>
       </div>
+      <Panel title="Performance" icon={<ChartIcon />} period={windowPeriod}
+        actions={<SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} value={performanceGame} onChange={setPerformanceGame} />}
+        footer={performanceNote(performanceGame)}>
+        <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} />
+      </Panel>
+
       <p className="m-0 text-sm text-ink-muted">
         Statistics include only players who agreed to appear publicly, so wins and averages can differ from the Discord
         recaps.
@@ -280,8 +281,8 @@ function AllExtremes({ lists }: { lists: Partial<Record<GameSlug, PuzzleList>> }
       {GAME_SLUGS.filter((g) => lists[g]).map((g) => {
         const list = lists[g]!;
         return (
-          <section key={g} className="flex flex-col gap-1.5">
-            <h3 className="mc-display m-0 flex items-center gap-1.5 text-base" style={{ color: `var(--mc-${g}-line)` }}>
+          <section key={g} className="flex flex-col gap-1.5 border-t-2 border-[rgb(245_233_206_/_0.16)] pt-3 first:border-t-0 first:pt-0">
+            <h3 className="mc-display m-0 flex items-center justify-center gap-1.5 text-[1.05rem]" style={{ color: `var(--mc-${g}-line)` }}>
               <GameIcon game={g} className="h-4 w-4" /> {GAMES[g].name}
             </h3>
             <dl className="m-0 flex flex-col gap-1">
@@ -291,7 +292,7 @@ function AllExtremes({ lists }: { lists: Partial<Record<GameSlug, PuzzleList>> }
           </section>
         );
       })}
-      <p className="m-0 text-xs opacity-75">Difficulty is rated on puzzles with 3+ players. Choose a game for its top three.</p>
+      <p className="m-0 border-t-2 border-[rgb(245_233_206_/_0.16)] pt-3 text-xs opacity-75">Difficulty is rated on puzzles with 3+ players. Choose a game for its top three.</p>
     </div>
   );
 }

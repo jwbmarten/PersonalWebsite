@@ -321,7 +321,7 @@ export function GeoTierBreakdown({ tiers, symbols }: { tiers: Count[]; symbols?:
         ))}
       </div>
       <table className="mc-table mc-geo-legend">
-        <caption className="mc-sr-only">GeoHistory rounds by tier, of {formatInteger(total)} rounds</caption>
+        <caption className="mc-sr-only">GeoHistory results: rounds by tier, of {formatInteger(total)} rounds</caption>
         <thead className="mc-sr-only">
           <tr>
             <th scope="col">Tier</th>

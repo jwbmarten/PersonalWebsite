@@ -22,6 +22,22 @@ export function DashboardIcon(props: IconProps): JSX.Element {
   );
 }
 
+export function UsersIcon(props: IconProps): JSX.Element {
+  return (
+    <Svg {...props}>
+      <path d="M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 10c4.4 0 8 2 8 4.5V21H1v-2.5C1 16 4.6 14 9 14Zm8.5-9.6a3.6 3.6 0 0 1 0 7.2 5.9 5.9 0 0 0 0-7.2ZM19 14.3c2.4.6 4 2 4 3.7V21h-4v-2.5c0-1.6-.8-3-2.1-4.1l2.1-.1Z" />
+    </Svg>
+  );
+}
+
+export function TargetIcon(props: IconProps): JSX.Element {
+  return (
+    <Svg {...props}>
+      <path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Zm0 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" />
+    </Svg>
+  );
+}
+
 export function PinIcon(props: IconProps): JSX.Element {
   return (
     <Svg {...props}>

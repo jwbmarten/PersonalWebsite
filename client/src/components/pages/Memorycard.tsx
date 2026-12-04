@@ -75,10 +75,12 @@ export default function Memorycard(): JSX.Element {
 
   return (
     <div className="mc-root" data-theme={theme}>
-      <div className="fixed top-4 left-0 right-0 z-50 flex justify-center">
+      {/* The site navigation sticks to the top on a solid band of the page colour, so it never
+          floats over the dashboard's content. */}
+      <div className="mc-sitebar sticky top-0 z-50 flex justify-center px-3 py-2">
         <NavBar />
       </div>
-      <div className="mx-auto w-full max-w-[1840px] px-3 pt-24 pb-16 sm:px-5 lg:px-8 lg:pt-32 2xl:px-12">
+      <div className="mx-auto w-full max-w-[1840px] px-3 pt-5 pb-16 sm:px-5 lg:px-8 lg:pt-7 2xl:px-12">
         {mode !== "off" && <PreviewBanner mode={mode} />}
         <header className="relative mb-8 flex flex-col items-center gap-5">
           {/* Page settings, apart from the navigation: on wide screens they flank the logo. */}
