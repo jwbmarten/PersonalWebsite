@@ -79,6 +79,14 @@
     --mc-tier-off: var(--color-vermilion-500);
     --mc-tier-zero: #6b6560;
     --mc-tier-unknown: #9b958a;
+    /* Tradle guesses: first guess dark green, then lighter greens, yellow and oranges; X red. */
+    --mc-guess-0: #1f5c43;
+    --mc-guess-1: #3f9d70;
+    --mc-guess-2: #93d2ab;
+    --mc-guess-3: var(--color-sun-500);
+    --mc-guess-4: #f29a3f;
+    --mc-guess-5: #e5683a;
+    --mc-guess-x: #b3262b;
     /* GeoHistory heatmap cells: each tier on the MapTap heat ramp step for its score band, so
        the two round heatmaps read alike. */
     --mc-geo-cell-perfect: var(--mc-heat-5);
@@ -1906,6 +1914,116 @@
       border-width: 1.5px;
     }
     .mc-geopbr__foot {
+      padding-inline: 0.75rem;
+    }
+  }
+
+  /* Tradle guesses by player: a fixed player column, a 100% bar per player (labels drop out
+     where a segment is too narrow to hold one) and the result count; the key sits beneath. */
+  .mc-heat.mc-guesses {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .mc-guesses__player {
+    width: 8rem;
+  }
+  .mc-guesses__results {
+    width: 5rem;
+  }
+  .mc-guesses tbody th {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mc-guesses__sub {
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    opacity: 0.75;
+  }
+  .mc-heat.mc-guesses td.mc-guesses__cell {
+    padding: 0.45rem 0.6rem;
+    vertical-align: middle;
+  }
+  .mc-guessbar {
+    container-type: inline-size;
+    display: flex;
+    height: 1.9rem;
+    border: 2px solid var(--color-charcoal-950);
+    background: var(--surface-sunken);
+    overflow: hidden;
+  }
+  .mc-guessbar > div {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--color-charcoal-900);
+    white-space: nowrap;
+  }
+  .mc-guessbar > div + div {
+    box-shadow: inset 1px 0 0 rgb(21 21 21 / 0.5);
+  }
+  .mc-guessbar > div:not([data-size]) span {
+    visibility: hidden;
+  }
+  @container (max-width: 24rem) {
+    .mc-guessbar > div[data-size="s"] span {
+      visibility: hidden;
+    }
+  }
+  @container (max-width: 14rem) {
+    .mc-guessbar > div[data-size="m"] span {
+      visibility: hidden;
+    }
+  }
+  .mc-guesses__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.2rem 1rem 0.75rem;
+  }
+  .mc-guesskey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.85rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+  .mc-guesskey li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+  .mc-guesskey__note {
+    font-weight: 400;
+    opacity: 0.75;
+  }
+  @media (max-width: 639px) {
+    .mc-guesses__player {
+      width: 5.6rem;
+    }
+    .mc-guesses__results {
+      width: 3.6rem;
+    }
+    .mc-heat.mc-guesses td.mc-guesses__cell {
+      padding-inline: 0.25rem;
+    }
+    .mc-guessbar {
+      height: 1.7rem;
+      border-width: 1.5px;
+    }
+    .mc-guessbar > div {
+      font-size: 0.74rem;
+    }
+    .mc-guesses__foot {
       padding-inline: 0.75rem;
     }
   }

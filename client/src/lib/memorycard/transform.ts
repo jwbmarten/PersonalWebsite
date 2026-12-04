@@ -465,6 +465,49 @@ export function geoRoundTiers(rounds: RoundSymbols[]): Array<{ tier: string; cel
   })).filter((row) => row.tier !== "unknown" || row.cells.some((c) => c.count > 0));
 }
 
+export interface GuessMixRow {
+  player: Player;
+  /** Results in the range: solved plus failed (a missed puzzle is not a result). */
+  results: number;
+  /** One cell per key, in key order; share is a percent of the player's results. */
+  cells: Array<{ key: string; count: number; share: number }>;
+}
+
+/**
+ * Tradle guesses by player, from the leaderboard's per-player distributions (the API's counts),
+ * laid out on one shared set of keys: "1" up to the largest attempt limit any player's results
+ * allow, then "X". A player whose puzzles allowed fewer attempts gets zero counts for the rest.
+ * Failures (X) are results; missed puzzles are not, so they are in no denominator. Players are
+ * in the API's name order; shares are for drawing only.
+ */
+export function guessMix(entries: LeaderboardEntry[]): { keys: string[]; rows: GuessMixRow[] } {
+  const withAttempts = entries.filter((e) => e.attempts && e.attempts.distribution.length > 0);
+  let max = 0;
+  for (const e of withAttempts) {
+    for (const c of e.attempts!.distribution) {
+      const n = Number(c.key);
+      if (c.key !== "X" && Number.isInteger(n)) max = Math.max(max, n);
+    }
+  }
+  const keys = [...Array.from({ length: max }, (_, i) => String(i + 1)), "X"];
+  const rows = withAttempts
+    .map((e) => {
+      const counts = new Map(e.attempts!.distribution.map((c) => [c.key, c.count]));
+      const results = e.attempts!.distribution.reduce((sum, c) => sum + c.count, 0);
+      return {
+        player: e.player,
+        results,
+        cells: keys.map((key) => {
+          const count = counts.get(key) ?? 0;
+          return { key, count, share: results ? (count * 100) / results : 0 };
+        }),
+      };
+    })
+    .filter((r) => r.results > 0)
+    .sort((a, b) => comparePlayers(a.player, b.player));
+  return { keys, rows };
+}
+
 /** The tiers to show for some GeoHistory rounds: the five named ones, and "unknown" only if used. */
 export function geoTiersShown(rounds: RoundSymbols[]): string[] {
   const used = rounds.some((r) => r.tiers.some((t) => t.key === "unknown" && t.count > 0));

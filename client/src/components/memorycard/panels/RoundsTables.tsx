@@ -6,8 +6,8 @@ import { Link } from "react-router-dom";
 import { formatDecimal, formatInteger, formatPercent } from "../../../lib/memorycard/format";
 import { GEO_TIER_LABELS, GEO_TIER_NAMES, GEO_TIER_SYMBOLS, MAPTAP_WEIGHTS } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
-import { geoRoundMix, geoRoundTiers, geoTiersShown, type GeoRoundMix, type GeoTierRoundCell } from "../../../lib/memorycard/transform";
-import type { PlayerRounds, PlayerRoundSymbols, RoundSymbols } from "../../../lib/memorycard/types";
+import { geoRoundMix, geoRoundTiers, geoTiersShown, guessMix, type GeoRoundMix, type GeoTierRoundCell, type GuessMixRow } from "../../../lib/memorycard/transform";
+import type { LeaderboardEntry, PlayerRoundSymbols, PlayerRounds, RoundSymbols } from "../../../lib/memorycard/types";
 import { TierKey } from "./Charts";
 import { GeoSymbol } from "../ui/GeoSymbol";
 import { Heatmap } from "../ui/Heatmap";
@@ -179,6 +179,141 @@ export function GeoPlayersRounds({ players }: { players: PlayerRoundSymbols[] })
                     </tr>
                   ))}
                 </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// --- Tradle guesses by player ----------------------------------------------------------------
+
+/**
+ * A guess count's colour: a progressive scale from dark green (first guess) through lighter
+ * greens, yellow and orange, with red for X. Puzzles allowing more than six guesses stretch the
+ * scale (blending its steps) rather than repeating colours.
+ */
+function guessColour(key: string, max: number): CSSProperties {
+  if (key === "X") return { background: "var(--mc-guess-x)", color: "var(--color-cream-50)" };
+  const t = max <= 1 ? 0 : ((Number(key) - 1) * 5) / (max - 1);
+  const lo = Math.floor(t);
+  const hi = Math.ceil(t);
+  const background = lo === hi
+    ? `var(--mc-guess-${lo})`
+    : `color-mix(in oklab, var(--mc-guess-${lo}) ${Math.round((1 - (t - lo)) * 100)}%, var(--mc-guess-${hi}))`;
+  return { background, color: t < 0.5 ? "var(--color-cream-50)" : undefined };
+}
+
+function guessName(key: string): string {
+  return key === "X" ? "X (failed)" : key === "1" ? "1 guess" : `${key} guesses`;
+}
+
+/** A whole-percent label; a non-zero share under 1% reads "<1%". */
+function wholePercentLabel(share: number): string {
+  return share > 0 && share < 0.5 ? "<1%" : `${Math.round(share)}%`;
+}
+
+function guessText(row: GuessMixRow): string {
+  return row.cells
+    .filter((c) => c.count > 0)
+    .map((c) => `${guessName(c.key)} ${formatPercent(c.share)} (${formatInteger(c.count)} of ${formatInteger(row.results)})`)
+    .join(" · ");
+}
+
+/**
+ * Tradle guesses by player (Analysis): each public player with results in the period, with their
+ * guess distribution as a 100% bar (solves by guess count, then X for failures; missed puzzles
+ * are not results) and their result count. Shares are labelled where a segment has room; exact
+ * shares and counts are in each bar's tooltip, its screen reader text and the data table.
+ */
+export function GuessesByPlayer({ entries }: { entries: LeaderboardEntry[] }): JSX.Element {
+  const [showTable, setShowTable] = useState(false);
+  const tableId = useId();
+  const { keys, rows } = guessMix(entries);
+  const max = keys.length - 1;
+  return (
+    <div className="mc-pbr flex flex-col gap-2">
+      <div className="mc-table-wrap">
+        <table className="mc-table mc-table--compact mc-heat mc-guesses">
+          <caption className="mc-sr-only">Tradle guesses by player, as a share of each player's results</caption>
+          <colgroup>
+            <col className="mc-guesses__player" />
+            <col />
+            <col className="mc-guesses__results" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" className="mc-sticky">Player</th>
+              <th scope="col">Guesses <span className="mc-guesses__sub">share of results</span></th>
+              <th scope="col" className="mc-num">Results</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const text = guessText(row);
+              return (
+                <tr key={row.player.slug}>
+                  <th scope="row" className="mc-sticky">
+                    <Link className="mc-link" to={routes.player(row.player.slug, "tradle")}>{row.player.name}</Link>
+                  </th>
+                  <td className="mc-guesses__cell" title={`${row.player.name}: ${text}`}>
+                    <div className="mc-guessbar" aria-hidden="true">
+                      {row.cells.filter((c) => c.count > 0).map((c) => (
+                        <div key={c.key} style={{ width: `${c.share}%`, ...guessColour(c.key, max) }}
+                          data-size={c.share >= 22 ? "l" : c.share >= 14 ? "m" : c.share >= 8 ? "s" : undefined}>
+                          <span>{wholePercentLabel(c.share)}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <span className="mc-sr-only">{text}</span>
+                  </td>
+                  <td className="mc-num font-bold">{formatInteger(row.results)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="mc-guesses__foot">
+        <ul className="mc-guesskey" aria-label="Guesses">
+          {keys.map((k) => (
+            <li key={k}>
+              <span className="mc-swatch" style={{ background: guessColour(k, max).background }} aria-hidden="true" />
+              {k === "X" ? <span>X <span className="mc-guesskey__note">failed</span></span> : <span>{k}</span>}
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="mc-label underline decoration-2 underline-offset-4 opacity-80 hover:opacity-100"
+          aria-expanded={showTable} aria-controls={tableId} onClick={() => setShowTable((v) => !v)}>
+          {showTable ? "Hide data table" : "Show data table"}
+        </button>
+      </div>
+      <div id={tableId} hidden={!showTable} className="mc-geopbr__data">
+        <div className="mc-table-wrap">
+          <table className="mc-table mc-table--compact mc-table--striped">
+            <caption className="mc-sr-only">Tradle guesses per player: count (share of the player's results)</caption>
+            <thead>
+              <tr>
+                <th scope="col">Player</th>
+                {keys.map((k) => (
+                  <th key={k} scope="col" className="mc-num">{k}</th>
+                ))}
+                <th scope="col" className="mc-num">Results</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.player.slug}>
+                  <th scope="row">{row.player.name}</th>
+                  {row.cells.map((c) => (
+                    <td key={c.key} className="mc-num">
+                      {formatInteger(c.count)} <span className="text-xs opacity-70">({formatPercent(c.share)})</span>
+                    </td>
+                  ))}
+                  <td className="mc-num">{formatInteger(row.results)}</td>
+                </tr>
               ))}
             </tbody>
           </table>

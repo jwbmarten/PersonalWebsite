@@ -8,14 +8,14 @@ import { GAMES, MAPTAP_WEIGHTS, TRADLE_X_RULE } from "../../../lib/memorycard/ga
 import { paths } from "../../../lib/memorycard/paths";
 import { routes } from "../../../lib/memorycard/routes";
 import { boardsByGame } from "../../../lib/memorycard/transform";
-import type { Board, Breakdown, Daily, GameSlug, PuzzleList, PuzzleSummary, Records } from "../../../lib/memorycard/types";
+import type { Board, Breakdown, Daily, GameSlug, Leaderboard, PuzzleList, PuzzleSummary, Records } from "../../../lib/memorycard/types";
 import { parseGame, parseRange, periodLabel, withParams } from "../../../lib/memorycard/urlState";
 import { useDashboard } from "../context";
 import { GeoRoundBars, MapTapRoundsChart, TradleDistribution } from "../panels/Charts";
 import { RecordsList } from "../panels/PlayerPanels";
-import { GeoPlayersRounds, PlayersRoundsMatrix } from "../panels/RoundsTables";
+import { GeoPlayersRounds, GuessesByPlayer, PlayersRoundsMatrix } from "../panels/RoundsTables";
 import { GameNav } from "../ui/GameNav";
-import { ChartIcon, GameIcon, StarIcon, TrophyIcon } from "../ui/icons";
+import { ChartIcon, GameIcon, StarIcon, TrophyIcon, UsersIcon } from "../ui/icons";
 import { Panel } from "../ui/Panel";
 import { RangePicker } from "../ui/RangePicker";
 import { Query } from "../ui/StatusState";
@@ -32,6 +32,9 @@ export function AnalysisView(): JSX.Element {
   const breakdown = useGamesQuery<Breakdown>(range.range ? paths.rounds(game, range.range) : null);
   const puzzles = useGamesQuery<PuzzleList>(range.range ? paths.puzzles(game, range.range) : null);
   const records = useGamesQuery<Records>(range.range ? paths.records(game, range.range) : null);
+  // Tradle's guesses by player come from the leaderboard's per-player distributions (every
+  // public player with results in the period, eligible or not).
+  const leaderboard = useGamesQuery<Leaderboard>(game === "tradle" && range.range ? paths.leaderboard(game, range.range) : null);
   const period = periodLabel(range);
   const name = GAMES[game].name;
   const noResults = <span className="block px-4">No public {name} results in this period.</span>;
@@ -86,18 +89,20 @@ export function AnalysisView(): JSX.Element {
                 {recordsPanel}
               </div>
               <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-                {historyPanel}
-                <Panel title="Points lost by round" icon={<ChartIcon />} period={period}
-                  footer={`Weighted loss = (100 − round score) × the round's weight (×${MAPTAP_WEIGHTS.join(", ×")}), averaged over the period's results; the last two rounds count triple.`}>
-                  <Query query={breakdown} rows={6} isEmpty={(b) => !b.maptap} empty={noResults}>
-                    {(b) => (
-                      <div className="flex flex-col gap-4">
-                        <MapTapRoundsChart rounds={b.maptap!.rounds} />
-                        <RoundsSummary breakdown={b} />
-                      </div>
-                    )}
-                  </Query>
-                </Panel>
+                <div className="min-w-0 xl:col-start-2 xl:row-start-1">
+                  <Panel title="Points lost by round" icon={<ChartIcon />} period={period}
+                    footer={`Weighted loss = (100 − round score) × the round's weight (×${MAPTAP_WEIGHTS.join(", ×")}), averaged over the period's results; the last two rounds count triple.`}>
+                    <Query query={breakdown} rows={6} isEmpty={(b) => !b.maptap} empty={noResults}>
+                      {(b) => (
+                        <div className="flex flex-col gap-4">
+                          <MapTapRoundsChart rounds={b.maptap!.rounds} />
+                          <RoundsSummary breakdown={b} />
+                        </div>
+                      )}
+                    </Query>
+                  </Panel>
+                </div>
+                <div className="min-w-0 xl:col-start-1 xl:row-start-1">{historyPanel}</div>
               </div>
             </>
           )}
@@ -113,31 +118,37 @@ export function AnalysisView(): JSX.Element {
                 {recordsPanel}
               </div>
               <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-                {historyPanel}
-                <Panel title="Round performance" icon={<ChartIcon />} period={period}
-                  footer="Each round's results by tier, from the symbol shared for it. Shares don't include round scores, so none are shown.">
-                  <Query query={breakdown} rows={6} isEmpty={(b) => !b.geohistory} empty={noResults}>
-                    {(b) => <GeoRoundBars rounds={b.geohistory!.rounds} />}
-                  </Query>
-                </Panel>
+                <div className="min-w-0 xl:col-start-2 xl:row-start-1">
+                  <Panel title="Round performance" icon={<ChartIcon />} period={period}
+                    footer="Each round's results by tier, from the symbol shared for it. Shares don't include round scores, so none are shown.">
+                    <Query query={breakdown} rows={6} isEmpty={(b) => !b.geohistory} empty={noResults}>
+                      {(b) => <GeoRoundBars rounds={b.geohistory!.rounds} />}
+                    </Query>
+                  </Panel>
+                </div>
+                <div className="min-w-0 xl:col-start-1 xl:row-start-1">{historyPanel}</div>
               </div>
             </>
           )}
           {game === "tradle" && (
             <>
-              <Panel title="Guess distribution" icon={<GameIcon game="tradle" />} period={period}
-                footer="Fewer guesses is better. X is a failure; a missed puzzle is not counted.">
-                <Query query={breakdown} rows={6} isEmpty={(b) => !b.attempts} empty={noResults}>
-                  {(b) => (
-                    <div className="mx-auto w-full max-w-3xl">
-                      <TradleDistribution attempts={b.attempts!} height={240} />
-                    </div>
-                  )}
-                </Query>
-              </Panel>
-              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-                <div className="min-w-0 xl:col-start-2 xl:row-start-1">{recordsPanel}</div>
-                <div className="min-w-0 xl:col-start-1 xl:row-start-1">{historyPanel}</div>
+              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                <Panel title="Guess distribution" icon={<GameIcon game="tradle" />} period={period}
+                  footer="Fewer guesses is better. X is a failure; a missed puzzle is not counted.">
+                  <Query query={breakdown} rows={6} isEmpty={(b) => !b.attempts} empty={noResults}>
+                    {(b) => <TradleDistribution attempts={b.attempts!} height={240} />}
+                  </Query>
+                </Panel>
+                <Panel title="Guesses by player" icon={<UsersIcon />} period={period} flush
+                  footer="Each public player's results by guesses, X for a failure; a missed puzzle is not counted. Hover a bar or open the data table for exact shares and counts.">
+                  <Query query={leaderboard} rows={6} isEmpty={(l) => l.players.length === 0} empty={noResults}>
+                    {(l) => <GuessesByPlayer entries={l.players} />}
+                  </Query>
+                </Panel>
+              </div>
+              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                {recordsPanel}
+                {historyPanel}
               </div>
             </>
           )}

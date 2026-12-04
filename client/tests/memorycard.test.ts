@@ -30,6 +30,7 @@ import {
   geoRoundMix,
   geoRoundTiers,
   geoTiersShown,
+  guessMix,
   unrecognisedGeoSymbols,
   performanceByDay,
   performanceLevel,
@@ -400,6 +401,43 @@ describe("Memorycard transforms", () => {
         assert.ok(Math.abs(m.cells.reduce((sum, c) => sum + c.share, 0) - 100) < 1e-9);
       }
     }
+  });
+
+  it("lays out Tradle guesses by player on shared keys, failures included and misses excluded", () => {
+    const entry = (name: string, distribution: Array<[string, number]>, played: number) => ({
+      player: { slug: name.toLowerCase(), name }, eligible: false, played, average: 0, wins: 0, competitivePlayed: 0,
+      form: { results: 0 }, streak: { longest: 0 },
+      attempts: { solved: 0, failed: 0, firstGuessSolves: 0, distribution: distribution.map(([key, count]) => ({ key, count })) },
+    }) as unknown as LeaderboardEntry;
+    // Bo once played an eight-guess puzzle; Al never did. Cy has no results.
+    const mix = guessMix([
+      entry("bo", [["1", 0], ["2", 1], ["3", 0], ["4", 0], ["5", 0], ["6", 0], ["7", 0], ["8", 1], ["X", 2]], 4),
+      entry("Al", [["1", 1], ["2", 0], ["3", 2], ["4", 0], ["5", 0], ["6", 0], ["X", 1]], 4),
+      entry("Cy", [["1", 0], ["X", 0]], 0),
+    ]);
+    assert.deepEqual(mix.keys, ["1", "2", "3", "4", "5", "6", "7", "8", "X"]);
+    assert.deepEqual(mix.rows.map((r) => [r.player.name, r.results]), [["Al", 4], ["bo", 4]], "name order, empty rows dropped");
+    assert.deepEqual(mix.rows[0].cells.filter((c) => c.count > 0).map((c) => [c.key, c.share]), [["1", 25], ["3", 50], ["X", 25]]);
+    assert.equal(mix.rows[0].cells.find((c) => c.key === "8")!.count, 0, "a key beyond the player's limit is zero");
+    assert.deepEqual(guessMix([]), { keys: ["X"], rows: [] });
+
+    // The preview's 30-day leaderboard: every public player with a result (eligible or not), each
+    // row totalling their results (solved + failed, below the puzzles available: missed ones are
+    // left out), shares totalling 100%.
+    const board = fixture<Leaderboard>(paths.leaderboard("tradle", { from: "2026-11-04", to: "2026-12-03" }));
+    const fromFixture = guessMix(board.players);
+    assert.equal(fromFixture.rows.length, board.players.length);
+    assert.ok(board.players.some((p) => !p.eligible), "includes players not yet eligible");
+    assert.equal(fromFixture.keys.at(-1), "X");
+    for (const row of fromFixture.rows) {
+      const p = board.players.find((e) => e.player.slug === row.player.slug)!;
+      assert.equal(row.results, p.played);
+      assert.equal(row.results, p.attempts!.solved + p.attempts!.failed);
+      assert.equal(row.cells.find((c) => c.key === "X")!.count, p.attempts!.failed);
+      assert.ok(row.results <= board.available);
+      assert.ok(Math.abs(row.cells.reduce((sum, c) => sum + c.share, 0) - 100) < 1e-9);
+    }
+    assert.ok(fromFixture.rows.some((r) => r.results < board.available), "someone missed a puzzle");
   });
 
   it("keeps unrecognised GeoHistory symbols apart from the tier symbols", () => {
