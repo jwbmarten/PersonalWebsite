@@ -41,7 +41,7 @@ const PAGES = PREVIEW ? [
   ['mc-players', '/memorycard/players'], ['mc-analysis', '/memorycard/analysis']];
 // ONLY=<regex> limits the run to matching page names and sizes (e.g. ONLY='overview.*1440').
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
-const SIZES = PREVIEW ? [[1440, 900], [768, 1024], [390, 844], [320, 568]] : [[1440, 900], [390, 844], [320, 568]];
+const SIZES = PREVIEW ? [[1920, 1080], [1440, 900], [768, 1024], [390, 844], [320, 568]] : [[1440, 900], [390, 844], [320, 568]];
 const SETTLE_MS = 3000; // motion fades run 1.8–2.0 s
 
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE_URL)) {
@@ -125,14 +125,24 @@ async function load(s, url) {
   await sleep(SETTLE_MS);
 }
 
-async function shot(s, file, full) {
+async function shot(s, file, full, width, height) {
   let params = { format: 'png' };
+  const mobile = width < 768;
   if (full) {
+    // Grow the viewport to the whole page and let it settle before capturing: capturing beyond
+    // the viewport resizes the page mid-capture, and responsive charts can be caught re-measuring.
     const { cssContentSize: c } = await s('Page.getLayoutMetrics');
-    params = { ...params, captureBeyondViewport: true, clip: { x: 0, y: 0, width: c.width, height: Math.min(c.height, 12000), scale: 1 } };
+    const fullHeight = Math.min(Math.ceil(c.height), 12000);
+    await s('Emulation.setDeviceMetricsOverride', { width, height: fullHeight, deviceScaleFactor: 1, mobile });
+    await sleep(2000); // longer than Recharts' 1.5 s line animation after a resize
+    const { cssContentSize: settled } = await s('Page.getLayoutMetrics');
+    // The viewport now covers the page, so no captureBeyondViewport (it re-lays out the page
+    // during the capture, which Recharts catches at the wrong width).
+    params = { ...params, clip: { x: 0, y: 0, width: settled.width, height: Math.min(Math.ceil(settled.height), 12000), scale: 1 } };
   }
   const { data } = await s('Page.captureScreenshot', params);
   writeFileSync(file, Buffer.from(data, 'base64'));
+  if (full) await s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
 }
 
 let problems = 0;
@@ -143,8 +153,8 @@ for (const [w, h] of SIZES) {
     const { s, sessionId, targetId } = await openPage(w, h, theme);
     const { errors, tracks } = collect(sessionId);
     await load(s, BASE_URL + path);
-    await shot(s, join(OUT, `${name}-${w}x${h}.png`), false);
-    await shot(s, join(OUT, `${name}-${w}x${h}-full.png`), true);
+    await shot(s, join(OUT, `${name}-${w}x${h}.png`), false, w, h);
+    await shot(s, join(OUT, `${name}-${w}x${h}-full.png`), true, w, h);
     const pathname = new URL(path, BASE_URL).pathname;
     const trackOk = tracks.some((t) => new URL(t, BASE_URL).pathname === pathname);
     // ?preview=error deliberately fails its requests. In dev mode React also warns about the
