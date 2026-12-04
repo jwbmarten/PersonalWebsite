@@ -91,6 +91,11 @@ Review populated views on the development preview (`npm run dev`, then http://lo
   - **GeoHistory Players by round:** one 100% tier bar per player per round in the tier colours, with the tier key above. Cell tooltips give each tier's share and count, and "Show data table" lists every player × round. Results match the player's result count, and no averages appear.
   - **Records and history:** Records show three best results and three margins on Analysis only (Players profiles keep theirs). Game history opens with 7 puzzles, then "Show 7 more".
   - **Overflow:** nothing scrolls sideways from 320 px up, except the opt-in data table inside its panel on phones.
+- [ ] Analysis phone order and Tradle guesses by player (D63), in both themes at 1920, 1440, 1280, 1024, 768, 390 and 320 px:
+  - **Phones:** game history is the last panel for MapTap (after Points lost), GeoHistory (after Round performance) and Tradle (after Records). MapTap and GeoHistory desktop layouts are as in D62.
+  - **Tradle desktop:** Guess distribution with its three statistics beside Guesses by player, then Records beside the wider game history.
+  - **Guesses by player:** every public player with results in the period, eligible or not. Each bar runs from dark green (1) to red (X), with labels only where they fit. The result counts match the leaderboard's Played, and X matches its failures. Tooltips and "Show data table" give exact counts and shares. The panel follows the timeframe selector.
+  - **Overflow:** nothing on the page scrolls sideways; on phones only the opt-in data table scrolls, inside its panel.
 - [ ] `?preview=empty`, `error` (Retry), `slow` (skeletons) and `partial` behave as described in the banner.
 - [ ] The paper/night toggle switches and persists across reloads; text stays legible in both. Other pages are unaffected by the choice.
 - [ ] Keyboard only: tabs, segmented controls, sort headers, row expanders, "Show data table" and the theme toggle are reachable with a visible focus ring. With reduced motion, charts don't animate.
