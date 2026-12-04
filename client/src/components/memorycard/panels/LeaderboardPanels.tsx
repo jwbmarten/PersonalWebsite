@@ -44,7 +44,26 @@ interface Column {
   key: SortKey;
   header: string;
   title?: string;
+  /** An explanation for the column guide and screen readers; it starts with whether the figure
+      covers the selected period or is current (as of today). Also the column's tooltip. */
+  note?: string;
   render: (entry: LeaderboardEntry) => ReactNode;
+}
+
+// What the less obvious columns mean, in the API's own definitions (StatsCalculator): form, the
+// longest streaks and averages cover the selected period; current streaks are as of today, over
+// all time, whatever the period.
+function columnNotes(game: GameSlug): Partial<Record<SortKey, string>> {
+  const better = GAMES[game].lowerIsBetter ? "better (fewer guesses)" : "better (higher scores)";
+  return {
+    average: game === "tradle"
+      ? `This period. Average guesses per puzzle played, failed puzzles included: ${TRADLE_X_RULE}.`
+      : undefined,
+    form: `This period. The average of the player's most recent results in the period against their average for the whole period: ▲ ${better}, ▼ worse, → about the same.`,
+    streak: "Current, as of today. Consecutive puzzles played up to the player's latest, counted over all time; it stays current while they have played today's or yesterday's puzzle.",
+    longest: "This period. The longest run of consecutive puzzles played within the period.",
+    solveStreak: "Current / longest. Consecutive puzzles solved; a missed or failed puzzle ends it. The current run is as of today, over all time; the longest is within the period.",
+  };
 }
 
 function columns(game: GameSlug): Column[] {
@@ -88,8 +107,10 @@ function columns(game: GameSlug): Column[] {
     },
     { key: "longest", header: "Longest", title: "Longest participation streak in the period", render: (e) => formatInteger(e.streak.longest) },
   ];
-  if (game !== "tradle") return base;
-  return [
+  const notes = columnNotes(game);
+  const withNotes = (cols: Column[]) => cols.map((c) => (notes[c.key] ? { ...c, note: notes[c.key], title: notes[c.key] } : c));
+  if (game !== "tradle") return withNotes(base);
+  return withNotes([
     ...base,
     { key: "solveRate", header: "Solve %", render: (e) => formatPercent(e.attempts?.solveRate) },
     { key: "failed", header: "Fails", render: (e) => formatInteger(e.attempts?.failed) },
@@ -101,7 +122,7 @@ function columns(game: GameSlug): Column[] {
       render: (e) =>
         e.attempts?.solveStreak ? `${e.attempts.solveStreak.current ?? DASH} / ${e.attempts.solveStreak.longest}` : DASH,
     },
-  ];
+  ]);
 }
 
 const MEDALS = {
@@ -147,19 +168,23 @@ export function LeaderboardTable({ board, game, sort, onSort, caption }: TablePr
   const order = (entries: LeaderboardEntry[]) =>
     sort.key === "rank" && sort.dir === "asc" ? entries : sortEntries(entries, sort.key, sort.dir);
   const width = cols.length + 2;
-  const header = (key: SortKey, label: string, className: string, title?: string) => {
+  const header = (key: SortKey, label: string, className: string, title?: string, note?: string) => {
     const active = sort.key === key;
     const next: SortDir = active ? (sort.dir === "asc" ? "desc" : "asc") : defaultDirection(key, GAMES[game].lowerIsBetter);
+    const noteId = note ? `mc-lb-${game}-${key}-note` : undefined;
     return (
       <th key={key} scope="col" className={className}
         aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"} title={title}>
-        <button type="button" className="mc-sort" data-active={active} onClick={() => onSort(key, next)}>
+        <button type="button" className="mc-sort" data-active={active} onClick={() => onSort(key, next)}
+          aria-describedby={noteId}>
           {label}
           <SortIcon dir={active ? sort.dir : undefined} />
         </button>
+        {note && <span id={noteId} className="mc-sr-only">{note}</span>}
       </th>
     );
   };
+  const guide = cols.filter((c) => c.note);
   const row = (entry: LeaderboardEntry, isRanked: boolean) => (
     <tr key={entry.player.slug} className={isRanked && entry.rank === 1 ? "mc-lb__first" : undefined}>
       <td className="mc-lb__rank">
@@ -179,37 +204,52 @@ export function LeaderboardTable({ board, game, sort, onSort, caption }: TablePr
     </tr>
   );
   return (
-    <div className="mc-table-wrap">
-      <table className={`mc-table mc-lb mc-lb--${game}`}>
-        <caption className="mc-sr-only">{caption}</caption>
-        <thead>
-          <tr>
-            {header("rank", "#", "mc-lb__rank", "Rank by average")}
-            {header("player", "Player", "mc-lb__player")}
-            {cols.map((c) => header(c.key, c.header, "mc-num", c.title))}
-          </tr>
-        </thead>
-        <tbody>
-          {ranked.length > 0 ? (
-            order(ranked).map((e) => row(e, true))
-          ) : (
+    <>
+      <div className="mc-table-wrap">
+        <table className={`mc-table mc-lb mc-lb--${game}`}>
+          <caption className="mc-sr-only">{caption}</caption>
+          <thead>
             <tr>
-              <td colSpan={width} className="mc-lb__note">Nobody has played enough to be ranked yet.</td>
+              {header("rank", "#", "mc-lb__rank", "Rank by average")}
+              {header("player", "Player", "mc-lb__player")}
+              {cols.map((c) => header(c.key, c.header, "mc-num", c.title, c.note))}
             </tr>
-          )}
-        </tbody>
-        {ineligible.length > 0 && (
-          <tbody className="mc-lb__unranked">
-            <tr className="mc-lb__divider">
-              <th scope="colgroup" colSpan={width}>
-                <span>Not yet ranked</span>
-              </th>
-            </tr>
-            {order(ineligible).map((e) => row(e, false))}
+          </thead>
+          <tbody>
+            {ranked.length > 0 ? (
+              order(ranked).map((e) => row(e, true))
+            ) : (
+              <tr>
+                <td colSpan={width} className="mc-lb__note">Nobody has played enough to be ranked yet.</td>
+              </tr>
+            )}
           </tbody>
-        )}
-      </table>
-    </div>
+          {ineligible.length > 0 && (
+            <tbody className="mc-lb__unranked">
+              <tr className="mc-lb__divider">
+                <th scope="colgroup" colSpan={width}>
+                  <span>Not yet ranked</span>
+                </th>
+              </tr>
+              {order(ineligible).map((e) => row(e, false))}
+            </tbody>
+          )}
+        </table>
+      </div>
+      {guide.length > 0 && (
+        <details className="mc-lb-guide">
+          <summary>About these columns</summary>
+          <dl>
+            {guide.map((c) => (
+              <div key={c.key}>
+                <dt>{c.header}</dt>
+                <dd>{c.note}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+    </>
   );
 }
 
