@@ -658,10 +658,10 @@ These are computed over `counted_game_results` for the chosen population (D8, D1
   - failures;
   - a solve streak over consecutive numbers, broken by a missed puzzle *or* a failure.
 - **Leaderboard eligibility (amendment A4):**
-  - `minPlayed = min(available, max(5, ceil(0.25 × available)))`, where `available` = distinct puzzles in the range with at least one public result. The constants are configurable.
+  - `minPlayed = min(available, max(minimum, ceil(percent × available)))`, where `available` = distinct puzzles in the range with at least one public result. Minimum 3 and 25% by default, set by the API's environment (D39).
   - Ineligible players stay visible, marked, with the rule explained.
   - Daily boards are never affected.
-  - The rule is to be tuned on real data.
+  - The rule was set on real data on 2026-12-03 (D39) and can be changed without code changes.
 - **Difficulty (MVP):** group average or solve rate for puzzles with at least 3 participants. A player-normalized difficulty is **deferred**.
 - **Corrections:** everything is recomputed on read, so late submissions, edits, deletions and exclusions show up everywhere at once. Recaps already posted remain snapshots.
 
@@ -671,7 +671,8 @@ These are computed over `counted_game_results` for the chosen population (D8, D1
 - **Tradle with any limit (1–9):** the ranking value is attempts if solved, else that result's `max_attempts + 1` (7 for X/6). Solved entries rank before failures, and every failure ties for last. The distribution is keyed `1` to the largest maximum seen, then `X`.
 - **Determinism:** averages, medians and percentages are `BigDecimal` rounded half up to one decimal; eligible players are ranked by that rounded average; ties are ordered by public name and slug (PUBLIC) or internal player ID (ALL); every list has an explicit order.
 - **Today:** a `Clock` bean (system UTC) and America/New_York. A streak is current while its last puzzle date is on or after New York yesterday. The same zone is returned to Memorycard (`reportingZone`), which refuses to schedule recaps in another.
-- **Constants** (one place, `StatsCalculator`): eligibility `max(5, 25%)`, form over the last 10 results, rolling window 7, difficulty from 3 participants, 5 hardest and easiest puzzles, MapTap weights ×1 ×1 ×2 ×3 ×3. Eligibility is still to be tuned on real data (open item 19).
+- **Constants** (one place, `StatsCalculator`): form over the last 10 results, rolling window 7, difficulty from 3 participants, 5 hardest and easiest puzzles, MapTap weights ×1 ×1 ×2 ×3 ×3.
+- **Eligibility** (D39): `GAMES_LEADERBOARD_MIN_PLAYED` (default 3) and `GAMES_LEADERBOARD_MIN_PERCENT` (default 25), validated at startup by `LeaderboardEligibility` and applied only in `StatsCalculator`. Every leaderboard response carries the rule it used (`rule: {minimum, fraction}`) and `minPlayed`. Ranked players come first; ineligible ones follow, unranked (`rank` null, `eligible` false), by games played.
 - **Not built:** the round heatmap (a dashboard view of `/rounds`) and player-normalized difficulty (deferred).
 
 ## 14. MVP

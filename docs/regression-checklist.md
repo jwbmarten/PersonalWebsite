@@ -25,8 +25,8 @@ For visual changes, keep the previous `.baseline/screenshots/` by copying the fo
 
 - `flyway_schema_history` lists every migration as successful, and the checksums of earlier versions are unchanged.
 - Existing website data is unchanged. Compare aggregate fingerprints taken before and after the migration, inside a read-only transaction: per table, `count(*)`, `max(id)` and `md5(string_agg(md5(t::text), '' ORDER BY id))`. For `page_views`, bound the query by the earlier `max(id)` and report newer rows only as path counts. Never select IPs, user agents, referrers or whole rows.
-- Actuator paths other than `health` return 404 through Caddy. `/api/games*` returns 404 until an image with Phase 4b (V5) is running; after that it answers through Caddy with `Cache-Control: no-store`, and its JSON holds no Discord IDs (the `GameStatsDatabaseTest` scan is the automated check).
-- After V5 is applied (it needs authorization and a verified backup): `game_recaps` exists and is empty, and V1–V4 checksums are unchanged.
+- Actuator paths other than `health` return 404 through Caddy. `/api/games*` (Phase 4b, V5) answers through Caddy with `Cache-Control: no-store`, and its JSON holds no Discord IDs (the `GameStatsDatabaseTest` scan is the automated check). A leaderboard's `rule` shows the eligibility settings in use (default `{"minimum":3,"fraction":0.25}`; D39).
+- V1–V5 are applied to pwDEV (2026-12-03), with `game_recaps` present and V1–V4 checksums unchanged. A new migration again needs authorization and a verified backup.
 - `/api/internal/*` always returns 404 through Caddy, including path variants: `bash scripts/check-caddy-internal-block.sh` (a throwaway Caddy with the repository Caddyfile; it never touches the running stack).
 
 ## Manual
