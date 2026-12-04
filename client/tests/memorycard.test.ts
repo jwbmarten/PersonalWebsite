@@ -22,6 +22,8 @@ import {
 } from "../src/lib/memorycard/ranges.ts";
 import {
   calendarWeeks,
+  combinedPerformance,
+  performanceByDay,
   performanceLevel,
   scoreboardRows,
   shares,
@@ -30,7 +32,7 @@ import {
   winnerSummary,
   boardsByGame,
 } from "../src/lib/memorycard/transform.ts";
-import type { Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory } from "../src/lib/memorycard/types.ts";
+import type { Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory, PuzzleList } from "../src/lib/memorycard/types.ts";
 import { parseDate, parseGame, parseRange, parseSort, withParams } from "../src/lib/memorycard/urlState.ts";
 
 // The synthetic preview fixtures, recorded from the real API (MemorycardPreviewFixturesTest).
@@ -217,6 +219,39 @@ describe("Memorycard transforms", () => {
     assert.ok(year[0].some((c) => c.outside));
     assert.equal(performanceLevel({ score: 1000, maxScore: 1000 } as HistoryPoint), 4);
     assert.equal(performanceLevel({ solved: false, attempts: 6, maxAttempts: 6 } as HistoryPoint), 0);
+  });
+
+  it("draws missing performance days as gaps, never zero", () => {
+    const list = {
+      game: "maptap",
+      puzzles: [
+        { puzzleKey: "a", puzzleDate: "2026-03-07", participants: 3, average: 800 },
+        { puzzleKey: "b", puzzleDate: "2026-03-09", participants: 2, average: 0 },
+        { puzzleKey: "c", participants: 2, average: 700 }, // undated: not placed on the day axis
+      ],
+      hardest: [],
+      easiest: [],
+    } as unknown as PuzzleList;
+    // Across the US DST change (2026-03-08): still one point per calendar day.
+    const days = performanceByDay(list, "2026-03-07", "2026-03-10");
+    assert.deepEqual(days.map((d) => d.date), ["2026-03-07", "2026-03-08", "2026-03-09", "2026-03-10"]);
+    assert.deepEqual(days.map((d) => d.value), [800, null, 0, null]);
+    assert.deepEqual(performanceByDay(undefined, "2026-03-07", "2026-03-08").map((d) => d.value), [null, null]);
+  });
+
+  it("joins the games' daily values by date without combining them", () => {
+    const span = windowEnding("2026-12-03", OVERVIEW_WINDOW_DAYS);
+    const lists = {
+      maptap: fixture<PuzzleList>(paths.puzzles("maptap", span)),
+      tradle: fixture<PuzzleList>(paths.puzzles("tradle", span)),
+    };
+    const rows = combinedPerformance(lists, span.from!, span.to!);
+    assert.equal(rows.length, OVERVIEW_WINDOW_DAYS);
+    assert.deepEqual(Object.keys(rows[0]).sort(), ["date", "geohistory", "maptap", "tradle"]);
+    assert.ok(rows.every((r) => r.geohistory === null), "a game without data is all gaps");
+    const tradleDay = lists.tradle.puzzles.find((p) => p.puzzleDate)!;
+    assert.equal(rows.find((r) => r.date === tradleDay.puzzleDate)!.tradle, tradleDay.adjustedAverage);
+    assert.ok(rows.every((r) => r.tradle === null || (r.tradle >= 1 && r.tradle <= 7)), "Tradle stays in guesses");
   });
 
   it("computes shares for drawing only", () => {

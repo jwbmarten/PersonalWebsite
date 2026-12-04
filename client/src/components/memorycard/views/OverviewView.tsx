@@ -1,9 +1,11 @@
 // Overview (/memorycard?date=YYYY-MM-DD): one puzzle day, as in the approved mockup. Recap links
-// land here. Day panels follow the selected date; snapshot and streaks are labelled with their own
-// periods, so daily, period and all-time figures are never confused.
-import { useState, type JSX } from "react";
+// land here. The day's scoreboard leads; the leaderboard snapshot and streaks sit beside it. Each
+// panel states its period in its footer (the selected day, the 30 days ending on it, the
+// snapshot's preset ending today, or "as of today"), so daily, period and all-time figures are
+// never confused.
+import { useState, type JSX, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { formatDecimal, formatPercent, formatRange, formatShortDate } from "../../../lib/memorycard/format";
+import { formatDecimal, formatLongDate, formatPercent, formatRange, formatShortDate } from "../../../lib/memorycard/format";
 import { GAME_SLUGS, GAMES } from "../../../lib/memorycard/games";
 import { paths } from "../../../lib/memorycard/paths";
 import {
@@ -21,25 +23,34 @@ import { parseDate, withParams } from "../../../lib/memorycard/urlState";
 import { routes } from "../../../lib/memorycard/routes";
 import { useDashboard } from "../context";
 import { DailyScoreboard, DateStepper, WinnersStrip } from "../panels/DailyPanels";
-import { GeoTierBreakdown, PerformanceChart, TradleDistribution } from "../panels/Charts";
+import { CombinedPerformanceChart, GeoTierBreakdown, PerformanceChart, TradleDistribution } from "../panels/Charts";
 import { LeaderboardSnapshot, StreakList } from "../panels/LeaderboardPanels";
 import { Heatmap } from "../ui/Heatmap";
 import { ChartIcon, ColumnsIcon, FlameIcon, GameIcon, GridIcon, PinIcon, StarIcon } from "../ui/icons";
 import { Panel } from "../ui/Panel";
 import { SegmentedControl } from "../ui/SegmentedControl";
-import { Empty, Query } from "../ui/StatusState";
-import { LogoBlock } from "../ViewHeader";
-import { useGamesQuery } from "../useGamesQuery";
+import { Empty, ErrorState, Loading, Query } from "../ui/StatusState";
+import { useGamesQuery, type QueryState } from "../useGamesQuery";
 
 const GAME_OPTIONS = GAME_SLUGS.map((g) => ({ value: g, label: <GameIcon game={g} className="h-3.5 w-3.5" />, title: GAMES[g].name }));
-const GAME_NAME_OPTIONS = GAME_SLUGS.map((g) => ({ value: g, label: GAMES[g].name }));
+type PerformanceChoice = GameSlug | "all";
+// "All games" shortens to "All" on narrow screens, so the four options fit at 320px.
+const PERFORMANCE_OPTIONS: Array<{ value: PerformanceChoice; label: ReactNode; title?: string }> = [
+  { value: "all", label: <>All<span className="hidden sm:inline"> games</span></>, title: "All games" },
+  ...GAME_SLUGS.map((g) => ({ value: g, label: GAMES[g].name })),
+];
 const PERIODS: Array<{ value: Exclude<RangeKind, "custom">; label: string }> = [
   { value: "7d", label: "7D" },
   { value: "30d", label: "30D" },
   { value: "all", label: "All" },
 ];
-// Presets end today (not on the selected date), so the snapshot label says so.
-const PERIOD_LABEL = { "7d": "7 days to today", "30d": "30 days to today", all: "All time" } as const;
+
+/** The snapshot's period: presets end today, whatever date the Overview shows. */
+function presetLabel(period: Exclude<RangeKind, "custom">, today: string): string {
+  if (period === "all") return "All time";
+  const range = presetRange(period, today)!;
+  return `Past ${period === "7d" ? 7 : 30} days · ${formatRange(range.from, range.to)}`;
+}
 
 export function OverviewView(): JSX.Element {
   const { catalog, today } = useDashboard();
@@ -48,17 +59,23 @@ export function OverviewView(): JSX.Element {
   const requested = parseDate(params);
   const date = requested && requested <= max ? requested : defaultDate(catalog, today);
   const span = windowEnding(date, OVERVIEW_WINDOW_DAYS);
-  const windowLabel = `${OVERVIEW_WINDOW_DAYS} days to ${formatShortDate(date)}`;
+  // "Past 30 days" only when the window really ends today; otherwise it names its last day.
+  const windowPeriod = `${date === today ? `Past ${OVERVIEW_WINDOW_DAYS} days` : `${OVERVIEW_WINDOW_DAYS} days to ${formatShortDate(date)}`} · ${formatRange(span.from, span.to)}`;
+  const dayPeriod = `Selected day · ${formatLongDate(date)}`;
 
   const [snapshotGame, setSnapshotGame] = useState<GameSlug>("maptap");
   const [period, setPeriod] = useState<Exclude<RangeKind, "custom">>("30d");
   const [streakGame, setStreakGame] = useState<GameSlug>("maptap");
-  const [performanceGame, setPerformanceGame] = useState<GameSlug>("maptap");
+  const [performanceGame, setPerformanceGame] = useState<PerformanceChoice>("all");
 
   const daily = useGamesQuery<Daily>(paths.daily(date));
   const snapshot = useGamesQuery<Leaderboard>(paths.leaderboard(snapshotGame, presetRange(period, today)!));
   const streaks = useGamesQuery<Leaderboard>(paths.leaderboard(streakGame, ALL_TIME));
-  const performance = useGamesQuery<PuzzleList>(paths.puzzles(performanceGame, span));
+  const puzzles: Record<GameSlug, QueryState<PuzzleList>> = {
+    maptap: useGamesQuery<PuzzleList>(paths.puzzles("maptap", span)),
+    geohistory: useGamesQuery<PuzzleList>(paths.puzzles("geohistory", span)),
+    tradle: useGamesQuery<PuzzleList>(paths.puzzles("tradle", span)),
+  };
   const geo = useGamesQuery<Breakdown>(paths.rounds("geohistory", span));
   const tradle = useGamesQuery<Breakdown>(paths.rounds("tradle", span));
 
@@ -69,107 +86,179 @@ export function OverviewView(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-7">
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(260px,340px)_1fr]">
-        <LogoBlock />
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
-          <div className="grid items-center gap-5 lg:grid-cols-[minmax(320px,0.85fr)_1.15fr]">
+          <div className="grid items-center gap-5 lg:grid-cols-[auto_minmax(0,1fr)]">
             <DateStepper date={date} max={max} onChange={selectDate} />
             <WinnersStrip daily={day} />
           </div>
-          <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-[1.45fr_1fr_0.95fr]">
-            <Panel title="Scoreboard" tone="light" flush scope={{ scope: "day", label: formatShortDate(date) }}
-              className="lg:col-span-2 2xl:col-span-1" id="mc-scoreboard"
-              footer="Each game is ranked separately (#rank); there is no combined score.">
-              <div className="p-0">
-                <Query query={daily} rows={5} isEmpty={(d) => d.boards.length === 0}
-                  empty={<span className="block px-4">No public results for this date.</span>}>
-                  {(d) => <DailyScoreboard daily={d} />}
-                </Query>
-              </div>
-            </Panel>
-            <Panel title="Leaderboard" icon={<StarIcon />} scope={{ scope: "period", label: PERIOD_LABEL[period] }}
-              actions={
-                <>
-                  <SegmentedControl label="Game" options={GAME_OPTIONS} value={snapshotGame} onChange={setSnapshotGame} />
-                  <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} />
-                </>
-              }>
-              <Query query={snapshot} rows={5} isEmpty={(b) => b.players.length === 0}
-                empty="No public results in this period.">
-                {(b) => <LeaderboardSnapshot board={b} game={snapshotGame} />}
-              </Query>
-            </Panel>
-            <Panel title="Streaks" icon={<FlameIcon />} scope={{ scope: "today" }}
-              actions={<SegmentedControl label="Game" options={GAME_OPTIONS} value={streakGame} onChange={setStreakGame} />}>
-              <Query query={streaks} rows={5} isEmpty={(b) => b.players.length === 0} empty="No streaks yet.">
-                {(b) => <StreakList board={b} game={streakGame} />}
-              </Query>
-            </Panel>
-          </div>
+          <Panel title="Scoreboard" tone="light" flush id="mc-scoreboard" period={dayPeriod}
+            footer="Each game is ranked separately (#rank); there is no combined score.">
+            <Query query={daily} rows={5} isEmpty={(d) => d.boards.length === 0}
+              empty={<span className="block px-4">No public results for this date.</span>}>
+              {(d) => <DailyScoreboard daily={d} />}
+            </Query>
+          </Panel>
+          <Panel title="MapTap round heatmap" icon={<PinIcon />} period={dayPeriod} flush
+            footer="Round scores out of 100 (rounds weighted ×1 ×1 ×2 ×3 ×3), with each share's emoji.">
+            <Query query={daily} rows={5}>
+              {() =>
+                mapTapBoard ? (
+                  <Heatmap caption={`MapTap round scores on ${formatShortDate(date)}`}
+                    columns={["R1", "R2", "R3", "R4", "R5"]} rows={mapTapDayHeatmap(mapTapBoard)} totalLabel="Score"
+                    playerLink={(slug) => routes.player(slug, "maptap")} />
+                ) : (
+                  <div className="px-4">
+                    <Empty>No public MapTap results for this date.</Empty>
+                  </div>
+                )
+              }
+            </Query>
+          </Panel>
+        </div>
+        <div className="grid min-w-0 gap-6 md:grid-cols-2 xl:grid-cols-1">
+          <Panel title="Leaderboard" icon={<StarIcon />} period={presetLabel(period, today)}
+            actions={
+              <>
+                <SegmentedControl label="Game" options={GAME_OPTIONS} value={snapshotGame} onChange={setSnapshotGame} />
+                <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} />
+              </>
+            }>
+            <Query query={snapshot} rows={5} isEmpty={(b) => b.players.length === 0}
+              empty="No public results in this period.">
+              {(b) => <LeaderboardSnapshot board={b} game={snapshotGame} />}
+            </Query>
+          </Panel>
+          <Panel title="Streaks" icon={<FlameIcon />} period={`As of today · ${formatShortDate(today)}`}
+            footer="Best is the longest ever."
+            actions={<SegmentedControl label="Game" options={GAME_OPTIONS} value={streakGame} onChange={setStreakGame} />}>
+            <Query query={streaks} rows={5} isEmpty={(b) => b.players.length === 0} empty="No streaks yet.">
+              {(b) => <StreakList board={b} game={streakGame} />}
+            </Query>
+          </Panel>
         </div>
       </div>
 
-      <Panel title="Performance" icon={<ChartIcon />} scope={{ scope: "period", label: windowLabel }}
-        actions={<SegmentedControl label="Game" options={GAME_NAME_OPTIONS} value={performanceGame} onChange={setPerformanceGame} />}
-        footer={`${GAMES[performanceGame].name}: group ${performanceGame === "tradle" ? "average guesses per puzzle (X counts as 7; fewer is better)" : "average score per puzzle, out of 1,000"}. Each game has its own scale.`}>
-        <Query query={performance} rows={6} isEmpty={(l) => l.puzzles.length === 0} empty="No public results in these 30 days.">
-          {(list) => (
-            <div className="grid gap-5 lg:grid-cols-[1fr_240px]">
-              <PerformanceChart list={list} game={performanceGame} />
-              <PuzzleExtremes list={list} game={performanceGame} />
-            </div>
-          )}
-        </Query>
+      <Panel title="Performance" icon={<ChartIcon />} period={windowPeriod}
+        actions={<SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} value={performanceGame} onChange={setPerformanceGame} />}
+        footer={performanceNote(performanceGame)}>
+        <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} />
       </Panel>
 
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-        <Panel title="MapTap round heatmap" icon={<PinIcon />} scope={{ scope: "day", label: formatShortDate(date) }} flush
-          footer="Round scores out of 100 (rounds weighted ×1 ×1 ×2 ×3 ×3), with each share's emoji.">
-          <Query query={daily} rows={5}>
-            {() =>
-              mapTapBoard ? (
-                <Heatmap caption={`MapTap round scores on ${formatShortDate(date)}`}
-                  columns={["R1", "R2", "R3", "R4", "R5"]} rows={mapTapDayHeatmap(mapTapBoard)} totalLabel="Score"
-                  playerLink={(slug) => routes.player(slug, "maptap")} />
-              ) : (
-                <div className="px-4">
-                  <Empty>No public MapTap results for this date.</Empty>
-                </div>
-              )
-            }
-          </Query>
-        </Panel>
-        <Panel title="GeoHistory symbols" icon={<ColumnsIcon />} scope={{ scope: "period", label: windowLabel }}>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="GeoHistory symbols" icon={<ColumnsIcon />} period={windowPeriod}>
           <Query query={geo} rows={5} isEmpty={(b) => !b.geohistory} empty="No public GeoHistory results in these 30 days.">
-            {(b) => <GeoTierBreakdown tiers={b.geohistory!.tiers} symbols={b.geohistory!.symbols} />}
+            {(b) => (
+              <div className="flex h-full flex-col justify-center">
+                <GeoTierBreakdown tiers={b.geohistory!.tiers} symbols={b.geohistory!.symbols} />
+              </div>
+            )}
           </Query>
         </Panel>
-        <Panel title="Tradle guesses" icon={<GridIcon />} scope={{ scope: "period", label: windowLabel }}>
+        <Panel title="Tradle guesses" icon={<GridIcon />} period={windowPeriod}>
           <Query query={tradle} rows={5} isEmpty={(b) => !b.attempts} empty="No public Tradle results in these 30 days.">
-            {(b) => <TradleDistribution attempts={b.attempts!} />}
+            {(b) => <TradleDistribution attempts={b.attempts!} height={190} />}
           </Query>
         </Panel>
       </div>
       <p className="m-0 text-sm text-ink-muted">
-        Showing {formatRange(span.from, span.to)} for 30-day panels. Statistics include only players who agreed to appear
-        publicly, so wins and averages can differ from the Discord recaps.
+        Statistics include only players who agreed to appear publicly, so wins and averages can differ from the Discord
+        recaps.
       </p>
     </div>
   );
 }
 
+function performanceNote(choice: PerformanceChoice): string {
+  if (choice === "all") {
+    return "Group average per day. MapTap and GeoHistory: score out of 1,000 (left axis). Tradle: average guesses, X counts as 7 (right axis, fewer is better). Gaps are days without a public puzzle.";
+  }
+  return `${GAMES[choice].name}: group ${choice === "tradle" ? "average guesses per puzzle (X counts as 7; fewer is better)" : "average score per puzzle, out of 1,000"}. Gaps are days without a public puzzle.`;
+}
+
+/** The performance chart and the difficulty list, for one game or all three. */
+function PerformanceBody({ choice, puzzles, from, to }: {
+  choice: PerformanceChoice;
+  puzzles: Record<GameSlug, QueryState<PuzzleList>>;
+  from: string;
+  to: string;
+}): JSX.Element {
+  if (choice !== "all") {
+    return (
+      <Query query={puzzles[choice]} rows={6} isEmpty={(l) => l.puzzles.length === 0} empty="No public results in these 30 days.">
+        {(list) => (
+          <div className="grid gap-5 lg:grid-cols-[1fr_250px]">
+            <PerformanceChart list={list} game={choice} from={from} to={to} />
+            <PuzzleExtremes list={list} game={choice} />
+          </div>
+        )}
+      </Query>
+    );
+  }
+  // All games: drawn once every game has answered; a game that failed is left out and named.
+  const states = GAME_SLUGS.map((g) => [g, puzzles[g]] as const);
+  if (states.some(([, q]) => q.status === "loading" || q.status === "idle")) return <Loading rows={6} />;
+  const failed = states.filter(([, q]) => q.status === "error");
+  const retryFailed = () => failed.forEach(([, q]) => q.retry());
+  if (failed.length === states.length) return <ErrorState error={failed[0][1].error} onRetry={retryFailed} />;
+  const lists: Partial<Record<GameSlug, PuzzleList>> = {};
+  for (const [g, q] of states) if (q.status === "success") lists[g] = q.data;
+  if (Object.values(lists).every((l) => l!.puzzles.length === 0)) {
+    return <Empty>No public results in these 30 days.</Empty>;
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      {failed.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
+          <span>{failed.map(([g]) => GAMES[g].name).join(" and ")} could not be loaded and {failed.length > 1 ? "are" : "is"} not shown.</span>
+          <button type="button" className="mc-button mc-slant" onClick={retryFailed}>Retry</button>
+        </div>
+      )}
+      <div className="grid gap-5 lg:grid-cols-[1fr_250px]">
+        <CombinedPerformanceChart lists={lists} from={from} to={to} />
+        <AllExtremes lists={lists} />
+      </div>
+    </div>
+  );
+}
+
+function describePuzzle(list: PuzzleList, game: GameSlug, key: string): string {
+  const p = list.puzzles.find((x) => x.puzzleKey === key);
+  if (!p) return key;
+  const label = p.puzzleDate ? formatShortDate(p.puzzleDate) : `#${key}`;
+  const value =
+    game === "tradle"
+      ? `${formatPercent(p.solveRate)} solved · ${formatDecimal(p.adjustedAverage)} guesses`
+      : `avg ${formatDecimal(p.average)}`;
+  return `${label}: ${value}`;
+}
+
+/** Each game's easiest and hardest puzzle of the window (the API's difficulty ratings). */
+function AllExtremes({ lists }: { lists: Partial<Record<GameSlug, PuzzleList>> }): JSX.Element {
+  return (
+    <dl className="m-0 flex flex-col gap-3 text-sm lg:border-l-2 lg:border-[var(--rule-panel)] lg:pl-4">
+      {GAME_SLUGS.filter((g) => lists[g]).map((g) => {
+        const list = lists[g]!;
+        return (
+          <div key={g}>
+            <dt className="mc-label flex items-center gap-1.5" style={{ color: `var(--mc-${g}-line)` }}>
+              <GameIcon game={g} className="h-3.5 w-3.5" /> {GAMES[g].name}
+            </dt>
+            <dd className="m-0"><span className="opacity-70">Easiest</span> {list.easiest[0] ? describePuzzle(list, g, list.easiest[0]) : "–"}</dd>
+            <dd className="m-0"><span className="opacity-70">Hardest</span> {list.hardest[0] ? describePuzzle(list, g, list.hardest[0]) : "–"}</dd>
+          </div>
+        );
+      })}
+      <div>
+        <dt className="mc-label opacity-75">Difficulty</dt>
+        <dd className="m-0 text-xs opacity-75">Rated on puzzles with 3+ players; choose a game for its top three.</dd>
+      </div>
+    </dl>
+  );
+}
+
 function PuzzleExtremes({ list, game }: { list: PuzzleList; game: GameSlug }): JSX.Element {
-  const byKey = new Map(list.puzzles.map((p) => [p.puzzleKey, p]));
-  const describe = (key: string) => {
-    const p = byKey.get(key);
-    if (!p) return key;
-    const label = p.puzzleDate ? formatShortDate(p.puzzleDate) : `#${key}`;
-    const value =
-      game === "tradle"
-        ? `${formatPercent(p.solveRate)} solved · ${formatDecimal(p.adjustedAverage)} guesses`
-        : `avg ${formatDecimal(p.average)}`;
-    return `${label}: ${value}`;
-  };
+  const describe = (key: string) => describePuzzle(list, game, key);
   return (
     <dl className="m-0 flex flex-col gap-3 border-l-0 text-sm lg:border-l-2 lg:border-[var(--rule-panel)] lg:pl-4">
       <div>

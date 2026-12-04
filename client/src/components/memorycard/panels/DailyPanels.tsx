@@ -38,7 +38,7 @@ export function DateStepper({ date, max, onChange }: DateStepperProps): JSX.Elem
         <label htmlFor={inputId} className="mc-sr-only">
           Choose a puzzle date
         </label>
-        <span className="mc-display text-lg tracking-[0.12em] sm:text-2xl" aria-live="polite">
+        <span className="mc-display whitespace-nowrap text-lg tracking-[0.1em] sm:text-2xl" aria-live="polite">
           {formatLongDate(date)}
         </span>
         <input
@@ -114,9 +114,9 @@ function Cell({ cell }: { cell: ScoreCell | undefined }): JSX.Element {
   return (
     <td className={`mc-num ${entry.winner ? "mc-win" : ""}`}>
       <span className="inline-flex items-center justify-end gap-1">
-        {entry.winner && <TrophyIcon className="h-4 w-4 text-[var(--mc-trophy)]" />}
+        {entry.winner && <TrophyIcon className="h-[1.1rem] w-[1.1rem] text-[var(--mc-trophy)]" />}
         <span>{formatResult(entry)}</span>
-        <span className="hidden text-[0.7rem] font-medium opacity-60 sm:inline">#{entry.rank}</span>
+        <span className="hidden w-6 text-left text-[0.7rem] font-medium opacity-60 sm:inline">#{entry.rank}</span>
       </span>
       {entry.winner && <span className="mc-sr-only">{cell.tied ? ", tied winner" : ", winner"}</span>}
     </td>

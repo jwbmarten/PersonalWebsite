@@ -38,9 +38,13 @@
    (whitespace-normal, padding, colours) can override them. */
 @layer components {
   .mc-root {
-    /* Type roles */
+    /* Type roles. Display: condensed extra-bold italic for headings, tabs and the date. UI: the
+       same condensed family, upright or bold italic, for controls and column headings. Data: the
+       site's own Roboto (index.css, normal width) for names, figures, labels and notes, which
+       reads more easily in dense tables than the condensed cut. */
     --mc-font-display: "MC Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
-    --mc-font-data: "MC Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+    --mc-font-ui: "MC Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+    --mc-font-data: "Roboto", system-ui, "Segoe UI", sans-serif;
 
     /* Border treatments */
     --mc-border: 3px;
@@ -92,7 +96,7 @@
     background: var(--surface-page);
     color: var(--ink);
     font-family: var(--mc-font-data);
-    font-weight: 500;
+    font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
 
@@ -137,9 +141,9 @@
 
   .mc-label {
     font-family: var(--mc-font-data);
-    font-weight: 700;
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
+    font-weight: 600;
+    font-size: 0.7rem;
+    letter-spacing: 0.07em;
     text-transform: uppercase;
   }
 
@@ -266,9 +270,21 @@
     padding: 0;
   }
   .mc-panel__footer {
-    padding: 0.35rem var(--mc-pad) 0.55rem;
-    font-size: 0.78rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1rem;
+    padding: 0.4rem var(--mc-pad) 0.55rem;
+    font-size: 0.75rem;
+    line-height: 1.35;
     color: var(--ink-muted);
+  }
+  .mc-panel__content--flush + .mc-panel__footer {
+    border-top: 1px solid var(--rule-soft);
+  }
+  /* The period a panel covers: quiet, but the first thing in its footer. */
+  .mc-panel__period {
+    font-weight: 600;
+    letter-spacing: 0.02em;
   }
   .mc-panel--dark .mc-panel__footer {
     color: var(--ink-on-panel-muted);
@@ -281,7 +297,7 @@
     gap: 0.3rem;
     padding: 0.1rem 0.45rem;
     border: 2px solid currentColor;
-    font-family: var(--mc-font-data);
+    font-family: var(--mc-font-ui);
     font-weight: 700;
     font-size: 0.68rem;
     letter-spacing: 0.08em;
@@ -418,9 +434,9 @@
     background: transparent;
     color: inherit;
     padding: 0.2rem 0.6rem;
-    font-family: var(--mc-font-data);
+    font-family: var(--mc-font-ui);
     font-weight: 700;
-    font-size: 0.74rem;
+    font-size: 0.78rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     cursor: pointer;
@@ -462,10 +478,10 @@
     white-space: nowrap;
   }
   .mc-table thead th {
-    font-family: var(--mc-font-data);
+    font-family: var(--mc-font-ui);
     font-weight: 700;
     font-style: italic;
-    font-size: 0.74rem;
+    font-size: 0.78rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     background: var(--color-charcoal-900);
@@ -479,7 +495,7 @@
     border-top: 1px solid var(--rule-soft);
   }
   .mc-table tbody th {
-    font-weight: 700;
+    font-weight: 600;
   }
   .mc-table .mc-num,
   .mc-table td.mc-num,
@@ -488,11 +504,36 @@
   }
   /* Below 640px the daily scoreboard keeps all three games in view: icon-only headers (names stay
      for screen readers), no per-cell rank (the winner keeps the trophy) and tighter cells. */
+  /* The daily scoreboard is the Overview's lead panel: larger figures and roomier rows. */
+  .mc-table.mc-scoreboard tbody th,
+  .mc-table.mc-scoreboard tbody td {
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+    font-size: 1.05rem;
+  }
+  .mc-table.mc-scoreboard tbody td {
+    font-size: 1.25rem;
+    font-weight: 500;
+  }
+  .mc-table.mc-scoreboard tbody td.mc-win {
+    font-weight: 700;
+  }
+  .mc-table.mc-scoreboard thead th {
+    font-size: 0.85rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
   @media (max-width: 639px) {
     .mc-table.mc-scoreboard th,
     .mc-table.mc-scoreboard td {
       padding-left: 0.35rem;
       padding-right: 0.35rem;
+    }
+    .mc-table.mc-scoreboard tbody td {
+      font-size: 1.05rem;
+    }
+    .mc-table.mc-scoreboard tbody th {
+      font-size: 0.95rem;
     }
   }
   .mc-table .mc-center {
@@ -592,27 +633,42 @@
 
   /* --- Heatmap --------------------------------------------------------------------------------- */
 
+  /* Values first: large, bold figures; the share's emoji is a small aside. */
   .mc-heat td.mc-heat__cell {
     text-align: center;
     color: var(--color-charcoal-900);
+    font-size: 1.1rem;
     font-weight: 700;
+    min-width: 3.4rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
     border-left: 2px solid var(--surface-raised);
+  }
+  .mc-heat tbody th,
+  .mc-heat tbody td.mc-num {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .mc-heat tbody td.mc-num {
+    font-size: 1.05rem;
   }
   .mc-root[data-theme="night"] .mc-heat td.mc-heat__cell {
     color: var(--color-cream-50);
     border-left-color: var(--surface-panel);
   }
   .mc-heat__emoji {
-    font-size: 0.75rem;
-    margin-left: 0.25rem;
+    font-size: 0.65rem;
+    margin-left: 0.2rem;
     font-weight: 400;
+    opacity: 0.8;
+    vertical-align: 0.15em;
   }
 
   /* --- Bars ------------------------------------------------------------------------------------ */
 
   .mc-stack {
     display: flex;
-    height: 2.4rem;
+    height: 2.75rem;
     border: var(--mc-border) solid var(--color-charcoal-950);
     overflow: hidden;
   }
@@ -663,7 +719,7 @@
     padding: 0.35rem 1rem;
     background: var(--accent);
     color: var(--ink-on-accent);
-    font-family: var(--mc-font-data);
+    font-family: var(--mc-font-ui);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;

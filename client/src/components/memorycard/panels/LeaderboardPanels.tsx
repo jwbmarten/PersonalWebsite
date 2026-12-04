@@ -221,21 +221,22 @@ export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game:
         <tbody>
           {ranked.slice(0, 5).map((entry) => (
             <tr key={entry.player.slug}>
-              <td className="mc-num w-6 font-bold">{entry.rank}</td>
-              <th scope="row">
+              <td className="mc-num w-6 text-sm font-semibold opacity-70">{entry.rank}</td>
+              <th scope="row" className="text-[1.02rem]">
                 <Link className="mc-link" to={routes.player(entry.player.slug, game)}>
                   {entry.player.name}
                 </Link>
               </th>
               <td className="mc-num">
-                <strong>{formatDecimal(entry.average)}</strong> <span className="text-xs opacity-70">{unit}</span>
+                <strong className="text-lg">{formatDecimal(entry.average)}</strong>{" "}
+                <span className="inline-block w-12 text-left text-xs opacity-65">{unit}</span>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       {ranked.length === 0 && <p className="m-0 text-sm">Nobody ranked yet in this period.</p>}
-      <p className="m-0 text-xs opacity-75">
+      <p className="m-0 text-xs opacity-70">
         {ineligible.length > 0 ? `${ineligible.length} not yet ranked (fewer than ${board.minPlayed} played). ` : ""}
         <Link className="mc-link" to={routes.leaderboards(game)}>
           Full leaderboard
@@ -264,18 +265,18 @@ export function StreakList({ board, game }: { board: Leaderboard; game: GameSlug
       <tbody>
         {entries.slice(0, 6).map((entry) => (
           <tr key={entry.player.slug}>
-            <th scope="row">
+            <th scope="row" className="text-[1.02rem]">
               <Link className="mc-link" to={routes.player(entry.player.slug, game)}>
                 {entry.player.name}
               </Link>
             </th>
             <td className="mc-num">
-              <span className="inline-flex items-center gap-1 font-bold">
+              <span className="inline-flex items-center gap-1 text-lg font-bold">
                 {(entry.streak.current ?? 0) >= 7 && <FlameIcon className="h-4 w-4 text-[var(--color-vermilion-400)]" />}
                 {formatInteger(entry.streak.current)} d
               </span>
             </td>
-            <td className="mc-num opacity-80">{formatInteger(entry.streak.longest)} d</td>
+            <td className="mc-num text-sm opacity-70">{formatInteger(entry.streak.longest)} d</td>
             {game === "tradle" && <td className="mc-num">{formatInteger(entry.attempts?.solveStreak?.current)}</td>}
           </tr>
         ))}

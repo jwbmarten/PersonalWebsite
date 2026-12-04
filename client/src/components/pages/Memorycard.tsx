@@ -78,30 +78,33 @@ export default function Memorycard(): JSX.Element {
       <div className="fixed top-4 left-0 right-0 z-50 flex justify-center">
         <NavBar />
       </div>
-      <div className="mx-auto w-full max-w-[1500px] px-3 pt-24 pb-16 sm:px-5 lg:pt-32">
+      <div className="mx-auto w-full max-w-[1840px] px-3 pt-24 pb-16 sm:px-5 lg:px-8 lg:pt-32 2xl:px-12">
         {mode !== "off" && <PreviewBanner mode={mode} />}
-        <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <nav aria-label="Memorycard views" className="min-w-0 basis-full md:basis-auto md:flex-1">
-            <div className="mc-tabs">
-              {TABS.map((tab) => (
-                <NavLink key={tab.to} to={tab.to} end={tab.end} className="mc-tab mc-slant mc-display">
-                  {tab.label}
-                </NavLink>
-              ))}
-            </div>
-          </nav>
-          <p className="mc-label m-0 text-ink-muted">Public players only · Days in New York time</p>
-          <button
-            type="button"
-            className="mc-button mc-slant"
-            onClick={toggleTheme}
-            aria-pressed={theme === "night"}
-            aria-label={theme === "night" ? "Switch to the paper theme" : "Switch to the night theme"}
-          >
-            {theme === "night" ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-            {theme === "night" ? "Paper" : "Night"}
-          </button>
-        </div>
+        <header className="mb-7 flex flex-col items-center gap-5">
+          <LogoBlock />
+          <div className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 lg:grid-cols-[1fr_auto_1fr]">
+            <nav aria-label="Memorycard views" className="col-span-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-1">
+              <div className="mc-tabs mx-auto w-max max-w-full">
+                {TABS.map((tab) => (
+                  <NavLink key={tab.to} to={tab.to} end={tab.end} className="mc-tab mc-slant mc-display">
+                    {tab.label}
+                  </NavLink>
+                ))}
+              </div>
+            </nav>
+            <p className="mc-label m-0 text-ink-muted lg:col-start-1 lg:row-start-1">Public players only · Days in New York time</p>
+            <button
+              type="button"
+              className="mc-button mc-slant justify-self-end lg:col-start-3 lg:row-start-1"
+              onClick={toggleTheme}
+              aria-pressed={theme === "night"}
+              aria-label={theme === "night" ? "Switch to the paper theme" : "Switch to the night theme"}
+            >
+              {theme === "night" ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
+              {theme === "night" ? "Paper" : "Night"}
+            </button>
+          </div>
+        </header>
 
         {context ? (
           <DashboardCtx.Provider value={context}>
@@ -115,12 +118,9 @@ export default function Memorycard(): JSX.Element {
             </Routes>
           </DashboardCtx.Provider>
         ) : (
-          <div className="grid gap-6 xl:grid-cols-[minmax(260px,360px)_1fr]">
-            <LogoBlock />
-            <Panel title={error ? "Scoreboard unavailable" : "Loading the scoreboard"} tone="light">
-              {error ? <ErrorState error={error} onRetry={() => setAttempt((n) => n + 1)} /> : <Loading rows={6} />}
-            </Panel>
-          </div>
+          <Panel title={error ? "Scoreboard unavailable" : "Loading the scoreboard"} tone="light">
+            {error ? <ErrorState error={error} onRetry={() => setAttempt((n) => n + 1)} /> : <Loading rows={6} />}
+          </Panel>
         )}
       </div>
     </div>
@@ -147,8 +147,7 @@ function PreviewBanner({ mode }: { mode: PreviewMode }): JSX.Element {
 
 function NotFound(): JSX.Element {
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(260px,360px)_1fr]">
-      <LogoBlock />
+    <div>
       <Panel title="Not found" tone="light">
         <p className="m-0">
           This page isn't part of the scoreboard.{" "}

@@ -1,6 +1,7 @@
 // Shapes API responses into what the dashboard's panels draw. Selection, joining and ordering
 // only: every rank, winner, average, streak and distribution comes from the API (design §2, the
-// backend computes all statistics). Nothing here combines values across games.
+// backend computes all statistics). Values from different games may sit side by side (joined by
+// date or player), but are never added, averaged or ranked together.
 //
 // Erasable TypeScript only (Node runs the tests directly).
 
@@ -233,24 +234,67 @@ export function sortEntries(entries: LeaderboardEntry[], key: SortKey, dir: Sort
 // --- Series for charts ----------------------------------------------------------------------
 
 export interface PerformancePoint {
-  key: string;
-  date?: string;
-  /** Group average score, or Tradle's failure-adjusted average guesses. */
+  /** The calendar day (every day of the window is present). */
+  date: string;
+  key?: string;
+  /** Group average score, or Tradle's failure-adjusted average guesses; null on a day without a
+   * public puzzle, which a chart draws as a gap (never as zero). */
   value: number | null;
   /** Tradle only: the share of participants who solved it, in percent. */
   solveRate?: number;
-  participants: number;
+  participants?: number;
 }
 
-/** The group's value per puzzle (average score, or Tradle's adjusted guesses), in puzzle order. */
-export function performanceSeries(list: PuzzleList | undefined): PerformancePoint[] {
-  if (!list) return [];
-  return list.puzzles.map((p) => ({
-    key: p.puzzleKey,
-    date: p.puzzleDate,
-    value: p.average ?? p.adjustedAverage ?? null,
-    solveRate: p.solveRate,
-    participants: p.participants,
+function groupValue(p: PuzzleList["puzzles"][number]): number | null {
+  return p.average ?? p.adjustedAverage ?? null;
+}
+
+/** Every day from `from` to `to` (inclusive, at most 400 days), in order. */
+export function daysOf(from: string, to: string): string[] {
+  const count = Math.min(Math.max(daysBetween(from, to) + 1, 0), 400);
+  return Array.from({ length: count }, (_, i) => addDays(from, i));
+}
+
+/**
+ * The group's value for each day of the window (average score, or Tradle's adjusted guesses).
+ * Days without a dated public puzzle are null, so the line breaks there. If two puzzles share a
+ * date, the first in the API's order is kept.
+ */
+export function performanceByDay(list: PuzzleList | undefined, from: string, to: string): PerformancePoint[] {
+  const byDate = new Map<string, PuzzleList["puzzles"][number]>();
+  for (const p of list?.puzzles ?? []) {
+    if (p.puzzleDate && !byDate.has(p.puzzleDate)) byDate.set(p.puzzleDate, p);
+  }
+  return daysOf(from, to).map((date) => {
+    const p = byDate.get(date);
+    return p
+      ? { date, key: p.puzzleKey, value: groupValue(p), solveRate: p.solveRate, participants: p.participants }
+      : { date, value: null };
+  });
+}
+
+/** One row per day with each game's own value side by side (null where it has no puzzle). */
+export type CombinedPerformanceRow = { date: string } & Record<GameSlug, number | null>;
+
+/**
+ * The three games' daily group values joined by date, for one chart with separate axes. Values
+ * are never added, averaged or compared across games; each column keeps its own game's scale.
+ */
+export function combinedPerformance(
+  lists: Partial<Record<GameSlug, PuzzleList>>,
+  from: string,
+  to: string,
+): CombinedPerformanceRow[] {
+  const series = {
+    maptap: performanceByDay(lists.maptap, from, to),
+    geohistory: performanceByDay(lists.geohistory, from, to),
+    tradle: performanceByDay(lists.tradle, from, to),
+  };
+  return daysOf(from, to).map((date, i) => ({
+    date,
+    maptap: series.maptap[i].value,
+    geohistory: series.geohistory[i].value,
+    tradle: series.tradle[i].value,
   }));
 }
 

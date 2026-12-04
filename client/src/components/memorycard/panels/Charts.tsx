@@ -14,12 +14,14 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type TooltipContentProps,
 } from "recharts";
 import { formatDecimal, formatInteger, formatPercent, formatShortDate } from "../../../lib/memorycard/format";
-import { GAMES, GEO_TIER_LABELS, MAPTAP_WEIGHTS } from "../../../lib/memorycard/games";
+import { GAME_SLUGS, GAMES, GEO_TIER_LABELS, MAPTAP_WEIGHTS } from "../../../lib/memorycard/games";
 import {
+  combinedPerformance,
   historySeries,
-  performanceSeries,
+  performanceByDay,
   shares,
   type HistorySeriesPoint,
 } from "../../../lib/memorycard/transform";
@@ -40,14 +42,80 @@ function valueAxis(game: GameSlug) {
 
 // --- Group performance ----------------------------------------------------------------------
 
-export function PerformanceChart({ list, game }: { list: PuzzleList; game: GameSlug }): JSX.Element {
-  const series = performanceSeries(list).map((p) => ({ ...p, label: puzzleLabel(p.key, p.date) }));
-  const axis = valueAxis(game);
-  const what = game === "tradle" ? "the group's average guesses (X counts as 7)" : "the group's average score out of 1,000";
+const SCORE_AXIS = { domain: [0, 1000] as [number, number], ticks: [0, 200, 400, 600, 800, 1000] };
+const GUESS_AXIS = { domain: [1, 7] as [number, number], ticks: [1, 2, 3, 4, 5, 6, 7] };
+const TRADLE_DASH = "7 4";
+
+function axisTitle(game: GameSlug): string {
+  return game === "tradle" ? "Tradle avg guesses (X = 7) · fewer is better ↑" : `${GAMES[game].name} avg score (out of 1,000)`;
+}
+
+/** A colour-coded key for line charts: a short line sample per series (dashed for Tradle). */
+function LineKey({ items }: { items: Array<{ game: GameSlug; note?: string }> }): JSX.Element {
+  return (
+    <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-sm">
+      {items.map(({ game, note }) => (
+        <li key={game} className="inline-flex items-center gap-2">
+          <svg width="26" height="10" aria-hidden="true" className="flex-none">
+            <line x1="1" y1="5" x2="25" y2="5" stroke={chart.line(game)} strokeWidth="3"
+              strokeDasharray={game === "tradle" ? "5 3" : undefined} />
+          </svg>
+          <span className="font-semibold">{GAMES[game].name}</span>
+          {note && <span className="text-xs opacity-70">{note}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Axis titles above the plot: left axis on the left, right axis (if any) on the right. */
+function AxisTitles({ left, right }: { left: string; right?: string }): JSX.Element {
+  return (
+    <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs font-medium text-[var(--mc-chart-axis)]">
+      <span>↑ {left}</span>
+      {right && <span className="text-right text-[var(--mc-tradle-line)]">{right}</span>}
+    </div>
+  );
+}
+
+function formatGameValue(game: GameSlug, value: number | null | undefined): string {
+  if (value === null || value === undefined) return "no puzzle";
+  return game === "tradle" ? `${formatDecimal(value)} guesses` : formatDecimal(value);
+}
+
+/** The tooltip lists only the games that have a value on the hovered day. */
+function PerformanceTooltip({ active, payload, label }: TooltipContentProps<number, string>): JSX.Element | null {
+  if (!active || !payload || payload.length === 0) return null;
+  const rows = payload.filter((p) => p.value !== null && p.value !== undefined);
+  return (
+    <div style={chart.tooltip.contentStyle} className="px-3 py-2">
+      <p className="m-0 mb-1 font-bold" style={chart.tooltip.labelStyle}>{formatShortDate(String(label))}</p>
+      {rows.length === 0 && <p className="m-0">No public puzzle</p>}
+      {rows.map((p) => {
+        const game = p.dataKey as GameSlug;
+        return (
+          <p key={game} className="m-0 flex items-center gap-2">
+            <span className="inline-block h-[3px] w-3" style={{ background: chart.line(game) }} />
+            {GAMES[game]?.name ?? String(p.name)}: <strong>{formatGameValue(game, Number(p.value))}</strong>
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One game's group value per day, with days without a public puzzle left as gaps. */
+export function PerformanceChart({ list, game, from, to }: { list: PuzzleList; game: GameSlug; from: string; to: string }): JSX.Element {
+  // Keyed by the game's slug, as in the combined chart, so the shared tooltip can name it.
+  const days = performanceByDay(list, from, to).map((d) => ({ ...d, [game]: d.value }));
+  const played = days.filter((d) => d.value !== null);
+  const tradle = game === "tradle";
+  const axis = tradle ? GUESS_AXIS : SCORE_AXIS;
+  const what = tradle ? "the group's average guesses (X counts as 7)" : "the group's average score out of 1,000";
   return (
     <ChartFrame
-      height={230}
-      summary={`${GAMES[game].name}: ${what} for each of ${series.length} puzzles.`}
+      height={250}
+      summary={`${GAMES[game].name}: ${what} on each of ${played.length} days with public results; days without a puzzle are gaps.`}
       table={
         <div className="mc-table-wrap max-h-64">
           <table className="mc-table mc-table--compact">
@@ -55,17 +123,17 @@ export function PerformanceChart({ list, game }: { list: PuzzleList; game: GameS
             <thead>
               <tr>
                 <th scope="col">Puzzle</th>
-                <th scope="col" className="mc-num">{game === "tradle" ? "Avg guesses" : "Group avg"}</th>
-                {game === "tradle" && <th scope="col" className="mc-num">Solved</th>}
+                <th scope="col" className="mc-num">{tradle ? "Avg guesses" : "Group avg"}</th>
+                {tradle && <th scope="col" className="mc-num">Solved</th>}
                 <th scope="col" className="mc-num">Players</th>
               </tr>
             </thead>
             <tbody>
-              {series.map((p) => (
-                <tr key={p.key}>
-                  <th scope="row">{p.label}</th>
+              {played.map((p) => (
+                <tr key={p.date}>
+                  <th scope="row">{formatShortDate(p.date)}</th>
                   <td className="mc-num">{formatDecimal(p.value)}</td>
-                  {game === "tradle" && <td className="mc-num">{formatPercent(p.solveRate)}</td>}
+                  {tradle && <td className="mc-num">{formatPercent(p.solveRate)}</td>}
                   <td className="mc-num">{p.participants}</td>
                 </tr>
               ))}
@@ -73,17 +141,93 @@ export function PerformanceChart({ list, game }: { list: PuzzleList; game: GameS
           </table>
         </div>
       }
+      header={<AxisTitles left={axisTitle(game)} />}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={series} margin={{ top: 10, right: 12, bottom: 0, left: -8 }}>
+        <LineChart data={days} margin={{ top: 8, right: 12, bottom: 0, left: -6 }}>
           <CartesianGrid {...chart.grid} vertical={false} />
-          <XAxis dataKey="label" tick={chart.axisTick} axisLine={chart.axisLine} tickLine={false} minTickGap={24} />
-          <YAxis domain={axis.domain} reversed={axis.reversed} ticks={axis.ticks} tick={chart.axisTick}
+          <XAxis dataKey="date" tickFormatter={(d: string) => formatShortDate(d)} tick={chart.axisTick}
+            axisLine={chart.axisLine} tickLine={false} minTickGap={24} />
+          <YAxis domain={axis.domain} reversed={tradle} ticks={axis.ticks} interval={0} tick={chart.axisTick}
             axisLine={false} tickLine={false} width={44} />
-          <Tooltip {...chart.tooltip} formatter={(v) => [formatDecimal(Number(v)), game === "tradle" ? "Avg guesses" : "Group avg"]} />
-          <Line type="monotone" dataKey="value" stroke={chart.line(game)} strokeWidth={2.5}
+          <Tooltip {...chart.tooltip} content={PerformanceTooltip} />
+          <Line type="linear" dataKey={game} name={GAMES[game].name} stroke={chart.line(game)} strokeWidth={2.5}
+            strokeDasharray={tradle ? TRADLE_DASH : undefined}
             dot={{ r: 3, fill: chart.line(game), strokeWidth: 0 }} activeDot={{ r: 5 }}
-            isAnimationActive={animate()} connectNulls />
+            isAnimationActive={animate()} connectNulls={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </ChartFrame>
+  );
+}
+
+/**
+ * All three games over the same days. MapTap and GeoHistory share the left axis (both are
+ * scores out of 1,000); Tradle has its own inverted guesses axis on the right and a dashed line.
+ * Nothing is added or averaged across games.
+ */
+export function CombinedPerformanceChart({ lists, from, to }: {
+  lists: Partial<Record<GameSlug, PuzzleList>>;
+  from: string;
+  to: string;
+}): JSX.Element {
+  const rows = combinedPerformance(lists, from, to);
+  const withData = rows.filter((r) => GAME_SLUGS.some((g) => r[g] !== null));
+  const counts = GAME_SLUGS.map((g) => `${GAMES[g].name} ${rows.filter((r) => r[g] !== null).length}`).join(", ");
+  return (
+    <ChartFrame
+      height={270}
+      summary={`Group results per day for all three games: MapTap and GeoHistory average scores out of 1,000 on the left axis, Tradle average guesses (X counts as 7, fewer is better) on an inverted right axis. Days with results: ${counts}. Days without a puzzle are gaps.`}
+      table={
+        <div className="mc-table-wrap max-h-64">
+          <table className="mc-table mc-table--compact">
+            <caption className="mc-sr-only">Group results per day, each game on its own scale</caption>
+            <thead>
+              <tr>
+                <th scope="col">Day</th>
+                <th scope="col" className="mc-num">MapTap avg</th>
+                <th scope="col" className="mc-num">GeoHistory avg</th>
+                <th scope="col" className="mc-num">Tradle avg guesses</th>
+              </tr>
+            </thead>
+            <tbody>
+              {withData.map((r) => (
+                <tr key={r.date}>
+                  <th scope="row">{formatShortDate(r.date)}</th>
+                  <td className="mc-num">{formatDecimal(r.maptap)}</td>
+                  <td className="mc-num">{formatDecimal(r.geohistory)}</td>
+                  <td className="mc-num">{formatDecimal(r.tradle)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      }
+      header={
+        <>
+          <LineKey items={[{ game: "maptap" }, { game: "geohistory" }, { game: "tradle", note: "right axis" }]} />
+          <AxisTitles left="MapTap & GeoHistory avg score (out of 1,000)" right="Tradle avg guesses (X = 7) · fewer is better ↑" />
+        </>
+      }
+    >
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={rows} margin={{ top: 8, right: 0, bottom: 0, left: -6 }}>
+          <CartesianGrid {...chart.grid} vertical={false} />
+          <XAxis dataKey="date" tickFormatter={(d: string) => formatShortDate(d)} tick={chart.axisTick}
+            axisLine={chart.axisLine} tickLine={false} minTickGap={24} />
+          <YAxis yAxisId="score" domain={SCORE_AXIS.domain} ticks={SCORE_AXIS.ticks} interval={0} tick={chart.axisTick}
+            axisLine={false} tickLine={false} width={44} />
+          <YAxis yAxisId="guesses" orientation="right" domain={GUESS_AXIS.domain} ticks={GUESS_AXIS.ticks} interval={0} reversed
+            tick={{ ...chart.axisTick, fill: "var(--mc-tradle-line)" }} axisLine={false} tickLine={false} width={28} />
+          <Tooltip {...chart.tooltip} content={PerformanceTooltip} />
+          {(["maptap", "geohistory"] as const).map((g) => (
+            <Line key={g} yAxisId="score" type="linear" dataKey={g} name={GAMES[g].name} stroke={chart.line(g)}
+              strokeWidth={2.5} dot={{ r: 2.5, fill: chart.line(g), strokeWidth: 0 }} activeDot={{ r: 5 }}
+              isAnimationActive={animate()} connectNulls={false} />
+          ))}
+          <Line yAxisId="guesses" type="linear" dataKey="tradle" name="Tradle" stroke={chart.line("tradle")}
+            strokeWidth={2.5} strokeDasharray={TRADLE_DASH} dot={{ r: 2.5, fill: chart.line("tradle"), strokeWidth: 0 }}
+            activeDot={{ r: 5 }} isAnimationActive={animate()} connectNulls={false} />
         </LineChart>
       </ResponsiveContainer>
     </ChartFrame>
@@ -115,7 +259,7 @@ export function HistoryChart({ history, game }: { history: History; game: GameSl
             } />
           <Line type="linear" dataKey="value" name="result" stroke={chart.line(game)} strokeWidth={1.5}
             strokeOpacity={0.55} dot={{ r: 2.5, fill: chart.line(game), strokeWidth: 0 }} isAnimationActive={animate()} />
-          <Line type="monotone" dataKey="rolling" name="rolling" stroke="var(--mc-chart-rolling)" strokeWidth={3}
+          <Line type="linear" dataKey="rolling" name="rolling" stroke="var(--mc-chart-rolling)" strokeWidth={3}
             dot={false} isAnimationActive={animate()} />
         </LineChart>
       </ResponsiveContainer>
@@ -156,6 +300,8 @@ function HistoryTable({ series, game }: { series: Array<HistorySeriesPoint & { x
 export function GeoTierBreakdown({ tiers, symbols }: { tiers: Count[]; symbols?: Count[] }): JSX.Element {
   const rows = shares(tiers);
   const total = tiers.reduce((sum, t) => sum + t.count, 0);
+  // "Unknown symbol" is an anomaly bucket: listed only when it holds something.
+  const legend = rows.filter((r) => r.key !== "unknown" || r.count > 0);
   return (
     <div className="flex flex-col gap-3">
       <div className="mc-stack" aria-hidden="true">
@@ -166,45 +312,57 @@ export function GeoTierBreakdown({ tiers, symbols }: { tiers: Count[]; symbols?:
           </div>
         ))}
       </div>
-      <table className="mc-table mc-table--compact">
-        <caption className="mc-sr-only">GeoHistory rounds by tier, of {formatInteger(total)} rounds</caption>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.key}>
-              <th scope="row" className="font-medium">
-                <span className="mc-swatch mr-2" style={{ background: `var(--mc-tier-${r.key})` }} />
-                {GEO_TIER_LABELS[r.key] ?? r.key}
-              </th>
-              <td className="mc-num">{formatPercent(r.share)}</td>
-              <td className="mc-num opacity-75">({formatInteger(r.count)})</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {symbols && symbols.length > 0 && (
-        <p className="m-0 text-sm opacity-80">
-          Symbols:{" "}
-          {symbols.map((s) => (
-            <span key={s.key} className="mr-3 whitespace-nowrap">
-              <span aria-hidden="true">{s.key}</span>
-              <span className="mc-sr-only">symbol</span> {formatInteger(s.count)}
+      <ul className="m-0 grid list-none gap-x-5 gap-y-1.5 p-0 text-sm [grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))]"
+        aria-label={`GeoHistory rounds by tier, of ${formatInteger(total)} rounds`}>
+        {legend.map((r) => (
+          <li key={r.key} className="flex items-baseline gap-2">
+            <span className="mc-swatch flex-none self-center" style={{ background: `var(--mc-tier-${r.key})` }} />
+            <span className="min-w-0 flex-1">{GEO_TIER_LABELS[r.key] ?? r.key}</span>
+            <strong className="mc-num">{formatPercent(r.share)}</strong>
+            <span className="mc-num w-9 text-right text-xs opacity-70" title="Rounds">
+              <span className="mc-sr-only">, rounds: </span>{formatInteger(r.count)}
             </span>
-          ))}
-        </p>
-      )}
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 flex flex-wrap gap-x-3 text-xs opacity-75">
+        <span>{formatInteger(total)} rounds</span>
+        {symbols && symbols.length > 0 && (
+          <span>
+            Symbols seen:{" "}
+            {symbols.map((s) => (
+              <span key={s.key} className="mr-2 whitespace-nowrap">
+                <span aria-hidden="true">{s.key}</span>
+                <span className="mc-sr-only">symbol</span> {formatInteger(s.count)}
+              </span>
+            ))}
+          </span>
+        )}
+      </p>
     </div>
   );
 }
 
 // --- Tradle guesses -------------------------------------------------------------------------
 
+/** A whole-percent label; a non-zero share under 1% reads "<1%" rather than "0%". */
+function percentLabel(share: number, count: number): string {
+  if (count > 0 && share < 0.5) return "<1%";
+  return `${Math.round(share)}%`;
+}
+
 export function TradleDistribution({ attempts, height = 210 }: { attempts: AttemptsStats; height?: number }): JSX.Element {
-  const rows = shares(attempts.distribution).map((r) => ({ ...r, label: `${Math.round(r.share)}%` }));
+  // Bars, bar labels and the axis are all shares of results, in whole percent; the data table
+  // keeps the counts.
+  const rows = shares(attempts.distribution).map((r) => ({ ...r, label: percentLabel(r.share, r.count) }));
+  const top = Math.max(10, Math.ceil(Math.max(0, ...rows.map((r) => r.share)) / 10) * 10);
+  const step = top > 50 ? 20 : 10;
+  const ticks = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step);
   return (
     <div className="flex flex-col gap-2">
       <ChartFrame
         height={height}
-        summary={`Tradle guesses: ${attempts.solved} solved, ${attempts.failed} failed. ${rows.map((r) => `${r.key}: ${r.count}`).join(", ")}.`}
+        summary={`Tradle guesses as a share of results: ${attempts.solved} solved, ${attempts.failed} failed. ${rows.map((r) => `${r.key}: ${r.label}`).join(", ")}.`}
         table={
           <table className="mc-table mc-table--compact">
             <caption className="mc-sr-only">Tradle results by number of guesses</caption>
@@ -228,12 +386,15 @@ export function TradleDistribution({ attempts, height = 210 }: { attempts: Attem
         }
       >
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ top: 20, right: 8, bottom: 0, left: -18 }}>
+          <BarChart data={rows} margin={{ top: 20, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid {...chart.grid} vertical={false} />
             <XAxis dataKey="key" tick={{ ...chart.axisTick, fontSize: 13, fontWeight: 700 }} axisLine={chart.axisLine} tickLine={false} />
-            <YAxis tick={chart.axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={40} />
-            <Tooltip {...chart.tooltip} formatter={(v) => [String(v), "Results"]} labelFormatter={(l) => `Guesses: ${l}`} />
-            <Bar dataKey="count" isAnimationActive={false} stroke="var(--color-charcoal-950)" strokeWidth={2}>
+            <YAxis domain={[0, top]} ticks={ticks} tickFormatter={(v: number) => `${v}%`} tick={chart.axisTick}
+              axisLine={false} tickLine={false} width={38} />
+            <Tooltip {...chart.tooltip}
+              formatter={(v, _name, item) => [`${formatPercent(Number(v))} (${(item.payload as { count: number }).count} results)`, "Share"]}
+              labelFormatter={(l) => `Guesses: ${l}`} />
+            <Bar dataKey="share" isAnimationActive={false} stroke="var(--color-charcoal-950)" strokeWidth={2}>
               {rows.map((r) => (
                 <Cell key={r.key} fill={r.key === "X" ? "var(--mc-failed)" : "var(--mc-solved)"} />
               ))}
@@ -254,9 +415,9 @@ export function TradleDistribution({ attempts, height = 210 }: { attempts: Attem
 export function Stat({ label, value, note }: { label: string; value: string; note?: string }): JSX.Element {
   return (
     <div className="min-w-0">
-      <dt className="mc-label opacity-75">{label}</dt>
-      <dd className="m-0 text-xl font-bold">{value}</dd>
-      {note && <dd className="m-0 text-xs opacity-70">{note}</dd>}
+      <dt className="mc-label opacity-70">{label}</dt>
+      <dd className="m-0 text-2xl leading-tight font-bold">{value}</dd>
+      {note && <dd className="m-0 text-xs opacity-65">{note}</dd>}
     </div>
   );
 }

@@ -28,6 +28,9 @@ interface PanelProps {
   tone?: "dark" | "light";
   scope?: { scope: Scope; label?: ReactNode };
   actions?: ReactNode;
+  /** The period the figures cover, as a quiet first line of the footer (the Overview's
+   * convention, in place of a header tag). */
+  period?: ReactNode;
   footer?: ReactNode;
   flush?: boolean;
   className?: string;
@@ -43,6 +46,7 @@ export function Panel({
   tone = "dark",
   scope,
   actions,
+  period,
   footer,
   flush,
   className = "",
@@ -64,7 +68,12 @@ export function Panel({
             {actions && <div className="mc-panel__actions">{actions}</div>}
           </div>
           <div className={`mc-panel__content ${flush ? "mc-panel__content--flush" : ""}`}>{children}</div>
-          {footer && <div className="mc-panel__footer">{footer}</div>}
+          {(footer || period) && (
+            <div className="mc-panel__footer">
+              {period && <span className="mc-panel__period">{period}</span>}
+              {footer && <span>{footer}</span>}
+            </div>
+          )}
         </div>
       </div>
     </section>

@@ -6,6 +6,8 @@ interface ChartFrameProps {
   /** The same data as a table: the chart's accessible alternative, also shown on request. */
   table: ReactNode;
   height?: number;
+  /** Shown above the plot: a colour key and axis titles. Not part of the graphic's summary. */
+  header?: ReactNode;
   children: ReactNode;
 }
 
@@ -13,11 +15,12 @@ interface ChartFrameProps {
  * Wraps a chart: the graphic is described for screen readers by `summary`, and a toggle reveals
  * the underlying data table for everyone.
  */
-export function ChartFrame({ summary, table, height = 220, children }: ChartFrameProps): JSX.Element {
+export function ChartFrame({ summary, table, height = 220, header, children }: ChartFrameProps): JSX.Element {
   const [showTable, setShowTable] = useState(false);
   const id = useId();
   return (
     <figure className="m-0 flex flex-col gap-2">
+      {header && <div className="flex flex-col gap-1.5">{header}</div>}
       <div role="img" aria-label={summary} style={{ height }} className="w-full min-w-0">
         {children}
       </div>
