@@ -27,6 +27,8 @@ import {
 } from "../../../lib/memorycard/transform";
 import type { AttemptsStats, Count, GameSlug, History, MapTapRound, PuzzleList } from "../../../lib/memorycard/types";
 import { ChartFrame } from "../ui/ChartFrame";
+import { LayersIcon, TargetIcon, TrophyIcon } from "../ui/icons";
+import { StatStrip } from "../ui/StatStrip";
 import { animate, chart } from "../ui/chartTheme";
 
 function puzzleLabel(key: string, date?: string): string {
@@ -384,6 +386,17 @@ export function TradleDistribution({ attempts, height = 210 }: { attempts: Attem
     <div className="flex flex-col gap-2">
       <ChartFrame
         height={height}
+        below={
+          <StatStrip
+            stats={[
+              { label: "Solve rate", value: formatPercent(attempts.solveRate), icon: <TargetIcon />, accent: "var(--color-leaf-400)" },
+              { label: "Avg guesses", value: formatDecimal(attempts.solvedAverage), note: "among solvers", icon: <LayersIcon />,
+                accent: "var(--color-sun-500)" },
+              { label: "First-guess solves", value: formatInteger(attempts.firstGuessSolves), icon: <TrophyIcon />,
+                accent: "var(--color-leaf-300)" },
+            ]}
+          />
+        }
         summary={`Tradle guesses as a share of results: ${attempts.solved} solved, ${attempts.failed} failed. ${rows.map((r) => `${r.key}: ${r.label}`).join(", ")}.`}
         table={
           <table className="mc-table mc-table--compact">
@@ -425,11 +438,6 @@ export function TradleDistribution({ attempts, height = 210 }: { attempts: Attem
           </BarChart>
         </ResponsiveContainer>
       </ChartFrame>
-      <dl className="m-0 grid grid-cols-3 gap-2 text-center">
-        <Stat label="Solve rate" value={formatPercent(attempts.solveRate)} />
-        <Stat label="Avg guesses (solved)" value={formatDecimal(attempts.solvedAverage)} />
-        <Stat label="First-guess solves" value={formatInteger(attempts.firstGuessSolves)} />
-      </dl>
     </div>
   );
 }

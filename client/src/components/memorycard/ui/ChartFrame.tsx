@@ -8,6 +8,8 @@ interface ChartFrameProps {
   height?: number;
   /** Shown above the plot: a colour key and axis titles. Not part of the graphic's summary. */
   header?: ReactNode;
+  /** Shown under the plot and above the data-table toggle, e.g. a StatStrip. */
+  below?: ReactNode;
   children: ReactNode;
 }
 
@@ -15,7 +17,7 @@ interface ChartFrameProps {
  * Wraps a chart: the graphic is described for screen readers by `summary`, and a toggle reveals
  * the underlying data table for everyone.
  */
-export function ChartFrame({ summary, table, height = 220, header, children }: ChartFrameProps): JSX.Element {
+export function ChartFrame({ summary, table, height = 220, header, below, children }: ChartFrameProps): JSX.Element {
   const [showTable, setShowTable] = useState(false);
   const id = useId();
   return (
@@ -24,6 +26,7 @@ export function ChartFrame({ summary, table, height = 220, header, children }: C
       <div role="img" aria-label={summary} style={{ height }} className="w-full min-w-0">
         {children}
       </div>
+      {below}
       <figcaption className="flex justify-end">
         <button
           type="button"
