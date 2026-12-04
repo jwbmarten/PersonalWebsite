@@ -193,7 +193,7 @@ class MemorycardPreviewFixturesTest extends MemorycardDatabaseTest {
             int mapShift = random.nextInt(21) - 10;
             int geoShift = random.nextInt(21) - 10;
             double tradleEase = 0.75 + random.nextDouble() * 0.5;
-            int[] tieRounds = rounds(80, 8, 0);
+            int[] tieRounds = rounds(96, 2, 0); // high enough to share first place
             for (int index = 0; index < PERSONAS.size(); index++) {
                 Persona p = PERSONAS.get(index);
                 if (day.isBefore(p.joined()) || !plays(p, day)) {
