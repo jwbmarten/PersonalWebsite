@@ -383,6 +383,11 @@
     cursor: pointer;
     width: 100%;
   }
+  /* The date input is an invisible overlay, so the visible date bar shows its keyboard focus
+     (inset, inside the bar's slanted clip). */
+  .mc-stepper__date:has(input:focus-visible) {
+    box-shadow: inset 0 0 0 3px var(--accent);
+  }
   .mc-stepper__date input::-webkit-calendar-picker-indicator {
     position: absolute;
     inset: 0;
@@ -1067,6 +1072,21 @@
     text-decoration-color: currentColor;
   }
 
+  /* Public names run up to 40 characters. In tables a player's name wraps within a capped width
+     (breaking a long unbroken name if it must) instead of widening the table past a phone's
+     screen or crowding the sticky column; usual names are unaffected. */
+  .mc-table a[href^="/memorycard/players/"] {
+    display: inline-block;
+    max-width: 12rem;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  @media (max-width: 639px) {
+    .mc-table a[href^="/memorycard/players/"] {
+      max-width: 8.5rem;
+    }
+  }
+
   /* --- Heatmap --------------------------------------------------------------------------------- */
 
   /* Separate borders: with collapsed borders the table paints the cell lines itself, so they
@@ -1221,7 +1241,8 @@
     min-width: 0;
     overflow: hidden;
     font-weight: 700;
-    color: var(--color-charcoal-900);
+    /* charcoal-950: at least 4.5:1 on every light tier colour (the Off tier is the lowest). */
+    color: var(--color-charcoal-950);
     font-size: 0.85rem;
   }
   .mc-swatch {

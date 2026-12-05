@@ -131,9 +131,9 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
         <BackToPlayers />
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <h2 className="mc-display mc-profile__name m-0">{name ?? "Player"}</h2>
-          <label className="flex flex-col gap-1">
+          <label className="flex min-w-0 max-w-full flex-col gap-1">
             <span className="mc-label">Switch player</span>
-            <select className="mc-input min-w-40" value={slug}
+            <select className="mc-input min-w-40 max-w-full" value={slug}
               onChange={(e) => navigate(routes.player(e.target.value, game))}>
               {!known && <option value={slug}>{name ?? slug}</option>}
               {directory?.players.map(({ player }) => (
