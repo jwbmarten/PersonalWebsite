@@ -23,8 +23,8 @@
 # environment, so no secret is read, printed or passed on a command line here. Dumps contain
 # visitor IPs and Memorycard's Discord IDs: they are private (files 600, directory 700), never
 # copied into the repository, and retention (--keep-days) is what bounds how long erased player
-# data survives in backups. Only files named pw-<database>-<UTC time>.dump[.sha256] in DIR are
-# ever deleted.
+# data survives in backups. Only files named pw-<database>-<UTC time>.dump[.unverified][.sha256]
+# in DIR are ever deleted, the 3 newest good dumps never, and a failed run deletes nothing.
 set -euo pipefail
 umask 077
 
@@ -74,18 +74,34 @@ database=$("${compose[@]}" exec -T postgres sh -c 'printf %s "$POSTGRES_DB"')
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 dump="$dir/pw-$database-$stamp.dump"
+# A new dump only takes a good dump's name once pg_dump succeeded and the archive reads back
+# completely; a failed run never deletes, replaces or prunes anything, so the last good backup
+# stays. A dump that fails --verify is renamed *.dump.unverified (kept for inspection, never
+# counted as good, pruned by age like the rest).
 log "dumping $database to $dump"
 if ! in_db pg_dump -Fc > "$dump.partial"; then
   rm -f "$dump.partial"
-  log 'pg_dump failed; no dump written'
+  log 'pg_dump FAILED; nothing changed, earlier backups kept'
+  exit 1
+fi
+if ! "${compose[@]}" exec -T postgres pg_restore --list < "$dump.partial" > /dev/null 2>&1; then
+  rm -f "$dump.partial"
+  log 'the new dump is not a complete archive (pg_restore --list failed); nothing changed, earlier backups kept'
   exit 1
 fi
 mv "$dump.partial" "$dump"
 (cd "$dir" && sha256sum "$(basename "$dump")" > "$(basename "$dump").sha256")
 log "dump $(stat -c %s "$dump") bytes, sha256 $(cut -c1-16 "$dump.sha256")..."
 
+unverified() {  # unverified REASON: demote the new dump; the earlier good ones are untouched.
+  mv "$dump" "$dump.unverified"
+  mv "$dump.sha256" "$dump.unverified.sha256"
+  log "$1; the new dump is kept as $(basename "$dump").unverified, earlier backups kept, nothing pruned"
+  exit 1
+}
+
 if $verify; then
-  (cd "$dir" && sha256sum --quiet -c "$(basename "$dump").sha256") || { log 'checksum mismatch'; exit 1; }
+  (cd "$dir" && sha256sum --quiet -c "$(basename "$dump").sha256") || unverified 'checksum mismatch'
   scratch="pw-backup-verify-$$"
   cleanup() { docker rm -f "$scratch" >/dev/null 2>&1 || true; }
   trap cleanup EXIT
@@ -102,12 +118,11 @@ if $verify; then
     fi
     sleep 1
   done
-  $ready || { log 'the verification database did not start'; exit 1; }
+  $ready || unverified 'the verification database did not start'
   log 'restoring into an isolated container'
   if ! docker exec -i "$scratch" pg_restore -U verify -d verify --no-owner --no-privileges \
       --exit-on-error --single-transaction < "$dump"; then
-    log 'restore FAILED: the dump is not usable'
-    exit 1
+    unverified 'restore FAILED: the dump is not usable'
   fi
   restored=$(docker exec -i "$scratch" psql -U verify -d verify -X -At -v ON_ERROR_STOP=1 \
     < "$repo/scripts/db-fingerprints.sql")
@@ -122,17 +137,27 @@ if $verify; then
   else
     log 'verify: the restored copy differs from the live database in these tables:'
     diff <(echo "$restored") <(echo "$live") | sed -n 's/^> /  live now: /p'
-    log 'if nothing wrote to those tables since the dump, the backup is NOT good'
-    exit 1
+    unverified 'the fingerprints differ (if nothing wrote to those tables since the dump, the backup is NOT good)'
   fi
 fi
 
+# Pruning runs only after a good backup. It deletes this script's own files older than
+# --keep-days, but never the 3 newest good dumps, whatever their age (a stopped clock, or a
+# long run of failures followed by one success, cannot leave fewer than 3).
 if ((keep_days > 0)); then
+  mapfile -t good < <(find "$dir" -maxdepth 1 -type f -regextype posix-extended \
+    -regex '.*/pw-[A-Za-z0-9_]+-[0-9]{8}T[0-9]{6}Z\.dump' -printf '%f\n' | sort -r)
+  for name in "${good[@]:3}"; do
+    if [[ -n $(find "$dir/$name" -mmin +$((keep_days * 1440))) ]]; then
+      rm -f -- "$dir/$name" "$dir/$name.sha256"
+      log "pruned $name"
+    fi
+  done
   while IFS= read -r -d '' old; do
     rm -f -- "$old"
     log "pruned $(basename "$old")"
   done < <(find "$dir" -maxdepth 1 -type f -regextype posix-extended \
-             -regex '.*/pw-[A-Za-z0-9_]+-[0-9]{8}T[0-9]{6}Z\.dump(\.sha256)?' \
+             -regex '.*/pw-[A-Za-z0-9_]+-[0-9]{8}T[0-9]{6}Z\.dump\.unverified(\.sha256)?' \
              -mmin +$((keep_days * 1440)) -print0)
 fi
 log 'done'
