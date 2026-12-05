@@ -114,7 +114,7 @@ export default function Memorycard(): JSX.Element {
         {/* The synthetic league (?preview=1) shows the dashboard exactly as in production, so it has
             no banner (leave it with ?preview=0); the forced test states keep theirs. Either way the
             preview exists only on the development server. */}
-        {mode !== "off" && mode !== "on" && <PreviewBanner mode={mode} />}
+        {import.meta.env.DEV && mode !== "off" && mode !== "on" && <PreviewBanner mode={mode} />}
         <header className="relative mb-8 flex flex-col items-center gap-5">
           {/* Page settings, apart from the navigation: on wide screens they flank the logo. */}
           <div className="flex w-full flex-wrap items-center justify-between gap-3 md:absolute md:inset-x-0 md:top-0">
