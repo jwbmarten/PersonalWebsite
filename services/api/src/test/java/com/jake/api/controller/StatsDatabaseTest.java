@@ -41,6 +41,8 @@ class StatsDatabaseTest {
         insert("/memorycard", "https://news.example.org/story/123", 1);
         insert("/", null, 1);
         insert("/stats?utm_source=x", "android-app://com.example.app/", 1);
+        insert("/status", "http://192.0.2.7:8088/private", 2);
+        insert("/status", "https://[2001:db8::5]/y", 1);
     }
 
     private void insert(String path, String referrer, int times) {
@@ -52,7 +54,7 @@ class StatsDatabaseTest {
 
     private List<Map<String, Object>> getList(String url) throws Exception {
         String body = mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(body).doesNotContain("secret", "token", "xyz", "someone", "8443", "reset", "story", "utm_", "date=", "203.0.113.9");
+        assertThat(body).doesNotContain("secret", "token", "xyz", "someone", "8443", "reset", "story", "utm_", "date=", "203.0.113.9", "192.0.2.7", "2001:db8");
         return mapper.readValue(body, new TypeReference<>() { });
     }
 
@@ -60,6 +62,7 @@ class StatsDatabaseTest {
     void topReferrersGroupByHostOnly() throws Exception {
         assertThat(getList("/stats/top-referrers?limit=10")).containsExactly(
                 Map.of("domain", "example.com", "hits", 5),
+                Map.of("domain", "(ip address)", "hits", 3),
                 Map.of("domain", "(direct / none)", "hits", 2),
                 Map.of("domain", "news.example.org", "hits", 1));
     }
@@ -68,6 +71,7 @@ class StatsDatabaseTest {
     void topPagesGroupByPathWithoutQueryOrFragment() throws Exception {
         assertThat(getList("/stats/top-pages?limit=10")).containsExactly(
                 Map.of("path", "/memorycard", "hits", 6),
+                Map.of("path", "/status", "hits", 3),
                 Map.of("path", "/", "hits", 1),
                 Map.of("path", "/stats", "hits", 1));
     }
@@ -75,10 +79,10 @@ class StatsDatabaseTest {
     @Test
     void recentVisitsShowOriginsAndBarePaths() throws Exception {
         List<Map<String, Object>> recent = getList("/stats/recent?limit=100");
-        assertThat(recent).hasSize(8);
+        assertThat(recent).hasSize(11);
         assertThat(recent).extracting(r -> r.get("referrer")).containsOnly(
                 "https://www.example.com", "https://example.com", "https://news.example.org", null);
-        assertThat(recent).extracting(r -> r.get("path")).containsOnly("/memorycard", "/", "/stats");
+        assertThat(recent).extracting(r -> r.get("path")).containsOnly("/memorycard", "/", "/stats", "/status");
         // The stored rows are unchanged.
         assertThat(jdbc.queryForObject("SELECT count(*) FROM page_views WHERE referrer LIKE '%token=xyz%'", Integer.class))
                 .isEqualTo(3);

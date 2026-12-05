@@ -74,7 +74,7 @@ public class StatsController {
   public List<Map<String, Object>> topReferrers(@RequestParam(defaultValue = "10") @Min(1) @Max(MAX_LIMIT) int limit) {
     // The host only: never user information, a port, a path, a query or a fragment (VisitUrls).
     return jdbc.query(
-        "select coalesce(" + VisitUrls.REFERRER_HOST_SQL + ", '(direct / none)') as domain, " +
+        "select " + VisitUrls.REFERRER_DOMAIN_SQL + " as domain, " +
         "       count(*) as hits " +
         "from page_views " +
         "group by 1 order by hits desc, 1 limit ?",
