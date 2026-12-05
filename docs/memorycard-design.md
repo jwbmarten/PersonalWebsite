@@ -368,7 +368,8 @@ The direction above holds, with these specifics and deviations. Code: `com.jake.
 | `PUT /channels/{id}` | Insert-only registration `{role, windowStart, windowEnd, reactionsSince}`; `role_conflict` (409) if registered with another role, otherwise unchanged (`created: false`) |
 | `PUT /channels/{id}/checkpoint` | Monotonic unless `force` (`checkpoint_regression`, 409) |
 | `PUT /channels/{id}/reactions-since`, `POST /channels/{id}/freeze` | `null` clears `reactions_since`; freezing keeps the first time |
-| `GET /players`, `PUT /players/{discordUserId}` | Visibility, public name (NFC, Unicode-trimmed, 1–40 code points, no control or format characters except ZWJ) and slug (`slug_taken`, 409) |
+| `GET /players`, `PUT /players/{discordUserId}` | Visibility, public name (NFC, Unicode-trimmed, 1–40 code points, no control or format characters except ZWJ) and slug (`slug_taken`, 409). Each player carries `erasedAt`; an erased player is refused (`player_erased`, 409; V6, Milestone 4) |
+| `POST /players/{discordUserId}/erase` | `{confirm}` must repeat the ID (`erasure_not_confirmed`, 400). Erasure (D65, §12): deletes the player's failure records, results and messages, keeps the ID with `erased_at`; answers `{discordUserId, alreadyErased, messages, results, failures, erasedAt}`; idempotent. Added in Milestone 4 (V6) |
 | `POST /results/{id}/exclude` `{reason}`, `POST /results/{id}/include` | R7; the first exclusion time is kept |
 | `POST /failures`, `GET /failures?open=true` | The failure ledger (codes only); 5 or more attempts is flagged as needing attention |
 | `GET /status` | Per channel: checkpoint, newest result's message, messages, needs-review, `reactions_since`, freeze; totals and failures |
@@ -607,7 +608,7 @@ Named checks keep it consistent: `posted` ⇔ a message ID; open (`claimed`/`sen
 - **Consent:**
   - `is_public` defaults to **false**.
   - The owner records approvals with a Memorycard CLI command that calls the internal API.
-  - Withdrawing consent hides the player everywhere at once, because statistics are computed on read and served with `no-cache`. Posted recaps and screenshots can't be retracted; say so when asking for consent.
+  - Withdrawing consent hides the player everywhere at once, because statistics are computed on read and served with `no-store`. Posted recaps and screenshots can't be retracted; say so when asking for consent.
   - Self-service consent through slash commands is **deferred**.
 - **Two populations:**
   - **Discord recaps and internal statistics** include everyone who posts.
@@ -619,8 +620,12 @@ Named checks keep it consistent: `posted` ⇔ a message ID; open (`claimed`/`sen
 - **Deletion tombstones (D22):** an authorized scores-channel deletion may leave a bare message ID with `observed_at` and `recorded_at`, even when it is unknown whether the message held a result.
   - Never content, author or conversation.
   - Historical reconciliation records deletions only of known stored messages, within authorized windows.
-- **Erasure (future requirement, open item 21):** an administrator-controlled personal-data erasure procedure, distinct from message deletion and from withdrawing consent.
-  - Its design covers results, identifiers, tombstones, backups, and preventing an accidental historical re-import.
+- **Erasure (D65, Milestone 4, V6):** an owner-controlled erasure, distinct from message deletion (D22) and from withdrawing consent (which hides but keeps the data). Procedure and limits: [`release-runbook.md`](release-runbook.md) §10.
+  - **Deleted** in one transaction: the player's results (including any exclusion note), their messages, and those messages' failure records; the public name, slug and consent time are cleared.
+  - **Kept, as the minimum to refuse re-ingestion:** the Discord ID and `erased_at`. Ingestion of any message by an erased author answers `ignored` and stores nothing (live posts, edits, imports, `reprocess`, `force`); `PUT /players` refuses the ID. Erasure and ingestion are serialized on the player's row.
+  - **Persisted data reviewed for personal data (2026-12-04):** `game_messages` and `game_results` hold the author (deleted); `game_processing_failures` and `game_message_deletions` hold message and channel IDs only, no author (kept); `game_recaps` holds dates, statuses and the posted recap's message ID, no player data; `game_channels` holds configuration only. Memorycard keeps no database; its private dry-run reports hold display names (unless anonymized), parsed results and message links, its import summaries hold Discord IDs, and both are deleted at erasure (runbook §11). Logs hold IDs and codes only; the erasure itself logs the internal row ID and counts.
+  - **Not reachable:** the player's own Discord messages and the bot's reactions on them, posted recaps, screenshots and others' copies, and backups until they expire (14 days). After a restore, erasures are re-applied from the owner's register before the site or the bot runs.
+  - `import verify` leaves erased authors out of the dry run's counts (summary version 2 carries per-author counts) and prints only how many.
 - **Logs:** IDs and codes only at INFO; never content and never tokens.
 - **Repositories:**
   - This repository uses synthetic fixtures only.

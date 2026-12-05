@@ -76,7 +76,7 @@ BASE_URL=http://localhost:5173 MEMORYCARD_PREVIEW=1 node scripts/capture-screens
 (cd services/api && ./mvnw test)
 ```
 
-Local database backup and restore drill (verified 2026-12-03, Phase 4a.1). Dumps contain visitor analytics, so keep them outside every Git repository with private permissions, and never upload or commit them:
+Local database backup and restore drill (verified 2026-12-03, Phase 4a.1). Dumps contain visitor analytics, so keep them outside every Git repository with private permissions, and never upload or commit them. The same drill is scripted (2026-12-04): `bash scripts/backup-prod-db.sh --local --dir "$HOME/website-backups-dev" --keep-days 0 --verify` dumps, checksums, restores into an isolated container and compares fingerprints (`scripts/db-fingerprints.sql`). By hand:
 
 ```bash
 B="$HOME/backups/personalwebsite/$(date -u +%Y%m%dT%H%M%SZ)"
@@ -103,9 +103,15 @@ Desktop prerequisites:
 - GHCR publishing: a classic PAT with `write:packages` (and `read:packages`). Run `docker login ghcr.io -u jwbmarten` and paste the PAT at the password prompt. Do not put the token in a command or project file. If the GHCR package is private, the Pi also needs its own read-only GHCR login to pull.
 - Keep the private key, passphrase, PAT, production `.env` and visitor data outside Git. The public Git repository can be fetched on the Pi over HTTPS.
 
-Production `.env` on the Pi (names only; never copy `.env.example` there): `CADDY_PORT`, `SERVER_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `TUNNEL_TOKEN`, `IMAGE_TAG`. Optional: `GAMES_LEADERBOARD_MIN_PLAYED` and `GAMES_LEADERBOARD_MIN_PERCENT` (leaderboard eligibility; blank means 3 puzzles and 25%; see `.env.example` and `docs/decisions.md` D39). `docker-compose.prod.yml` hard-codes the API's JDBC URL to database `pwPROD` and user `produser`, so `POSTGRES_DB`/`POSTGRES_USER` must match those. `SERVER_PORT` falls back to a blank value if unset. `docker-compose.yml` publishes `${CADDY_PORT}`, so local checks on the Pi use that port. The commands below assume 8088; confirm with `grep '^CADDY_PORT=' .env`.
+Production `.env` on the Pi (names only; never copy `.env.example` there): `CADDY_PORT`, `SERVER_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `TUNNEL_TOKEN`, `IMAGE_TAG`; from the Memorycard release, `MEMORYCARD_INGEST_TOKEN` (set only with `scripts/env-set-secret.sh`; see the runbook). `CADDY_PORT` must be set: `127.0.0.1:<port>` publishes on loopback only (D67); unset, the merged files publish two ports. Optional: `GAMES_LEADERBOARD_MIN_PLAYED` and `GAMES_LEADERBOARD_MIN_PERCENT` (leaderboard eligibility; blank means 3 puzzles and 25%; see `.env.example` and `docs/decisions.md` D39). `docker-compose.prod.yml` hard-codes the API's JDBC URL to database `pwPROD` and user `produser`, so `POSTGRES_DB`/`POSTGRES_USER` must match those. `SERVER_PORT` falls back to a blank value if unset. `docker-compose.yml` publishes `${CADDY_PORT}`, so local checks on the Pi use that port. The commands below assume 8088; confirm with `grep '^CADDY_PORT=' .env`.
 
 All releases should start from reviewed, tested, committed source. Push the source to GitHub independently; pushing Git does not deploy the site. Both scripts refuse `--apply`/`--publish` unless the working tree is clean and `HEAD` is on a remote-tracking branch. When a release changes both API and frontend, deploy the backend first, provided the API change is backward compatible with the live frontend. The scripts have not yet been executed against the real Pi or registry. Review dry runs first.
+
+### The Memorycard release (Milestones 4–5)
+
+The first release of the Memorycard work (migrations V4–V6, the internal API, the dashboard and the bot) follows [`docs/release-runbook.md`](docs/release-runbook.md): the publishing and merging order, verified backups (`scripts/backup-prod-db.sh`), the Caddy recreate and live internal-block checks (`scripts/check-internal-block-live.sh`), credentials (`scripts/env-set-secret.sh`), consent, erasure and rollback. The website release and the Memorycard launch are separate approvals.
+
+The Caddyfile is a single-file bind mount: after `git pull` changes it, the running Caddy still serves the old file until the container is recreated (`$C up -d --no-deps --no-build caddy`); `caddy reload` is not enough.
 
 ### Frontend-only changes
 
@@ -202,7 +208,7 @@ For compatible source updates on the Pi (Compose, Caddyfile, docs), use `git fet
 
 ## Follow-up maintenance
 
-Known issues are triaged in [`docs/tech-debt.md`](docs/tech-debt.md). Most importantly, review the npm audit findings (including a critical one) before the next real deployment, and upgrade dependencies in a separate tested change; never blindly run `npm audit fix --force`.
+Known issues are triaged in [`docs/tech-debt.md`](docs/tech-debt.md). The client's npm audit findings were resolved on 2026-12-04 without major upgrades (D71); keep dependency upgrades in separate tested changes and never run `npm audit fix --force` blindly. The Java dependency advisories reviewed on 2026-12-04 await the owner's decision (tech-debt, section A).
 
 ## Project docs
 
@@ -214,8 +220,9 @@ Known issues are triaged in [`docs/tech-debt.md`](docs/tech-debt.md). Most impor
 | [`docs/regression-checklist.md`](docs/regression-checklist.md) | Manual and scripted regression checks for features the upcoming work touches. |
 | [`docs/tech-debt.md`](docs/tech-debt.md) | Known issues triaged by urgency, including the prerequisites for the next production release. |
 | [`docs/date-time-conventions.md`](docs/date-time-conventions.md) | How instants, calendar dates, and timezones are stored, sent, and displayed (this site and Memorycard). |
+| [`docs/release-runbook.md`](docs/release-runbook.md) | Production release procedure for the Memorycard work: order, backups, Caddy, credentials, consent, erasure, rollback, retention. |
 | [`docs/memorycard-design.md`](docs/memorycard-design.md) | Approved Phase 1 design for Memorycard and the `/memorycard` dashboard: games, parsing, schema, reconciliation, API, Discord, recaps, privacy, statistics. |
 
 ### Verification status of this README
 
-Verified locally on 2026-12-02 (Phase 0): the local setup and everyday commands, `docker compose config --quiet`, `docker compose up -d --build`, the health and ping checks, client `npm ci`/build/lint, backend `./mvnw test`, `bash -n` on all scripts, and `scripts/deploy-backend.sh --dry-run`. Verified locally on 2026-12-03 (Phase 4a.1): the Testcontainers backend suite, the database backup and restore drill above, and applying V4 to pwDEV through normal API startup; on the same day (Milestone 2), the same backup, rehearsal and previous-image check for V5, then V5 applied to pwDEV. Not yet verified: everything that touches the Pi or GHCR (`deploy-frontend.sh` in any mode, `deploy-backend.sh --build`/`--publish`, the Pi-side commands, backups, and rollbacks).
+Verified locally on 2026-12-02 (Phase 0): the local setup and everyday commands, `docker compose config --quiet`, `docker compose up -d --build`, the health and ping checks, client `npm ci`/build/lint, backend `./mvnw test`, `bash -n` on all scripts, and `scripts/deploy-backend.sh --dry-run`. Verified locally on 2026-12-03 (Phase 4a.1): the Testcontainers backend suite, the database backup and restore drill above, and applying V4 to pwDEV through normal API startup; on the same day (Milestone 2), the same backup, rehearsal and previous-image check for V5, then V5 applied to pwDEV. Verified locally on 2026-12-04 (Milestone 4, Checkpoint A): `deploy-backend.sh --build` (ARM64, nothing pushed), `backup-prod-db.sh --local --verify` (including pruning and the lock), `env-set-secret.sh` on scratch files, `check-internal-block-live.sh` against the local Caddy (and failing against a Caddy without the block), the merged production Compose files with a dummy env in a scratch directory, and V6 applied to pwDEV after a verified backup and an isolated rehearsal. Not yet verified: everything that touches the Pi or GHCR (`deploy-frontend.sh` in any mode, `deploy-backend.sh --publish`, the Pi-side commands, production backups, and rollbacks).

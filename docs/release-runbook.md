@@ -1,0 +1,123 @@
+# Release runbook: Memorycard and the website (Milestones 4–5)
+
+The procedure for the first production release of the Memorycard work and for later releases like it. It is public: it contains no hostnames beyond the site's own, no Discord IDs, no player names and no secrets. Memorycard's private repository holds the bot's own production runbook (`docs/discord-operations.md` §9) and the owner keeps the consent register outside both repositories.
+
+Status (2026-12-04): Checkpoint A (local release candidate) is complete; Checkpoints B (real-data dress rehearsal) and C (production-host rehearsal) have not started. Nothing here has been run against production yet. Every production step needs the owner's explicit approval at the time.
+
+Conventions used below, on the Pi in the website checkout (`/home/<user>/app`, Compose project `app`):
+
+```bash
+C='docker compose -f docker-compose.yml -f docker-compose.prod.yml'   # always both files
+```
+
+Never run plain `$C config` (it prints `.env` values): use `$C config --quiet` or `$C config --images`.
+
+## 1. Principles
+
+- **Website first, Memorycard later.** The website release (Checkpoint D) and the Memorycard launch (Checkpoint E) are separate approvals, possibly days apart. Production can stay indefinitely at the end of D: the only public change is empty `/api/games` endpoints.
+- **The internal API is blocked at Caddy before any image that contains it runs**, and stays blocked through every deployment and rollback (section 5).
+- **Only reviewed, identifiable commits are rehearsed and released** (section 2).
+- **A verified backup comes before every migration.** Reverting an image never reverses a migration; only the backup does.
+- **Nothing public about a player before their consent is recorded.** New players are hidden by default.
+- **Secrets are never displayed**, typed on a command line, logged or copied into the repository (section 6).
+
+## 2. Publishing and merging order
+
+The image that is rehearsed must be the image that is released, built from the commit the Pi checks out.
+
+1. The owner reviews the release branches (website and Memorycard).
+2. With approval, push the website release branch (not merged yet), so the commit exists on GitHub.
+3. `bash scripts/deploy-backend.sh --publish` (approval; GHCR push) builds `git archive HEAD:services/api` for linux/arm64 and labels the image with the commit (`org.opencontainers.image.revision`). Record `IMAGE_TAG` and the commit.
+4. Memorycard: build from `git archive HEAD` for linux/arm64 with the commit in the label and the tag (`memorycard:<release>-<sha12>`); never published to a registry ([D66](decisions.md)); delivered with `docker save | gzip | ssh <pi> docker load` (approval).
+5. Rehearse those exact images on the Pi (Checkpoint C).
+6. With approval, fast-forward `trunk` to the rehearsed commit and push. The Pi later runs `git pull --ff-only`; confirm `git rev-parse HEAD` on the Pi equals the image's revision label (`docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}'`).
+7. Any change after the rehearsal means a new image, a new tag and a new rehearsal of what changed. Tags are never reused or overwritten.
+
+## 3. Backups
+
+`scripts/backup-prod-db.sh --prod [--verify]` dumps the database with `pg_dump -Fc` using the postgres container's own credentials (nothing secret is read or printed), writes `pw-<database>-<UTC time>.dump` and its `.sha256` into `~/website-backups` (directory 700, files 600), and deletes only its own dumps older than 14 days. `--verify` restores the new dump into a throwaway `postgres:15-alpine` container with no network and tmpfs storage, then compares `scripts/db-fingerprints.sql` (per-table counts and hashes; never rows) with the live database, bounding the append-only `page_views` at the dump's newest row. Stop Memorycard first when an exact comparison is needed, because its tables change while it runs.
+
+- **Before every release or migration:** a verified backup (`--verify`), plus copies of `.env` (`cp -p .env ~/website-backups/env-<UTC time>`, mode 600) and of `client/dist` (`tar -czf ~/website-backups/dist-<UTC time>.tgz -C client dist`).
+- **Nightly** (prepared, enabled with the owner's approval): a cron entry as in the script's header, 14-day retention, output to a private log. Off-Pi copies are deferred until after launch.
+- **Restoring** into production is a last resort (section 8): restore into a new database, check fingerprints, then swap names, so the failed database is kept for inspection.
+- **Dumps are private:** they hold visitor IPs and Discord user IDs. Retention is what bounds how long erased player data survives (section 10). After any restore, re-apply every recorded erasure **before** the API serves the public site or Memorycard runs (section 10).
+
+## 4. Website release (Checkpoint D)
+
+Each step is approved separately; stop at any failure and use section 8.
+
+1. **Read-only pre-checks:** `$C ps`; record the running `IMAGE_TAG` (`grep -c '^IMAGE_TAG=' .env` must be 1); `df -h`, `free -m`; the cloudflared version (`$C exec cloudflared cloudflared --version`); `systemctl is-enabled docker`.
+2. **Backups** as in section 3.
+3. **Source:** `git fetch && git pull --ff-only`; check the commit (section 2). Nothing restarts yet.
+4. **Caddy:** recreate it explicitly, because the Caddyfile is a single-file bind mount and a running container keeps the old file: `$C up -d --no-deps --no-build caddy`. Confirm the block is loaded (`$C exec caddy cat /etc/caddy/Caddyfile | grep -c 'handle /api/internal'` is 1), copy the loaded file out and run `CADDYFILE=<copy> bash scripts/check-caddy-internal-block.sh`, then `bash scripts/check-internal-block-live.sh http://127.0.0.1:<port>` on the Pi and `bash scripts/check-internal-block-live.sh https://jakemarten.dev` from outside.
+5. **API with the internal API still disabled:** set `IMAGE_TAG` to the new tag (one line; edit in place), leave `MEMORYCARD_INGEST_TOKEN` unset or empty, `$C pull site_api && $C up -d --no-deps --no-build site_api`. Flyway applies the pending migrations (V4–V6 for the first release). Check `/api/actuator/health`, the Flyway history (all `success`), the fingerprints of the existing tables against the backup, `SMOKE_BASE_URL=https://jakemarten.dev bash scripts/smoke-local.sh` (read-only; never `--track` against production), and the live block check again.
+6. **Token:** `bash scripts/env-set-secret.sh MEMORYCARD_INGEST_TOKEN .env <path to Memorycard's .env.prod>` (section 6), then `$C up -d --no-deps --no-build site_api`. Through Caddy and Cloudflare every internal path still answers Caddy's empty 404 (live block check); on the Docker network an unauthenticated request answers 401.
+7. **Frontend** (may wait for Checkpoint E): `bash scripts/deploy-frontend.sh --dry-run` (read-only SSH), then `--apply` with approval; check every page, `AnalyticsPing`, and the browser console.
+
+Loopback-only Caddy (decision D67): if the tunnel reaches Caddy over the Docker network and nothing on the LAN uses the site port, set `CADDY_PORT=127.0.0.1:<port>` in the Pi's `.env` (validated: it publishes on loopback only) and recreate Caddy. `CADDY_PORT` must always be set: unset, the merged Compose files publish two ports.
+
+## 5. Caddy rules
+
+- `handle /api/internal* { respond 404 }` comes before `handle_path /api/*` and must be present in every Caddyfile that runs while an API image with the internal endpoints runs and has a token.
+- After any Caddyfile change: recreate Caddy (not `reload`), then the throwaway check and the live check (step 4 above).
+- **Rolling Caddy back:** only to a Caddyfile that still contains the block. If none works, first disable the internal API (empty `MEMORYCARD_INGEST_TOKEN`, recreate `site_api`: every internal path then answers 404 from the API itself), then revert Caddy.
+- The API independently refuses any internal request that carries proxy headers (Caddy always adds `X-Forwarded-For`), so a missing block still fails closed while the token is set. The live check reports that case as a failure because it is the second layer, not the first.
+
+## 6. Credentials
+
+- `scripts/env-set-secret.sh KEY FILE [FILE...]` generates 32 random bytes (hex) and writes the same value into every file. It refuses a key that already has a value (nothing changes; exit 3) unless `--replace`, keeps one line per key, writes through a temporary file and leaves each file mode 600. `--status` reports whether the key is set without its value; `--stdin` reads a value without echo (for a Discord token pasted from the developer portal).
+- The ingestion token lives only in the website's `.env` and Memorycard's `.env.prod` on the Pi.
+- The production Discord token is **reset at launch** (D66): the new token goes only into the Pi's Memorycard `.env.prod` via `--stdin --replace`; the desktop copy is removed.
+- Before editing any env file: a mode-600 backup copy. Never `cat`, `grep` without `-c`, or `config` an env file.
+
+## 7. Memorycard launch (Checkpoint E)
+
+The bot's own commands are in Memorycard's private runbook. In outline, each step approved: a fresh verified backup; reset the Discord token; deliver the image, `compose.yaml` and `.env.prod` (recaps off, legacy channel unset); `check-access`; register the channels; grant temporary legacy access, dry run, import, `import verify` (zero differences), freeze, revoke and `check-access`; start the bot with reactions off until the scores backlog has caught up and no failures are open; the owner's spot check and the identity mapping against the consent register; apply the consent register; frontend release; go-live (`reactions-since` now); then recaps (Send Messages granted, `RECAPS_ENABLED=true`, `DASHBOARD_URL=https://jakemarten.dev/memorycard`, silent, 08:00 New York; D68).
+
+On the Pi, owner commands run in a one-off container on the website's network (production publishes no API port): `docker compose run --rm memorycard <command>` with `MEMORYCARD_ENV_FILE=.env.prod`, `WEBSITE_NETWORK=app_default` and `MEMORYCARD_IMAGE=memorycard:<tag>`, always with `--no-build` for `up`.
+
+## 8. Rollback
+
+| Failure | Action |
+| --- | --- |
+| Caddy change | Section 5. Never restore a Caddyfile without the internal block while the API has a token. |
+| New API image misbehaves, migrations succeeded | Set `IMAGE_TAG` back to the recorded tag, `$C up -d --no-deps --no-build site_api`. The previous image was rehearsed against the new schema (Flyway ignores newer applied migrations). Never prune images during a release. |
+| A migration fails | PostgreSQL runs each migration in a transaction: the schema and the Flyway history are unchanged (rehearsed with a deliberately failing migration, 2026-12-04). Roll the image back as above. If a `success = false` row or a partial object ever appears: stop `site_api` and Memorycard, restore the pre-release dump into a new database, check fingerprints, rename the databases, start the previous image. Visitor rows written since the dump are lost unless copied over. |
+| Import wrong | Nothing is public yet (players hidden). Exclude results, or restore the dump taken just before the import; Discord is the source of truth and the import is idempotent. |
+| Bot misbehaves | `docker compose stop memorycard` (the kill switch); previous image tag; `RECAPS_ENABLED=false`; remove Send Messages. |
+| Publication problem | `players set <id> --hidden` takes effect immediately (`no-store`); frontend rollback from the `dist` backup. |
+
+## 9. Player identity and consent
+
+- Players are keyed by Discord user ID, taken from each message's author and fixed per message; display names are never stored. A public name and slug are entered by the owner, from the private consent register, after the player approved that name (D7, D20).
+- **Launch:** existing players who agreed are made public at launch (D69); anyone who declined, and every future player, stays hidden until a consent record exists.
+- **Before applying names:** match each Discord ID against the person in the register using the owner's statistics (`players list`, `stats leaderboard`), so no name is attached to the wrong ID.
+- **Change a name or slug:** `players set <id> --public --name ... --slug ...` (an old profile link then 404s; dates in recap links are unaffected).
+- **Withdraw:** `players set <id> --hidden` clears the name and slug and hides the player from every public statistic at once.
+- **The consent register** (owner's private file, mode 600, outside both repositories): Discord ID, public name, slug, status (public, hidden, erased), the date and channel of approval, the date applied, notes. It is the source of truth for re-applying state after a restore.
+
+## 10. Erasure (D65)
+
+`players erase <id>` (Memorycard; asks for the ID to be typed again) calls `POST /internal/memorycard/players/{id}/erase`. In one transaction, serialized with ingestion on the player's row, it deletes the player's results, their messages and those messages' failure records, clears the public name, slug and consent time, and keeps only the Discord ID with `erased_at`, so that nothing of theirs is stored again: new posts, edits, imports, `reprocess` and forced imports are all answered `ignored`, and `players set` refuses to republish the ID (`player_erased`). Repeating it changes nothing. It cannot be undone through any command.
+
+**Procedure:** record the request in the register; take a backup if one is due; run `players erase <id>` and keep the printed counts in the register (counts only); check `players list` (shows `erased`) and the public directory; delete any private Memorycard reports and import summaries that include the player (section 11).
+
+**What it does not reach, and what to tell the player:**
+- Discord itself: their own messages stay in the channel, under their control; the bot's reactions on them stay.
+- Recaps already posted in Discord, screenshots and other people's copies. Memorycard never edits or deletes posted recaps.
+- Backups: dumps taken before the erasure keep the data until they expire (14 days nightly; release-time backups must be deleted by the same deadline). After a restore, re-apply every erasure in the register before the API serves the site or the bot runs.
+- Deletion tombstones (bare message IDs from deleted messages) hold no author and stay.
+- Failure records of messages that were never stored hold no author; a retry answers `ignored`.
+- The erased marker itself: the Discord ID and the erasure time, kept to refuse re-ingestion. Removing it would let the next import bring the data back.
+
+## 11. Retention of backups and reports
+
+- Database dumps: 14 days (`backup-prod-db.sh`); release-time dumps, `.env` copies and `dist` archives are deleted once the release is accepted and no later than 14 days after it.
+- Memorycard dry-run reports (display names unless anonymized, parsed results, message links) and import summaries (Discord IDs) in `reports/` (directory 700, files 600, gitignored): kept until the import they describe is verified, then deleted; never copied off the machine that made them. Any that include an erased player are deleted at erasure.
+- The consent register: kept for as long as Memorycard runs; it holds only what section 9 lists.
+- Container logs hold IDs and codes only, never message content or tokens.
+
+## 12. Cloudflare
+
+- `/api/games*` is served with `Cache-Control: no-store`; `check-internal-block-live.sh` fails if Cloudflare reports `HIT`, `STALE`, `UPDATING` or `REVALIDATED` for it. Confirm no Cache Rule overrides origin headers for `/api/*` (Checkpoint C), so a withdrawn player cannot be served from a cache.
+- Pin `cloudflared` to the version found running on the Pi (Checkpoint C) in a reviewed change to `docker-compose.prod.yml`.

@@ -2,7 +2,7 @@
 
 Living roadmap for Memorycard and its `/memorycard` page on this site. (It originally also covered a site redesign, which is now deferred: see [Scope revision](#scope-revision-2026-12-03).) Read this, [`decisions.md`](decisions.md) and [`memorycard-design.md`](memorycard-design.md) at the start of every session, work only on the **current phase**, and stop at its review checkpoint. Nothing is committed, pushed, published, or deployed without the owner's explicit approval.
 
-**Current phase: Milestone 3 (Phase 5, the `/memorycard` dashboard) is implemented, its four views' designs approved by the owner, and its final verification passed (2026-12-04); it awaits the owner's decision to close it. Production preparation (Phase 7) has not started.** Local commits only, on `memorycard-m3-dashboard` here (stacked on `memorycard-m2-stats-recaps`, itself on `memorycard-m1-ingestion`) and `m2-import-recaps` in Memorycard (stacked on `m1-live-bot`; unchanged by Milestone 3); nothing pushed, merged or deployed. Milestone 2 (Phases 4a.5 and 4b) is complete (2026-12-03). V5 is applied to the local pwDEV only (after a verified backup and a rehearsal); pwDEV holds no Memorycard data. Milestone 1 (4a.2–4a.4) is approved and its test-server drills passed; Phase 4a.1 is complete (2026-12-03).
+**Current phase: Milestone 4 (Phase 7, production preparation), Checkpoint A (the local release candidate) is complete (2026-12-04) and awaits the owner's review. Checkpoints B (real-data dress rehearsal) and C (production-host rehearsal) have not started; Milestone 5 (Phase 8, launch) follows C's go/no-go.** Milestone 3 (Phase 5, the `/memorycard` dashboard) was approved on 2026-12-04. Local commits only, on `memorycard-m4-release-prep` here (stacked on `memorycard-m3-dashboard`, `memorycard-m2-stats-recaps` and `memorycard-m1-ingestion`) and `m4-release-prep` in Memorycard (stacked on `m2-import-recaps` and `m1-live-bot`); nothing pushed, merged or deployed. V6 (erasure) is applied to the local pwDEV (after a verified backup and an isolated rehearsal); pwDEV holds no Memorycard data. The release procedure is [`release-runbook.md`](release-runbook.md).
 - **Phase 0:** complete and merged into `trunk` on 2026-12-02.
 - **Phase 1:** approved with amendments on 2026-12-02; its documentation is final.
 - **Phases 2, 3a and 3b:** complete on 2026-12-02, in the private Memorycard repository. The parsers needed no change after the real-history dry run (summary under Phase 3 below; details in [`decisions.md`](decisions.md)).
@@ -24,9 +24,9 @@ Living roadmap for Memorycard and its `/memorycard` page on this site. (It origi
 | 4a.4 Checkpoints, retries, catch-up, recovery | **Implemented and verified** 2026-12-03 (Milestone 1, approved); test-server drills passed |
 | 4a.5 Local integration test and import rehearsal | **Complete** 2026-12-03: synthetic e2e rehearsal, then the real legacy rehearsal into the disposable drill database (matched the dry run; idempotent); access revoked again |
 | 4b Statistics API and daily recaps | **Complete** 2026-12-03: recap drills passed on the test server, the owner's statistics spot check passed, eligibility set (D39), V5 applied to pwDEV |
-| 5 `/memorycard` dashboard (within the existing site) | **Implemented and verified** 2026-12-04 (Milestone 3): designs approved, final verification passed (D64); awaiting closure; not deployed |
+| 5 `/memorycard` dashboard (within the existing site) | **Complete** 2026-12-04 (Milestone 3): designs approved, final verification passed (D64); not deployed |
 | 6 Site redesign | **Deferred** indefinitely; not a Memorycard dependency |
-| 7 Full local system test and release prep | Not started |
+| 7 Full local system test and release prep (Milestone 4) | **Checkpoint A complete** 2026-12-04 (local release candidate; D65–D72); B and C not started |
 | 8 Production deployment | Not started (explicit approval per step) |
 
 ## Goals
@@ -423,6 +423,19 @@ Every item in [`tech-debt.md`](tech-debt.md) section A is a prerequisite for the
 - A release checklist with rollback steps.
 
 **Checkpoint:** the owner's go/no-go.
+
+#### Milestone 4 plan (approved 2026-12-04)
+
+Three checkpoints, each stopping for the owner's review: **A**, the local release candidate (no production, Discord or registry access); **B**, a real-data dress rehearsal in a disposable database with the release-candidate API, the real legacy import, the proposed public names and the production-build dashboard behind a throwaway Caddy (temporary read-only legacy access, revoked afterwards); **C**, a production-host rehearsal on the Pi: read-only inventory, a verified production backup, the migrations on an isolated restored copy with the ARM64 images, the current production image against the migrated copy, the cloudflared version, GHCR publishing from a pushed commit, and `deploy-frontend.sh --dry-run`, ending in the go/no-go for Milestone 5. Then `trunk` is fast-forwarded to the rehearsed commit (runbook §2). Decisions D65–D72.
+
+#### Checkpoint A as built (2026-12-04)
+
+- **Dependencies:** `npm audit fix` without `--force` (0 findings; D71). Java advisories reviewed and reported (tech-debt, section A; an upgrade awaits the owner's decision); no Python advisories.
+- **Privacy:** referrer origins and bare paths in the public analytics (D70); erasure through V6, the internal endpoint and Memorycard's `players erase`, serialized with ingestion and never undone by any ingestion path (D65); persisted data reviewed for personal data (design §12).
+- **Scripts:** `check-internal-block-live.sh`, `env-set-secret.sh`, `backup-prod-db.sh` with `db-fingerprints.sql`, each tested locally.
+- **Rehearsals on restored copies of pwDEV, isolated on an internal network:** the release candidate applied V6 with every existing table's fingerprint unchanged; the Milestone 3 image started and served against V6; rolling forward was a no-op; a deliberately failing migration stopped the API and left no history row or partial object, and the previous image served again. V6 was then applied to pwDEV after a verified backup.
+- **Builds and configuration:** ARM64 images of the API (`deploy-backend.sh --build`) and Memorycard from committed source; Memorycard's image tag parameterized; the merged production Compose files validated with a dummy env (loopback Caddy publish, the token and eligibility variables reaching `site_api`).
+- **Not done here, by design:** anything on the Pi, Discord, GHCR, pushes and merges.
 
 ### Phase 8: Production deployment (explicit approval at every step)
 **Steps:**

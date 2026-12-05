@@ -29,8 +29,11 @@ For visual changes, keep the previous `.baseline/screenshots/` by copying the fo
 - `flyway_schema_history` lists every migration as successful, and the checksums of earlier versions are unchanged.
 - Existing website data is unchanged. Compare aggregate fingerprints taken before and after the migration, inside a read-only transaction: per table, `count(*)`, `max(id)` and `md5(string_agg(md5(t::text), '' ORDER BY id))`. For `page_views`, bound the query by the earlier `max(id)` and report newer rows only as path counts. Never select IPs, user agents, referrers or whole rows.
 - Actuator paths other than `health` return 404 through Caddy. `/api/games*` (Phase 4b, V5) answers through Caddy with `Cache-Control: no-store`, and its JSON holds no Discord IDs (the `GameStatsDatabaseTest` scan is the automated check). A leaderboard's `rule` shows the eligibility settings in use (default `{"minimum":3,"fraction":0.25}`; D39).
-- V1–V5 are applied to pwDEV (2026-12-03), with `game_recaps` present and V1–V4 checksums unchanged. A new migration again needs authorization and a verified backup.
-- `/api/internal/*` always returns 404 through Caddy, including path variants: `bash scripts/check-caddy-internal-block.sh` (a throwaway Caddy with the repository Caddyfile; it never touches the running stack).
+- V1–V6 are applied to pwDEV (V5 on 2026-12-03, V6 on 2026-12-04), with `game_players.erased_at` present and V1–V5 checksums unchanged. A new migration again needs authorization and a verified backup (`bash scripts/backup-prod-db.sh --local --dir <private dir> --verify`).
+- Fingerprints: `docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -At -v ON_ERROR_STOP=1 [-v page_views_max=<earlier max id>]' < scripts/db-fingerprints.sql` (read-only; counts and hashes only).
+- `/api/internal/*` always returns 404 through Caddy, including path variants: `bash scripts/check-caddy-internal-block.sh` (a throwaway Caddy with the repository Caddyfile; it never touches the running stack), and `bash scripts/check-internal-block-live.sh http://localhost:8088` against the running Caddy (read-only; Caddy's empty 404 for every variant, `no-store` on `/api/games`).
+- Public analytics: `/stats/recent` referrers are bare origins and paths carry no query or fragment; top pages and referrers group by bare path and host, with IP-address hosts withheld (`(ip address)`; D70; `smoke-local.sh` asserts it).
+- Erasure (D65): the full suite's `PlayerErasureTest` and `PlayerErasureConcurrencyTest`; Memorycard's `players erase` tests and contract fixture `player-erasure.json`.
 
 ## Manual
 
