@@ -63,8 +63,8 @@ public class StatsController {
   @GetMapping("/top-pages")
   public List<Map<String, Object>> topPages(@RequestParam(defaultValue = "10") @Min(1) @Max(MAX_LIMIT) int limit) {
     return jdbc.query(
-        "select coalesce(path, '/') as path, count(*) as hits " +
-        "from page_views group by 1 order by hits desc limit ?",
+        "select " + VisitUrls.PATH_SQL + " as path, count(*) as hits " +
+        "from page_views group by 1 order by hits desc, 1 limit ?",
         (rs, i) -> Map.of("path", rs.getString("path"), "hits", rs.getInt("hits")),
         limit
     );
@@ -72,12 +72,12 @@ public class StatsController {
 
   @GetMapping("/top-referrers")
   public List<Map<String, Object>> topReferrers(@RequestParam(defaultValue = "10") @Min(1) @Max(MAX_LIMIT) int limit) {
-    // Avoids backreference-escaping pain by using substring() with a capture group
+    // The host only: never user information, a port, a path, a query or a fragment (VisitUrls).
     return jdbc.query(
-        "select coalesce(substring(referrer from 'https?://(?:www\\.)?([^/]+)'), '(direct / none)') as domain, " +
+        "select coalesce(" + VisitUrls.REFERRER_HOST_SQL + ", '(direct / none)') as domain, " +
         "       count(*) as hits " +
         "from page_views " +
-        "group by 1 order by hits desc limit ?",
+        "group by 1 order by hits desc, 1 limit ?",
         (rs, i) -> Map.of("domain", rs.getString("domain"), "hits", rs.getInt("hits")),
         limit
     );
@@ -110,8 +110,9 @@ public class StatsController {
           java.sql.Timestamp t = rs.getTimestamp("ts");
           m.put("ts", t != null ? t.toInstant().toString() : null);
           m.put("country", rs.getString("country"));
-          m.put("path", rs.getString("path"));
-          m.put("referrer", rs.getString("referrer"));
+          // Stored rows keep the full values; the public response gets the reduced forms.
+          m.put("path", VisitUrls.pathOnly(rs.getString("path")));
+          m.put("referrer", VisitUrls.referrerOrigin(rs.getString("referrer")));
           return m;
         },
         limit
