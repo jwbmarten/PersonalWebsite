@@ -77,7 +77,8 @@ if path.startswith("/api/stats/"):
         walk(data)
     except ValueError as e:
         print(str(e)); sys.exit(1)
-    # Referrers are origins only and paths carry no query or fragment (VisitUrls).
+    # Referrers are origins only and paths carry no query or fragment (VisitUrls). A referrer
+    # domain is a bare host or one of the two labels; IP-address hosts are withheld (D70).
     import re
     for r in rows:
         if not isinstance(r, dict):
@@ -89,7 +90,7 @@ if path.startswith("/api/stats/"):
         if isinstance(p, str) and ("?" in p or "#" in p):
             print("path carries a query or fragment"); sys.exit(1)
         d = r.get("domain")
-        if isinstance(d, str) and re.search(r"[/?#@:]", d):
+        if isinstance(d, str) and d not in ("(direct / none)", "(ip address)") and re.search(r"[/?#@:]", d):
             print("referrer domain is not a bare host"); sys.exit(1)
 # Privacy: Memorycard responses identify players by slug and name only, never by Discord ID.
 if path.startswith("/api/games"):
