@@ -69,7 +69,7 @@
   --rule: var(--color-charcoal-900);
   --rule-soft: rgb(36 35 35 / 0.16);
   --rule-panel: var(--color-sun-500);
-  --accent: var(--color-sun-300);
+  --accent: var(--color-sun-400); /* the night accent too (D79) */
   --accent-strong: var(--color-sun-500);
   --ink-on-accent: var(--color-charcoal-900);
   --shadow: var(--color-charcoal-900);

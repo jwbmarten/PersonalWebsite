@@ -118,7 +118,7 @@
     --mc-heat-gutter: var(--surface-panel); /* the thin gaps between heatmap cells */
     --mc-nav-bg: var(--surface-panel-head); /* the navigation bars */
     --mc-tab-bg: rgb(245 233 206 / 0.1); /* inactive navigation tabs */
-    --mc-tab-bg-hover: rgb(255 247 107 / 0.2);
+    --mc-tab-bg-hover: rgb(253 210 98 / 0.2); /* the accent, faint */
     --mc-gametab-bg: rgb(245 233 206 / 0.08); /* inactive game-bar tabs */
     --mc-gametab-bg-hover: rgb(245 233 206 / 0.16);
     --mc-winners-bg: var(--surface-panel-head);
@@ -604,7 +604,7 @@
   }
   .mc-winners__tag {
     padding: 0 0.35rem;
-    background: var(--color-sun-300);
+    background: var(--accent);
     color: var(--color-charcoal-900);
     font-size: 0.65rem;
     font-weight: 700;
@@ -666,7 +666,7 @@
   .mc-nav__frame {
     --b: var(--mc-bevel);
     padding: var(--mc-border);
-    background: var(--rule-panel);
+    background: var(--mc-frame); /* neutral, like the panels (D79) */
   }
   .mc-nav__list {
     --b: calc(var(--mc-bevel) - 1px);
@@ -722,11 +722,11 @@
     flex: none;
     width: 1.2em;
     height: 1.2em;
-    color: var(--color-sun-300);
+    color: var(--accent);
   }
   .mc-nav__link:hover {
     background: var(--mc-tab-bg-hover);
-    color: var(--color-sun-300);
+    color: var(--accent);
   }
   .mc-nav__link[aria-current="page"] {
     background: var(--accent);
