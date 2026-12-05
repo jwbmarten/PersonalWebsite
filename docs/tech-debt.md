@@ -25,7 +25,7 @@ None of these block local development. **All of them must be done, or explicitly
 | Issue | Details | Handling |
 | --- | --- | --- |
 | Deploy scripts never run against the Pi or GHCR | `deploy-frontend.sh` (any mode) and `deploy-backend.sh --build`/`--publish` have never been exercised. GHCR push and Pi pull authentication are unverified. | Optionally rehearse with a no-op release (decision 15). Otherwise first use comes in Phase 8, with a dry run reviewed first. |
-| Release ordering and compatibility | Backend and frontend deploy separately. | Each release states which half goes first. The 2026-12 date fixes work with either order. |
+| Release ordering and compatibility | Backend and frontend deploy separately. | Each release states which half goes first. The 2026-12 date fixes work with either order. **Milestone 3:** the backend goes first. The dashboard needs the Milestone 2 statistics API and the Milestone 3 read-only additions (`/games/players`, `/games/{game}/records`, `?player=` on `/rounds`, per-player MapTap and GeoHistory rounds); an older API would leave its panels in their error state. Neither needs a migration beyond V5. |
 | Memorycard delivery to the Pi | Not yet designed | Decision 14 (`docker save \| ssh` vs private GHCR). Requires an ARM64 image and a Compose external-network setup on the Pi (`app_default`; Memorycard's `compose.yaml` takes it as `WEBSITE_NETWORK`). The release order is in [`integration-plan.md`](integration-plan.md) Phase 8: import, then freeze, then revoke, then live features. |
 
 ### Database
@@ -66,6 +66,7 @@ Items tied to the site redesign (Phase 5/6 below) are deferred with it (2026-12-
 | Production `client/dist` may still contain old `*:Zone.Identifier` files from earlier deploys | Check, and optionally remove by hand, during a deploy; the deploy script never deletes remote files. |
 | Dev-only React warning from `NavSocials` | `NavSocials.tsx` passes a stray boolean `shadow-xl` attribute to two `motion.img` elements; React warns in `npm run dev` on every page (production builds don't log it). The Memorycard preview capture reports it separately instead of counting it. Fix by removing the attribute (or moving it into `className`) when the nav is next touched. |
 | Memorycard preview fixtures are 1.7 MB | Development only (a lazy chunk the production build never contains, checked by `check-memorycard-build.mjs`), but they make diffs to `fixtures.json` large. If they grow, trim the per-player history requests or gzip them. |
+| Memorycard preview has only six-guess Tradle puzzles | The synthetic league never varies Tradle's attempt limit, so "Guesses by player" and the distribution are only exercised with larger limits by unit tests (`guessMix`, and the backend's distribution test). Add an eight-guess puzzle to the fixture generator if the preview should show it (this changes the recorded fixtures). |
 | Memorycard calendars mostly empty | The player calendars span 365 days, so a league younger than a year (like the preview's) fills only their right edge. Consider starting them at the player's first result once real data exists. |
 | Hard-coded Raspberry Pi spec card | `/status` hard-codes the model and specs, and the image alt says "Raspberry Pi 4" while the card says Pi 5. |
 
@@ -73,6 +74,9 @@ Items tied to the site redesign (Phase 5/6 below) are deferred with it (2026-12-
 
 | Date | Issue | Fix |
 | --- | --- | --- |
+| 2026-12-04 | Memorycard: the catalog was loaded once, so a puzzle dated after today stayed out of the date stepper's reach until a reload | The catalog is refetched with the live views' cadence (D64). Checked in the production build: polling stops while hidden and after leaving; a newly dated puzzle enables ▶ without a reload. |
+| 2026-12-04 | Memorycard: a 40-character public name widened the Overview past a phone's screen | Player names in tables wrap within a capped width (D64). Checked at 320, 390 and 1,440 px with long spaced and unbroken names. |
+| 2026-12-04 | Memorycard: the preview banner's markup was bundled into production (unreachable) | Compiled out with `import.meta.env.DEV`; `check-memorycard-build.mjs` fails if its wording returns (D64). |
 | 2026-12-03 | Backend tests needed the live dev database: `ApiApplicationTests.contextLoads` ran Flyway against pwDEV | Testcontainers PostgreSQL (decision 8). The full `./mvnw test` uses a disposable container, and `@ServiceConnection` overrides any `SPRING_DATASOURCE_*` setting. Controller tests stay database- and Docker-free. |
 | 2026-12-02 | `/stats` "Visits per day" labeled each day as the previous date west of UTC. The blog post date had the same bug. | `formatCalendarDate` in `client/src/lib/dates.ts` formats calendar dates in UTC. Tests: `client/tests/dates.test.ts`. |
 | 2026-12-02 | `/status` charts showed UTC times labeled as local time | `SystemMetricSample.timestamp` is now an `Instant` (serialized `...Z`, millisecond precision). The frontend `parseInstant` also treats legacy zone-less values as UTC, so either half of the fix works on its own. Tests: `SystemMetricsControllerTest` and the frontend date tests. |
