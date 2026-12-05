@@ -55,7 +55,7 @@ export function Heatmap({ caption, columns, rows, totalLabel, decimals, playerLi
                 <span className="inline-flex items-center gap-1">
                   {row.highlight && (
                     <>
-                      <TrophyIcon className="h-4 w-4 text-[var(--accent-strong)]" />
+                      <TrophyIcon className="h-4 w-4 text-[var(--mc-heat-trophy,var(--accent-strong))]" />
                       <span className="mc-sr-only">Winner: </span>
                     </>
                   )}

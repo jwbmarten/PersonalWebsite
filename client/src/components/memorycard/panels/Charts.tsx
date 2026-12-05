@@ -575,7 +575,7 @@ export function TradleDistribution({ attempts, height = 210 }: { attempts: Attem
               {rows.map((r) => (
                 <Cell key={r.key} fill={r.key === "X" ? "var(--mc-failed)" : "var(--mc-solved)"} />
               ))}
-              <LabelList dataKey="label" position="top" fill="var(--color-cream-100)" fontSize={12} fontWeight={700} />
+              <LabelList dataKey="label" position="top" fill="var(--mc-chart-label)" fontSize={12} fontWeight={700} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>

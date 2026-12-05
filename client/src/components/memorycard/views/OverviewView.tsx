@@ -141,14 +141,14 @@ export function OverviewView(): JSX.Element {
           span both columns below. */}
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)]">
         <Panel title={isToday ? "Today's Scores" : `${formatShortDate(date)} Scores`} tone="light" flush id="mc-scoreboard" period={dayPeriod}
-          className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-1">
+          className="mc-panel--daily md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-1">
           <Query query={daily} rows={5} isEmpty={(d) => d.boards.length === 0}
             empty={<span className="block px-4">{waiting()}</span>}>
             {(d) => <DailyScoreboard daily={d} />}
           </Query>
         </Panel>
-        <Panel title="MapTap round heatmap" icon={<PinIcon />} period={dayPeriod} flush
-          className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-2">
+        <Panel title="MapTap round heatmap" icon={<PinIcon />} tone="light" period={dayPeriod} flush
+          className="mc-panel--daily md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-2">
           <Query query={daily} rows={5}>
             {() =>
               mapTapBoard ? (
@@ -164,7 +164,8 @@ export function OverviewView(): JSX.Element {
           </Query>
         </Panel>
         <div className="grid min-w-0 gap-6 md:col-span-2 lg:grid-cols-2 xl:row-start-3">
-          <Panel title="GeoHistory round heatmap" icon={<GameIcon game="geohistory" />} period={dayPeriod} flush
+          <Panel title="GeoHistory round heatmap" icon={<GameIcon game="geohistory" />} tone="light" period={dayPeriod} flush
+            className="mc-panel--daily"
             footer={geoRows.length > 0 ? <GeoSymbolKey rows={geoRows} /> : undefined}>
             <Query query={daily} rows={5}>
               {() =>
@@ -180,7 +181,7 @@ export function OverviewView(): JSX.Element {
               }
             </Query>
           </Panel>
-          <Panel title="Tradle guesses" icon={<GridIcon />} period={dayPeriod}
+          <Panel title="Tradle guesses" icon={<GridIcon />} tone="light" period={dayPeriod} className="mc-panel--daily"
             footer={tradle.status === "success" && tradle.data.results > 0 ? plural(tradle.data.results, "player") : undefined}>
             <Query query={tradle} rows={5} isEmpty={(b) => !b.attempts || b.results === 0}
               empty={waiting("Tradle")}>
@@ -188,7 +189,7 @@ export function OverviewView(): JSX.Element {
             </Query>
           </Panel>
         </div>
-        <Panel title="Performance" icon={<ChartIcon />} period={windowPeriod} className="md:col-span-2 xl:row-start-4"
+        <Panel title="Performance" icon={<ChartIcon />} period={windowPeriod} className="mc-panel--history md:col-span-2 xl:row-start-4"
           actions={
             <>
               <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} value={performanceGame} onChange={setPerformanceGame} />
@@ -200,7 +201,7 @@ export function OverviewView(): JSX.Element {
           <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} days={windowDays} />
         </Panel>
         <Panel title="Leaderboard" icon={<StarIcon />} period={presetLabel(period, today)}
-          className="xl:col-start-2 xl:row-start-1"
+          className="mc-panel--history xl:col-start-2 xl:row-start-1"
           actions={
             <>
               <SegmentedControl label="Game" options={gameOptions(snapshotGame)} className="mc-seg--games" value={snapshotGame} onChange={setSnapshotGame} />
@@ -213,7 +214,7 @@ export function OverviewView(): JSX.Element {
           </Query>
         </Panel>
         <Panel title="Streaks" icon={<FlameIcon />} period={`As of today · ${formatShortDate(today)}`}
-          className="xl:col-start-2 xl:row-start-2"
+          className="mc-panel--history xl:col-start-2 xl:row-start-2"
           footer="Best is the longest ever."
           actions={<SegmentedControl label="Game" options={gameOptions(streakGame)} className="mc-seg--games" value={streakGame} onChange={setStreakGame} />}>
           <Query query={streaks} rows={5} isEmpty={(b) => b.players.length === 0} empty="No streaks yet.">
