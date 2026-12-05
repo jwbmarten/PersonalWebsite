@@ -1618,26 +1618,30 @@
     text-decoration: none;
   }
 
-  /* Paper: a fine near-black edge on the golden controls that sit on the light page (D80), so
-     they don't wash out: buttons (theme toggle, Back to today, Show more, Apply, Retry), the date
-     stepper's arrows and the Daily Winners tab. They are slanted with clip-path, which would cut
-     a border off the diagonals, so the edge is drawn inside the shape: inset shadows along the top
-     and bottom, and a thin band along each slant (in a --s-wide strip a "to bottom right"
-     gradient's 50% line runs exactly corner to corner, along the slant). */
-  .mc-root[data-theme="paper"] :is(.mc-button, .mc-stepper__button, .mc-winners__title) {
-    --edge: var(--color-charcoal-900);
-    --edge-w: 1.2px;
-    background-image:
-      linear-gradient(to bottom right, transparent 50%, var(--edge) 50%, var(--edge) calc(50% + var(--edge-w)), transparent calc(50% + var(--edge-w))),
-      linear-gradient(to bottom right, transparent calc(50% - var(--edge-w)), var(--edge) calc(50% - var(--edge-w)), var(--edge) 50%, transparent 50%);
-    background-size: var(--s) 100%, var(--s) 100%;
-    background-position: left top, right top;
-    background-repeat: no-repeat;
-    box-shadow: inset 0 1px 0 var(--edge), inset 0 -1px 0 var(--edge);
+  /* Keyboard focus on the clipped slanted buttons (D81): the global ring sits outside the element
+     and the clip-path would cut it off, so these draw an inset ring instead, 3 px inside the top
+     and bottom, skewed to the button's own slant so its corners stay clear of the cut. Keyboard
+     only (:focus-visible); near-black on the gold, in both themes. */
+  .mc-root :is(.mc-button, .mc-stepper__button) {
+    position: relative;
   }
-  /* The chosen timeframe (skewed, not clipped, so an inset edge follows its slant). */
-  .mc-root[data-theme="paper"] .mc-seg--period button[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 1px var(--color-charcoal-900);
+  .mc-root .mc-button {
+    --focus-skew: -15deg; /* atan(8 px slant / 30 px height) */
+  }
+  .mc-root .mc-stepper__button {
+    --focus-skew: -17deg; /* atan(14 px / 44 to 48 px) */
+  }
+  .mc-root :is(.mc-button, .mc-stepper__button):focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .mc-root :is(.mc-button, .mc-stepper__button):focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: 3px calc(var(--s) / 2 + 4px);
+    border: 2px solid var(--color-charcoal-900);
+    transform: skewX(var(--focus-skew));
+    pointer-events: none;
   }
 
   .mc-preview-banner {
