@@ -3,6 +3,7 @@
 #
 #   bash scripts/scan-images.sh IMAGE [IMAGE...]
 #   bash scripts/scan-images.sh --out DIR --severity CRITICAL,HIGH IMAGE...
+#   bash scripts/scan-images.sh --platform linux/arm64 caddy:2-alpine   # one platform of a multi-platform image
 #
 # Two phases, so nothing about the images can leave this machine:
 #   1. Database update, with network: Trivy downloads its public vulnerability and Java
@@ -24,12 +25,14 @@ readonly TRIVY_IMAGE=aquasec/trivy:0.77.0
 readonly CACHE_VOLUME=trivy-cache
 out="$HOME/website-scans/$(date -u +%Y%m%dT%H%M%SZ)"
 severity=CRITICAL,HIGH
+platform=''
 
-usage() { echo 'Usage: bash scripts/scan-images.sh [--out DIR] [--severity LIST] IMAGE [IMAGE...]' >&2; exit 2; }
+usage() { echo 'Usage: bash scripts/scan-images.sh [--out DIR] [--severity LIST] [--platform OS/ARCH] IMAGE [IMAGE...]' >&2; exit 2; }
 while [[ $# -gt 0 && $1 == --* ]]; do
   case $1 in
     --out) [[ $# -ge 2 ]] || usage; out=$2; shift ;;
     --severity) [[ $# -ge 2 && $2 =~ ^[A-Z,]+$ ]] || usage; severity=$2; shift ;;
+    --platform) [[ $# -ge 2 && $2 =~ ^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$ ]] || usage; platform=$2; shift ;;
     *) usage ;;
   esac
   shift
@@ -52,7 +55,7 @@ docker run --rm -v "$CACHE_VOLUME:/root/.cache/trivy" "$TRIVY_IMAGE" image "${co
 echo "Phase 2: scanning without network (reports in $out)"
 for image in "$@"; do
   name=$(tr -c 'A-Za-z0-9._-' '_' <<< "$image" | sed 's/_*$//')
-  docker save -o "$work/$name.tar" "$image"
+  docker save ${platform:+--platform "$platform"} -o "$work/$name.tar" "$image"
   chmod 644 "$work/$name.tar"   # readable by the scanner's user inside the container
   # The report goes to stdout and is written here, so it is created by this user with mode 600.
   docker run --rm --network none \
