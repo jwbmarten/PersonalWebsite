@@ -23,6 +23,7 @@ import com.jake.api.gamestats.Stats;
 import com.jake.api.model.games.GameChannel;
 import com.jake.api.repo.games.GameChannelRepository;
 import com.jake.api.repo.games.GameFailureRepository;
+import com.jake.api.repo.games.GamePlayerRepository;
 import com.jake.api.repo.games.GameStatsRepository;
 
 /**
@@ -41,17 +42,19 @@ public class InternalStatsController {
     private final GameStatsRepository statsRepository;
     private final GameChannelRepository channels;
     private final GameFailureRepository failures;
+    private final GamePlayerRepository players;
     private final Clock clock;
     private final StrictJson json;
 
     public InternalStatsController(RecapService recaps, GameStatsService stats, GameStatsRepository statsRepository,
-                                   GameChannelRepository channels, GameFailureRepository failures, Clock clock,
+                                   GameChannelRepository channels, GameFailureRepository failures, GamePlayerRepository players, Clock clock,
                                    ObjectMapper objectMapper) {
         this.recaps = recaps;
         this.stats = stats;
         this.statsRepository = statsRepository;
         this.channels = channels;
         this.failures = failures;
+        this.players = players;
         this.clock = clock;
         this.json = new StrictJson(objectMapper);
     }
@@ -132,7 +135,8 @@ public class InternalStatsController {
                 channel.windowStart(), channel.windowEnd(), summary.messages(), summary.activeResults(),
                 summary.needsReview(), openFailures, summary.countedByGame(),
                 summary.countedByPuzzle().stream().map(k -> new RecapApi.KeyCount(k.game(), k.key(), k.count())).toList(),
-                summary.countedByPlayer().stream().map(k -> new RecapApi.KeyCount(k.game(), k.key(), k.count())).toList());
+                summary.countedByPlayer().stream().map(k -> new RecapApi.KeyCount(k.game(), k.key(), k.count())).toList(),
+                players.findErasedDiscordUserIds().stream().map(String::valueOf).toList());
     }
 
     private <T> T read(byte[] body, Class<T> type) {

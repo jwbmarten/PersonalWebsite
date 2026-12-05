@@ -54,7 +54,16 @@ public final class AdminApi {
     }
 
     public record Player(String discordUserId, boolean isPublic, String publicName, String publicSlug,
-                         Instant consentUpdatedAt) {
+                         Instant consentUpdatedAt, Instant erasedAt) {
+    }
+
+    /** {@code confirm} must repeat the Discord user ID, so a mistyped path erases nothing. */
+    public record PlayerErasure(String confirm) {
+    }
+
+    /** What an erasure removed; {@code alreadyErased} means this call removed nothing new. */
+    public record Erasure(String discordUserId, boolean alreadyErased, int messages, int results, int failures,
+                          Instant erasedAt) {
     }
 
     public record Players(List<Player> players) {

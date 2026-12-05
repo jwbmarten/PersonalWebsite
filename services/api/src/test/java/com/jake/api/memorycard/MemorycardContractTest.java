@@ -131,6 +131,45 @@ class MemorycardContractTest extends MemorycardDatabaseTest {
         assertSameFields(examples.get("done"), postJson(path + "/claim", claimBody));
     }
 
+    /**
+     * The erasure endpoint answers exactly the documented documents of {@code player-erasure.json},
+     * which Memorycard's client tests parse; only the erasure time differs per run.
+     */
+    @Test
+    void playerErasureAnswersTheDocumentedDocuments() throws Exception {
+        registerAndIngest();
+        JsonNode examples = mapper.readTree(fixture("player-erasure.json"));
+        String id = examples.get("discordUserId").asText();
+        String path = "/internal/memorycard/players/" + id;
+        JsonNode first = postJson(path + "/erase", examples.get("request").toString());
+        assertEqualsIgnoringErasedAt(examples.get("response"), first);
+        assertEqualsIgnoringErasedAt(examples.get("again"), postJson(path + "/erase", examples.get("request").toString()));
+        JsonNode players = mapper.readTree(mvc.perform(MockMvcRequestBuilders.get("/internal/memorycard/players")
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode erased = null;
+        for (JsonNode player : players.get("players")) {
+            if (player.get("discordUserId").asText().equals(id)) {
+                erased = player;
+            }
+        }
+        assertEqualsIgnoringErasedAt(examples.get("player"), erased);
+        assertThat(erased.get("erasedAt").asText()).isEqualTo(first.get("erasedAt").asText());
+        String refused = mvc.perform(MockMvcRequestBuilders.put(path).header("Authorization", "Bearer " + TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"isPublic\":true,\"publicName\":\"Synthetic\",\"publicSlug\":\"synthetic\"}"))
+                .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
+        org.skyscreamer.jsonassert.JSONAssert.assertEquals(examples.get("refused").toString(), refused, true);
+    }
+
+    private static void assertEqualsIgnoringErasedAt(JsonNode example, JsonNode actual) throws Exception {
+        assertThat(actual).as("actual").isNotNull();
+        assertThat(actual.get("erasedAt").asText()).matches("\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z");
+        org.skyscreamer.jsonassert.JSONAssert.assertEquals(example.toString(), actual.toString(),
+                new org.skyscreamer.jsonassert.comparator.CustomComparator(org.skyscreamer.jsonassert.JSONCompareMode.STRICT,
+                        new org.skyscreamer.jsonassert.Customization("erasedAt", (a, b) -> true)));
+    }
+
     private JsonNode postJson(String path, String body) throws Exception {
         return mapper.readTree(mvc.perform(MockMvcRequestBuilders.post(path).header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON).content(body))

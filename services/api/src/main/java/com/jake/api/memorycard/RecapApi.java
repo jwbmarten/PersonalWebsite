@@ -73,12 +73,14 @@ public final class RecapApi {
     /**
      * Counted results of one channel's messages, latest wins within the channel, all players.
      * {@code countedByPlayer} keys are Discord user IDs: Memorycard keeps them in its private
-     * report and never prints them.
+     * report and never prints them. {@code erasedPlayers} lists the Discord user IDs of every
+     * erased player (V6), whose messages the server refuses, so {@code import verify} can leave
+     * them out of the dry run's counts.
      */
     public record ChannelSummary(String channelId, String role, Instant windowStart, Instant windowEnd,
                                  long messages, long activeResults, long needsReview, long openFailures,
                                  Map<String, Long> countedByGame, List<KeyCount> countedByPuzzle,
-                                 List<KeyCount> countedByPlayer) {
+                                 List<KeyCount> countedByPlayer, List<String> erasedPlayers) {
     }
 
     public record KeyCount(String game, String key, long count) {

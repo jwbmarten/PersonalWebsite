@@ -1,0 +1,34 @@
+{
+  "discordUserId": "1002",
+  "request": {
+    "confirm": "1002"
+  },
+  "response": {
+    "discordUserId": "1002",
+    "alreadyErased": false,
+    "messages": 2,
+    "results": 2,
+    "failures": 0,
+    "erasedAt": "2026-11-29T13:00:00.123456Z"
+  },
+  "again": {
+    "discordUserId": "1002",
+    "alreadyErased": true,
+    "messages": 0,
+    "results": 0,
+    "failures": 0,
+    "erasedAt": "2026-11-29T13:00:00.123456Z"
+  },
+  "player": {
+    "discordUserId": "1002",
+    "isPublic": false,
+    "publicName": null,
+    "publicSlug": null,
+    "consentUpdatedAt": null,
+    "erasedAt": "2026-11-29T13:00:00.123456Z"
+  },
+  "refused": {
+    "error": "player_erased",
+    "message": "This player was erased; their identity cannot be changed or republished."
+  }
+}

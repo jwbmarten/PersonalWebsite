@@ -20,8 +20,9 @@ import com.jake.api.TestcontainersConfiguration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Upgrading keeps existing data: V3 (production today) to V4 keeps the website's data, and V4
- * with games data (the local development database today) to V5 keeps every games row. Uses its
+ * Upgrading keeps existing data: V3 (production today) to V4 keeps the website's data, V4 with
+ * games data to V5 keeps every games row, and V5 with games data (the local development database
+ * before Milestone 4) to V6 keeps every row and erases nobody. Uses its
  * own disposable containers and the Flyway API directly, with no Spring context, so it can stop
  * at an earlier version first.
  */
@@ -102,13 +103,57 @@ class GamesMigrationUpgradeTest {
                                 '{"grid":["🟩🟨⬜⬜⬜","🟩🟩🟨⬜⬜","🟩🟩🟩🟩🟩"]}', 'tradle/1')""", playerId);
                 Map<String, List<Map<String, Object>>> before = gamesData(jdbc);
 
-                MigrateResult toV5 = flyway(postgres, "latest").migrate();
+                MigrateResult toV5 = flyway(postgres, "5").migrate();
                 assertThat(toV5.initialSchemaVersion).isEqualTo("4");
                 assertThat(toV5.targetSchemaVersion).isEqualTo("5");
                 assertThat(toV5.migrationsExecuted).isEqualTo(1);
 
                 assertThat(gamesData(jdbc)).isEqualTo(before);
                 assertThat(count(jdbc, "game_recaps")).isZero();
+                assertThat(jdbc.queryForObject("SELECT count(*) FROM counted_game_results", Integer.class)).isEqualTo(1);
+            }
+        }
+    }
+
+    @Test
+    void upgradesAV5DatabaseWithGamesDataToV6WithoutErasingAnyone() throws SQLException {
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(TestcontainersConfiguration.POSTGRES_IMAGE)) {
+            postgres.start();
+            assertThat(flyway(postgres, "5").migrate().targetSchemaVersion).isEqualTo("5");
+
+            try (Connection connection = DriverManager.getConnection(
+                    postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
+                JdbcTemplate jdbc = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
+
+                // Synthetic games data: a public and a hidden player, a message and a result.
+                jdbc.update("INSERT INTO game_channels (discord_channel_id, role) VALUES (11, 'scores')");
+                jdbc.update("""
+                        INSERT INTO game_players (discord_user_id, is_public, public_name, public_slug, consent_updated_at)
+                        VALUES (101, true, 'Synthetic', 'synthetic', ?)""", VISIT_AT);
+                jdbc.update("INSERT INTO game_players (discord_user_id) VALUES (102)");
+                Long playerId = jdbc.queryForObject("SELECT id FROM game_players WHERE discord_user_id = 101", Long.class);
+                jdbc.update("""
+                        INSERT INTO game_messages (discord_message_id, discord_channel_id, player_id, posted_at,
+                                                   parse_issues, parser_set_version)
+                        VALUES (1001, 11, ?, ?, '[]', '0.2.0')""", playerId, VISIT_AT);
+                jdbc.update("""
+                        INSERT INTO game_results (discord_message_id, player_id, game, puzzle_kind, puzzle_key,
+                                                  puzzle_number, position, solved, attempts, max_attempts,
+                                                  details, parser_version)
+                        VALUES (1001, ?, 'tradle', 'number', '1700', 1700, 0, true, 3, 6,
+                                '{"grid":["🟩🟨⬜⬜⬜","🟩🟩🟨⬜⬜","🟩🟩🟩🟩🟩"]}', 'tradle/1')""", playerId);
+                Map<String, List<Map<String, Object>>> before = gamesData(jdbc);
+
+                MigrateResult toV6 = flyway(postgres, "latest").migrate();
+                assertThat(toV6.initialSchemaVersion).isEqualTo("5");
+                assertThat(toV6.targetSchemaVersion).isEqualTo("6");
+                assertThat(toV6.migrationsExecuted).isEqualTo(1);
+
+                // Every row is unchanged apart from the new, empty column.
+                Map<String, List<Map<String, Object>>> after = gamesData(jdbc);
+                assertThat(after.get("game_players")).allSatisfy(row -> assertThat(row.get("erased_at")).isNull());
+                after.get("game_players").forEach(row -> row.remove("erased_at"));
+                assertThat(after).isEqualTo(before);
                 assertThat(jdbc.queryForObject("SELECT count(*) FROM counted_game_results", Integer.class)).isEqualTo(1);
             }
         }

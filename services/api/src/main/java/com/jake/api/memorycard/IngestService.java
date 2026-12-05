@@ -59,6 +59,13 @@ import com.jake.api.repo.games.GameResultRepository;
  * that commits first makes the ingestion answer {@code deleted}; an ingestion that commits first
  * reported the state it committed, and the deletion then supersedes it.
  *
+ * <p><b>Erased authors (V6).</b> Before it locks the message row, ingestion reads the author's
+ * player row {@code FOR SHARE} ({@link GamePlayerRepository#findForIngest}); the owner's erasure
+ * locks that row {@code FOR UPDATE} first. A message by an erased author is answered
+ * {@code ignored} and nothing is stored, whether it is new, an edit, a replay, a reprocess or a
+ * forced import. A new author is checked again after {@code findOrCreate}, which waits for a
+ * concurrent erasure that is inserting the same user's row.
+ *
  * <p><b>Precision (D27).</b> Incoming instants are truncated to microseconds, PostgreSQL's
  * precision, before they are compared or stored, so the stale guard compares like with like.
  * {@code now()} is never used for precedence.
@@ -213,7 +220,15 @@ public class IngestService {
         boolean react = channel.reactionsSince() != null && !message.postedAt().isBefore(channel.reactionsSince());
         Instant revision = message.editedAt() != null ? message.editedAt() : message.postedAt();
 
+        // The author's row before any message row (lock order: message advisory lock, player, message).
+        Optional<GamePlayer> knownAuthor = players.findForIngest(message.authorId());
+        boolean authorErased = knownAuthor.isPresent() && knownAuthor.get().erasedAt() != null;
+
         Optional<GameMessage> stored = messages.findByIdForUpdate(messageId);
+        if (stored.isEmpty() && authorErased) {
+            failures.resolve(messageId); // nothing will ever be stored for this author
+            return outcome(messageId, "ignored", GameSets.EMPTY, List.of(), revision, react);
+        }
         if (stored.isPresent()) {
             GameMessage current = stored.get();
             Optional<GamePlayer> author = players.findByDiscordUserId(message.authorId());
@@ -262,6 +277,11 @@ public class IngestService {
         boolean changed;
         if (created) {
             playerId = players.findOrCreate(message.authorId()).id();
+            if (knownAuthor.isEmpty() && players.findForIngest(message.authorId()).map(GamePlayer::erasedAt).isPresent()) {
+                // A concurrent erasure created the author's row as erased; findOrCreate waited for it.
+                failures.resolve(messageId);
+                return outcome(messageId, "ignored", GameSets.EMPTY, List.of(), revision, react);
+            }
             messages.insertIfAbsent(new NewGameMessage(messageId, message.channelId(), playerId, message.postedAt(),
                     message.editedAt(), storedIssues, parserSetVersion));
             before = List.of();

@@ -77,6 +77,11 @@ public class AdminController {
         return admin.updatePlayer(InternalIds.parse(discordUserId), read(body, AdminApi.PlayerUpdate.class));
     }
 
+    @PostMapping(path = "/players/{discordUserId}/erase", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public AdminApi.Erasure erase(@PathVariable String discordUserId, @RequestBody byte[] body) {
+        return admin.erasePlayer(InternalIds.parse(discordUserId), read(body, AdminApi.PlayerErasure.class));
+    }
+
     @PostMapping(path = "/results/{resultId}/exclude", consumes = MediaType.APPLICATION_JSON_VALUE)
     public AdminApi.Result exclude(@PathVariable String resultId, @RequestBody byte[] body) {
         return admin.exclude(InternalIds.parse(resultId), read(body, AdminApi.Exclusion.class).reason());

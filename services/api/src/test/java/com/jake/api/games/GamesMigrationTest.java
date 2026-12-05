@@ -28,10 +28,10 @@ class GamesMigrationTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    void flywayAppliesV1ThroughV5() {
+    void flywayAppliesV1ThroughV6() {
         List<String> versions = jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class);
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE NOT success", Integer.class))
                 .isZero();
     }

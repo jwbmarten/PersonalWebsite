@@ -10,6 +10,8 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -46,6 +48,7 @@ public class AdminService {
     static final int MAX_REASON_LENGTH = 200;
 
     private static final Pattern SLUG = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
+    private static final Logger log = LoggerFactory.getLogger(AdminService.class);
 
     private final IngestService ingest;
     private final GameChannelRepository channels;
@@ -184,10 +187,30 @@ public class AdminService {
             throw InternalApiException.badRequest("public_requires_name_and_slug");
         }
         try {
-            return player(players.updateVisibility(discordUserId, request.isPublic(), name, slug));
+            return player(players.updateVisibility(discordUserId, request.isPublic(), name, slug)
+                    .orElseThrow(() -> InternalApiException.conflict("player_erased",
+                            "This player was erased; their identity cannot be changed or republished.")));
         } catch (DuplicateKeyException e) {
             throw InternalApiException.conflict("slug_taken", "Another player has this slug.");
         }
+    }
+
+    /**
+     * Personal-data erasure (V6, D65): deletes the player's messages, results and their failure
+     * records and keeps only the Discord user ID with {@code erased_at}, so ingestion refuses the
+     * author from then on. One READ COMMITTED transaction: it either happens completely or not at
+     * all. Idempotent. Logs the internal row ID and counts only.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public AdminApi.Erasure erasePlayer(long discordUserId, AdminApi.PlayerErasure request) {
+        if (request.confirm() == null || !request.confirm().equals(Long.toString(discordUserId))) {
+            throw InternalApiException.badRequest("erasure_not_confirmed");
+        }
+        GamePlayerRepository.Erasure erased = players.erase(discordUserId);
+        log.info("memorycard player erased row={} alreadyErased={} messages={} results={} failures={}",
+                erased.playerId(), erased.alreadyErased(), erased.messages(), erased.results(), erased.failures());
+        return new AdminApi.Erasure(Long.toString(discordUserId), erased.alreadyErased(), erased.messages(),
+                erased.results(), erased.failures(), erased.erasedAt());
     }
 
     /** NFC, trimmed of every Unicode whitespace, 1–40 code points, no control or format characters. */
@@ -226,7 +249,7 @@ public class AdminService {
 
     private static AdminApi.Player player(GamePlayer player) {
         return new AdminApi.Player(Long.toString(player.discordUserId()), player.isPublic(), player.publicName(),
-                player.publicSlug(), player.consentUpdatedAt());
+                player.publicSlug(), player.consentUpdatedAt(), player.erasedAt());
     }
 
     // --- Messages and results ----------------------------------------------------------------
