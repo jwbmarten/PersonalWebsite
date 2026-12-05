@@ -25,6 +25,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
+          data-value={option.value}
           aria-label={option.title}
           title={option.title}
           onClick={() => onChange(option.value)}

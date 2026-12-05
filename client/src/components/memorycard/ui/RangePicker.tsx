@@ -38,7 +38,7 @@ export function RangePicker({ state, today, onPreset, onCustom, large }: Props):
   return (
     <div className="flex flex-col gap-2">
       <SegmentedControl
-        className={large ? "mc-seg--large" : ""}
+        className={`mc-seg--period${large ? " mc-seg--large" : ""}`}
         label="Period"
         options={KINDS}
         value={custom ? "custom" : state.kind}

@@ -260,19 +260,22 @@ export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game:
   const unit = game === "tradle" ? "guesses" : "avg";
   return (
     <div className="flex flex-col gap-2">
-      <table className="mc-table mc-table--compact">
+      <table className="mc-table mc-rows">
         <caption className="mc-sr-only">Top {GAMES[game].name} players by average</caption>
         <tbody>
           {ranked.slice(0, 5).map((entry) => (
-            <tr key={entry.player.slug}>
-              <td className="mc-num w-6 text-sm font-semibold opacity-70">{entry.rank}</td>
+            <tr key={entry.player.slug} className={entry.rank === 1 ? "mc-rows__first" : undefined}>
+              <td className="mc-rows__rank">
+                <RankMark rank={entry.rank} />
+                {entry.rank === 1 && <span className="mc-sr-only">, first place</span>}
+              </td>
               <th scope="row" className="text-[1.02rem]">
                 <Link className="mc-link" to={routes.player(entry.player.slug, game)}>
                   {entry.player.name}
                 </Link>
               </th>
               <td className="mc-num">
-                <strong className="text-lg">{formatDecimal(entry.average)}</strong>{" "}
+                <strong className="mc-rows__figure">{formatDecimal(entry.average)}</strong>{" "}
                 <span className="inline-block w-12 text-left text-xs opacity-65">{unit}</span>
               </td>
             </tr>
@@ -296,7 +299,7 @@ export function StreakList({ board, game }: { board: Leaderboard; game: GameSlug
   const entries = sortEntries(board.players, "streak", "desc").filter((e) => (e.streak.current ?? 0) > 0);
   if (entries.length === 0) return <p className="m-0 text-sm">No current streaks. Play today or yesterday to start one.</p>;
   return (
-    <table className="mc-table mc-table--compact">
+    <table className="mc-table mc-rows">
       <caption className="mc-sr-only">Current {GAMES[game].name} streaks, as of today</caption>
       <thead>
         <tr>
@@ -315,7 +318,7 @@ export function StreakList({ board, game }: { board: Leaderboard; game: GameSlug
               </Link>
             </th>
             <td className="mc-num">
-              <span className="inline-flex items-center gap-1 text-lg font-bold">
+              <span className="mc-rows__figure inline-flex items-center gap-1">
                 {(entry.streak.current ?? 0) >= 7 && <FlameIcon className="h-4 w-4 text-[var(--color-vermilion-400)]" />}
                 {formatInteger(entry.streak.current)} d
               </span>

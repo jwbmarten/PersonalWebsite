@@ -9,7 +9,8 @@
  *      variable even when no utility uses it, because the chart and tier tokens refer to them.
  *   2. Semantic tokens: --surface-*, --ink-*, --rule-*, --accent-*, defined per theme and
  *      (dark panels are two-tone: --surface-panel-head for title banners, --surface-panel for
- *      bodies, --surface-panel-raised for table heads inside them)
+ *      bodies, --surface-panel-raised for table heads inside them, --surface-elevated for a
+ *      lighter slate surface set on them)
  *      exposed to Tailwind with @theme inline (bg-surface-page, text-ink, …), so a utility
  *      resolves on the element that carries data-theme.
  */
@@ -60,6 +61,7 @@
   --surface-panel-head: var(--color-ink-950);
   --surface-panel: var(--color-slate-800);
   --surface-panel-raised: var(--color-slate-900);
+  --surface-elevated: #2c4659; /* a lighter slate surface set on a dark panel */
   --ink: var(--color-charcoal-900);
   --ink-muted: #5d554b;
   --ink-on-panel: var(--color-cream-100);
@@ -74,26 +76,29 @@
   --highlight: #fff3a6;
 }
 
+/* Night: a coordinated set of dark blue and slate surfaces, each a step apart (page, panel head,
+   panel body, alternate row, elevated), with warm cream text and cool grey secondary text. */
 [data-theme="night"] {
   color-scheme: dark;
-  --surface-page: var(--color-night-950);
-  --surface-raised: var(--color-night-900);
-  --surface-sunken: var(--color-night-800);
-  --surface-panel-head: #090c12;
-  --surface-panel: var(--color-slate-800);
-  --surface-panel-raised: var(--color-slate-900);
-  --ink: var(--color-cream-100);
-  --ink-muted: #aba392;
-  --ink-on-panel: var(--color-cream-100);
-  --ink-on-panel-muted: #aba392;
+  --surface-page: #10151f;
+  --surface-raised: #1c303e;
+  --surface-sunken: #263d4b;
+  --surface-elevated: #304653;
+  --surface-panel-head: #090d12;
+  --surface-panel: #1c303e;
+  --surface-panel-raised: #14222d;
+  --ink: #f5ecd8;
+  --ink-muted: #b8c6cf;
+  --ink-on-panel: #f5ecd8;
+  --ink-on-panel-muted: #b8c6cf;
   --rule: var(--color-sun-400);
-  --rule-soft: rgb(245 233 206 / 0.14);
+  --rule-soft: rgb(245 236 216 / 0.16);
   --rule-panel: var(--color-sun-400);
   --accent: var(--color-sun-400);
   --accent-strong: var(--color-sun-400);
   --ink-on-accent: var(--color-charcoal-900);
   --shadow: #000;
-  --highlight: #3d3a1f;
+  --highlight: #574a17;
 }
 
 @theme inline {

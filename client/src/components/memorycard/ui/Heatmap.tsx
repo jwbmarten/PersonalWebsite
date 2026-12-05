@@ -16,6 +16,9 @@ interface HeatmapProps {
   decimals?: boolean;
   playerLink?: (slug: string) => string;
   footer?: ReactNode;
+  /** The Overview's day heatmaps: rounded row strips, centred names and totals, the winner's
+      total in yellow (styles under .mc-heat--day). */
+  day?: boolean;
 }
 
 /**
@@ -23,10 +26,10 @@ interface HeatmapProps {
  * It is a real table with every value or symbol printed, and each symbol's tier is spelled out
  * for screen readers, so colour is never the only carrier of the information.
  */
-export function Heatmap({ caption, columns, rows, totalLabel, decimals, playerLink }: HeatmapProps): JSX.Element {
+export function Heatmap({ caption, columns, rows, totalLabel, decimals, playerLink, day }: HeatmapProps): JSX.Element {
   return (
     <div className="mc-table-wrap">
-      <table className="mc-table mc-table--compact mc-heat">
+      <table className={`mc-table mc-table--compact mc-heat${day ? " mc-heat--day" : ""}`}>
         <caption className="mc-sr-only">{caption}</caption>
         <thead>
           <tr>
@@ -85,7 +88,11 @@ export function Heatmap({ caption, columns, rows, totalLabel, decimals, playerLi
                   )}
                 </td>
               ))}
-              {totalLabel && <td className="mc-num font-bold">{row.total ?? "–"}</td>}
+              {totalLabel && (
+                <td className={`mc-num font-bold mc-heat__total${row.highlight ? " mc-heat__total--win" : ""}`}>
+                  {row.total ?? "–"}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

@@ -11,9 +11,9 @@ export interface StripStat {
 }
 
 /**
- * A row of headline statistics under a chart: a divider above, then evenly spaced figures, each
- * with a coloured icon, a slanted heading tag, a large value and an accent underline, separated
- * by vertical rules. Reusable on any dark panel.
+ * A row of headline statistics under a chart: one lighter slate surface with evenly spaced
+ * figures, each with a coloured icon, a slanted heading tag, a large value and an accent
+ * underline, separated by vertical rules. Reusable on any dark panel.
  */
 export function StatStrip({ stats }: { stats: StripStat[] }): JSX.Element {
   return (

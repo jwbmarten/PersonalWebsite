@@ -285,8 +285,12 @@ export function DailyScoreboard({ daily }: { daily: Daily }): JSX.Element {
           </tr>
           <tr className="mc-group">
             <th scope="row" className="mc-sticky mc-group__head">
-              <span className="mc-display block">Group</span>
-              <span className="mc-group__head-sub">Summary</span>
+              <span className="mc-group__label">
+                <UsersIcon className="mc-group__icon" />
+                <span className="mc-display">
+                  <span className="mc-group__word">Group</span> <span className="mc-group__word">stats</span>
+                </span>
+              </span>
             </th>
             {GAME_SLUGS.map((game) => (
               <GroupCard key={game} game={game} board={boards[game]} />

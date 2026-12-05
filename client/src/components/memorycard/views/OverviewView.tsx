@@ -153,7 +153,7 @@ export function OverviewView(): JSX.Element {
             {() =>
               mapTapBoard ? (
                 <Heatmap caption={`MapTap round scores on ${formatShortDate(date)}`}
-                  columns={["R1", "R2", "R3", "R4", "R5"]} rows={mapTapDayHeatmap(mapTapBoard)} totalLabel="Score"
+                  columns={["R1", "R2", "R3", "R4", "R5"]} rows={mapTapDayHeatmap(mapTapBoard)} totalLabel="Score" day
                   playerLink={(slug) => routes.player(slug, "maptap")} />
               ) : (
                 <div className="px-4">
@@ -170,7 +170,7 @@ export function OverviewView(): JSX.Element {
               {() =>
                 geoRows.length > 0 ? (
                   <Heatmap caption={`GeoHistory round results on ${formatShortDate(date)}: each round's symbol and tier`}
-                    columns={["R1", "R2", "R3", "R4", "R5"]} rows={geoRows} totalLabel="Score"
+                    columns={["R1", "R2", "R3", "R4", "R5"]} rows={geoRows} totalLabel="Score" day
                     playerLink={(slug) => routes.player(slug, "geohistory")} />
                 ) : (
                   <div className="px-4">
@@ -192,7 +192,7 @@ export function OverviewView(): JSX.Element {
           actions={
             <>
               <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} value={performanceGame} onChange={setPerformanceGame} />
-              <SegmentedControl label="Period" options={WINDOW_OPTIONS} value={`${windowDays}`}
+              <SegmentedControl label="Period" options={WINDOW_OPTIONS} value={`${windowDays}`} className="mc-seg--period"
                 onChange={(v) => setChosenWindow(Number(v) as PerformanceWindow)} />
             </>
           }
@@ -204,7 +204,7 @@ export function OverviewView(): JSX.Element {
           actions={
             <>
               <SegmentedControl label="Game" options={gameOptions(snapshotGame)} className="mc-seg--games" value={snapshotGame} onChange={setSnapshotGame} />
-              <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} />
+              <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} className="mc-seg--period" />
             </>
           }>
           <Query query={snapshot} rows={5} isEmpty={(b) => b.players.length === 0}
