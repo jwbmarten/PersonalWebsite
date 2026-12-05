@@ -140,7 +140,7 @@ export function OverviewView(): JSX.Element {
           second, so each pair is as tall as its taller panel; the breakdowns and performance
           span both columns below. */}
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)]">
-        <Panel title="Scoreboard" tone="light" flush id="mc-scoreboard" period={dayPeriod}
+        <Panel title={isToday ? "Today's Scores" : `${formatShortDate(date)} Scores`} tone="light" flush id="mc-scoreboard" period={dayPeriod}
           className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-1">
           <Query query={daily} rows={5} isEmpty={(d) => d.boards.length === 0}
             empty={<span className="block px-4">{waiting()}</span>}>
