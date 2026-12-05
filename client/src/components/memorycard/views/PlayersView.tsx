@@ -108,7 +108,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
 
   const known = directory?.players.find((p) => p.player.slug === slug);
   const name = known?.player.name ?? (history.status === "success" ? history.data.player.name : undefined);
-  // Days before anyone's first public result are "no data" on the calendars, not missed days.
+  // Days before anyone's earliest public result are unknown on the calendars, not missed days.
   const collectedFrom = directory ? collectionStart(directory, game) : undefined;
   const lastYear = `Last 365 days · ${formatRange(span.from, span.to)}`;
 

@@ -156,8 +156,8 @@ const LEVEL_TEXT = ["failed", "low", "fair", "good", "excellent"];
 
 function cellTitle(cell: CalendarCell, game: GameSlug): string {
   if (cell.outside) return "";
-  if (cell.uncollected) return `${formatShortDate(cell.date)}: before records began`;
-  if (!cell.point) return `${formatShortDate(cell.date)}: not played`;
+  if (cell.uncollected) return `${formatShortDate(cell.date)}: before the earliest public result`;
+  if (!cell.point) return `${formatShortDate(cell.date)}: no result`;
   const p = cell.point;
   return `${formatShortDate(cell.date)}: ${formatResult(p)}${game === "tradle" ? "" : " points"}${p.winner ? ", won" : ""}`;
 }
@@ -168,8 +168,10 @@ const WEEKDAY_LABELS: Array<[row: number, label: string]> = [[1, "Mon"], [3, "We
 /**
  * GitHub-style calendars from a player's history: participation (played or not) and performance
  * (a level from the game's own scale), with month and weekday labels. Days outside the window
- * are blank and days before the known collection period (`collectedFrom`, the first public
- * result of anyone) are hatched as "no data", never "missed". On narrow screens the calendar
+ * are blank. Days before `collectedFrom` (the earliest public result of anyone for the game:
+ * the only coverage known, not a confirmed start of collection) are hatched, never "missed";
+ * later days without a result say "no result", not that the player missed it. On narrow
+ * screens the calendar
  * scrolls sideways, opening on the most recent weeks, with the weekday labels pinned.
  */
 export function PlayerCalendar({ history, game, from, to, kind, collectedFrom }: {
@@ -190,7 +192,7 @@ export function PlayerCalendar({ history, game, from, to, kind, collectedFrom }:
     const el = scroller.current;
     if (el) el.scrollLeft = el.scrollWidth;
   }, [weeks.length]);
-  const records = collectedFrom && collectedFrom > from ? ` Records begin ${formatMediumDate(collectedFrom)}.` : "";
+  const records = collectedFrom && collectedFrom > from ? ` The earliest public ${GAMES[game].name} result is from ${formatMediumDate(collectedFrom)}.` : "";
   return (
     <div className="flex flex-col gap-2">
       <div className="mc-table-wrap pb-1" ref={scroller}>
@@ -224,8 +226,8 @@ export function PlayerCalendar({ history, game, from, to, kind, collectedFrom }:
         {kind === "participation" ? (
           <>
             <span><span className="mc-swatch mr-1" style={{ background: "var(--mc-maptap-line)" }} />Played</span>
-            <span><span className="mc-swatch mr-1" style={{ background: "rgb(245 233 206 / 0.08)" }} />Not played</span>
-            {hasUncollected && <span><span className="mc-swatch mc-swatch--nodata mr-1" />No data yet</span>}
+            <span><span className="mc-swatch mr-1" style={{ background: "rgb(245 233 206 / 0.08)" }} />No result</span>
+            {hasUncollected && <span><span className="mc-swatch mc-swatch--nodata mr-1" />Before earliest result</span>}
             <span>{plural(played, "day")} played</span>
           </>
         ) : (
@@ -238,7 +240,7 @@ export function PlayerCalendar({ history, game, from, to, kind, collectedFrom }:
               </span>
             ))}
             <span><span className="mc-swatch mr-1" style={{ outline: "2px solid var(--color-sun-300)", outlineOffset: "-2px" }} />Won</span>
-            {hasUncollected && <span><span className="mc-swatch mc-swatch--nodata mr-1" />No data yet</span>}
+            {hasUncollected && <span><span className="mc-swatch mc-swatch--nodata mr-1" />Before earliest result</span>}
           </>
         )}
       </p>

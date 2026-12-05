@@ -369,7 +369,7 @@ export interface CalendarCell {
   date: string;
   /** Outside the requested window: drawn empty, never as a missed day. */
   outside: boolean;
-  /** In the window but before the known collection period: no data, not a missed day. */
+  /** In the window but before the earliest public result: unknown, not a missed day. */
   uncollected: boolean;
   point?: HistoryPoint;
 }
@@ -414,8 +414,9 @@ export function calendarMonths(weeks: CalendarCell[][], minGap = 3): Array<{ wee
 }
 
 /**
- * The start of the known collection period for a game: the earliest first result of any public
- * player in the directory. Undefined when nobody has played it (nothing is assumed).
+ * The earliest public result for a game: the earliest first result of any public player in the
+ * directory. It bounds what is known, not when collection began (earlier results may exist
+ * unrecorded or hidden). Undefined when nobody has played it (nothing is assumed).
  */
 export function collectionStart(directory: PlayerDirectory, game: string): string | undefined {
   let first: string | undefined;
