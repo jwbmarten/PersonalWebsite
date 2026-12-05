@@ -135,9 +135,10 @@
     --mc-seltab-bg-hover: rgb(245 233 206 / 0.18);
     /* A soft lift under panels and bars, added to their hard offset shadow (night only). */
     --mc-elev: drop-shadow(0 0 0 transparent);
-    /* Overview panel families (D77): frames are quiet in both themes; yellow is kept for
-       titles, selected states and highlights. */
-    --mc-frame-daily: var(--color-charcoal-900);
+    /* Panel frames are quiet in both themes (D77, D78): near-black in paper, slate at night;
+       yellow is kept for titles, selected states and highlights. The Overview's historical
+       panels use the more subdued of the two. */
+    --mc-frame: var(--color-charcoal-900);
     --mc-frame-history: var(--color-charcoal-900);
     --mc-chart-label: var(--color-cream-100); /* value labels on chart bars */
 
@@ -186,7 +187,7 @@
     --mc-seltab-bg: #252d38;
     --mc-seltab-bg-hover: #36414f;
     --mc-elev: drop-shadow(0 10px 16px rgb(0 0 0 / 0.45));
-    --mc-frame-daily: #4b5d6b;
+    --mc-frame: #4b5d6b;
     --mc-frame-history: #2c3a46;
   }
 
@@ -281,12 +282,9 @@
   }
   .mc-panel__frame {
     --b: var(--mc-bevel);
-    background: var(--rule);
+    background: var(--mc-frame);
     padding: var(--mc-border);
     height: 100%;
-  }
-  .mc-panel--dark .mc-panel__frame {
-    background: var(--rule-panel);
   }
   .mc-panel__body {
     --b: calc(var(--mc-bevel) - 1px);
@@ -310,13 +308,12 @@
     flex-wrap: wrap;
     gap: 0.5rem 0.75rem;
     padding: 0.55rem var(--mc-pad) 0.5rem calc(var(--mc-pad) + 0.25rem);
-    border-bottom: var(--mc-border) solid var(--rule);
+    border-bottom: var(--mc-border) solid var(--mc-frame);
   }
-  /* Two-tone: every title banner is near-black (--surface-panel-head); dark bodies are
-     blue-charcoal (--surface-panel). */
+  /* Two-tone: title banners are near-black (--surface-panel-head), except a game's own panels
+     (below); dark bodies are blue-charcoal (--surface-panel). */
   .mc-panel--dark .mc-panel__header {
     background: var(--surface-panel-head);
-    border-bottom-color: var(--rule-panel);
   }
   .mc-panel--light .mc-panel__header {
     background: var(--surface-panel-head);
@@ -374,16 +371,10 @@
   /* Overview panel families (D77). Both keep the bevel, the hard shadow and the near-black title
      banner, so they read as one system; they differ in weight.
      Daily (the day's scoreboard, heatmaps and Tradle guesses: the main event): light-toned
-     bodies (cream in paper, the panel slate in night), the lighter of the two quiet frames, and
-     yellow titles.
+     bodies (cream in paper, the panel slate in night), the standard quiet frame, and yellow
+     titles (or the game's banner, D78).
      Historical (leaderboard, streaks, performance: secondary): dark bodies (a step darker than
      daily in night), the most subdued frame, and cream titles with only the icon in yellow. */
-  .mc-panel--daily .mc-panel__frame {
-    background: var(--mc-frame-daily);
-  }
-  .mc-panel--daily .mc-panel__header {
-    border-bottom-color: var(--mc-frame-daily);
-  }
   .mc-panel--history .mc-panel__frame {
     background: var(--mc-frame-history);
   }
@@ -395,6 +386,26 @@
   }
   .mc-panel--history .mc-panel__title svg {
     color: var(--accent);
+  }
+  /* A game's own panels (D78): the title banner in the game's colour, with its ink for the title
+     and icon (MapTap green with cream, GeoHistory gold with charcoal, Tradle red with cream). */
+  .mc-panel[data-game="maptap"] {
+    --mc-banner-bg: var(--mc-maptap);
+    --mc-banner-ink: var(--mc-maptap-ink);
+  }
+  .mc-panel[data-game="geohistory"] {
+    --mc-banner-bg: var(--mc-geohistory);
+    --mc-banner-ink: var(--mc-geohistory-ink);
+  }
+  .mc-panel[data-game="tradle"] {
+    --mc-banner-bg: var(--mc-tradle);
+    --mc-banner-ink: var(--mc-tradle-ink);
+  }
+  .mc-panel[data-game] .mc-panel__header {
+    background: var(--mc-banner-bg);
+  }
+  .mc-panel[data-game] .mc-panel__title {
+    color: var(--mc-banner-ink);
   }
   .mc-root[data-theme="night"] .mc-panel--history {
     --surface-panel: #14212b;
@@ -815,6 +826,39 @@
   .mc-seg--games button[aria-pressed="true"] svg {
     color: currentColor;
   }
+  /* The Overview's Performance selector: the same separate angular tabs with text labels,
+     inactive ones neutral dark with cream labels; All games selected in yellow, a game in its
+     colour. */
+  .mc-seg--perf {
+    gap: 3px;
+    border: 0;
+  }
+  .mc-seg--perf button {
+    background: var(--mc-seltab-bg);
+    color: var(--color-cream-100);
+  }
+  .mc-seg--perf button + button {
+    border-left: 0;
+  }
+  .mc-seg--perf button:hover {
+    background: var(--mc-seltab-bg-hover);
+  }
+  .mc-seg--perf button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--ink-on-accent);
+  }
+  .mc-seg--perf button[data-value="maptap"][aria-pressed="true"] {
+    background: var(--mc-maptap);
+    color: var(--mc-maptap-ink);
+  }
+  .mc-seg--perf button[data-value="geohistory"][aria-pressed="true"] {
+    background: var(--mc-geohistory);
+    color: var(--mc-geohistory-ink);
+  }
+  .mc-seg--perf button[data-value="tradle"][aria-pressed="true"] {
+    background: var(--mc-tradle);
+    color: var(--mc-tradle-ink);
+  }
   /* Timeframe buttons (7D / 30D / All, the period presets): filled slate grey with cream text,
      the chosen one yellow; no frame, so they stay quieter than the game navigation. */
   .mc-seg--period {
@@ -941,7 +985,7 @@
     white-space: normal;
     padding-top: 0.55rem;
     padding-bottom: 0.6rem;
-    border-bottom: var(--mc-border) solid var(--mc-frame-daily); /* the daily frame, not yellow */
+    border-bottom: var(--mc-border) solid var(--mc-frame); /* the panel frame, not yellow */
   }
   .mc-table thead tr.mc-group th.mc-sticky {
     background: var(--mc-group-bg);
@@ -2586,7 +2630,7 @@
     display: block;
     height: 100%;
     padding: var(--mc-border);
-    background: var(--rule-panel);
+    background: var(--mc-frame);
   }
   .mc-pcard__body {
     --b: calc(var(--mc-bevel) - 1px);
@@ -2603,7 +2647,7 @@
     gap: 0.75rem;
     padding: 0.75rem var(--mc-pad) 0.65rem calc(var(--mc-pad) + 0.25rem);
     background: var(--surface-panel-head);
-    border-bottom: var(--mc-border) solid var(--rule-panel);
+    border-bottom: var(--mc-border) solid var(--mc-frame);
   }
   .mc-pcard__name {
     min-width: 0;

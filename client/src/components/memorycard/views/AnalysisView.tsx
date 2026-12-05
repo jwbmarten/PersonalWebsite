@@ -80,7 +80,7 @@ export function AnalysisView(): JSX.Element {
           {game === "maptap" && (
             <>
               <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-                <Panel title="Players by round" icon={<GameIcon game="maptap" />} period={period} flush
+                <Panel title="Players by round" icon={<GameIcon game="maptap" />} game="maptap" period={period} flush
                   footer="Average round scores out of 100 (coloured on the Overview heatmap's fixed bands), perfect rounds (exactly 100) or weighted points lost, per player.">
                   <Query query={breakdown} rows={6} isEmpty={(b) => !b.maptap} empty={noResults}>
                     {(b) => <PlayersRoundsMatrix players={b.maptap!.players} />}
@@ -90,7 +90,7 @@ export function AnalysisView(): JSX.Element {
               </div>
               <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
                 <div className="min-w-0 xl:col-start-2 xl:row-start-1">
-                  <Panel title="Points lost by round" icon={<ChartIcon />} period={period}
+                  <Panel title="Points lost by round" icon={<ChartIcon />} game="maptap" period={period}
                     footer={`Weighted loss = (100 − round score) × the round's weight (×${MAPTAP_WEIGHTS.join(", ×")}), averaged over the period's results; the last two rounds count triple.`}>
                     <Query query={breakdown} rows={6} isEmpty={(b) => !b.maptap} empty={noResults}>
                       {(b) => (
@@ -109,7 +109,7 @@ export function AnalysisView(): JSX.Element {
           {game === "geohistory" && (
             <>
               <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-                <Panel title="Players by round" icon={<GameIcon game="geohistory" />} period={period} flush
+                <Panel title="Players by round" icon={<GameIcon game="geohistory" />} game="geohistory" period={period} flush
                   footer="Each player's results per round by tier, from the symbol shared for it. Hover or open the data table for exact shares and counts; shares don't include round scores, so none are shown.">
                   <Query query={breakdown} rows={6} isEmpty={(b) => !b.geohistory} empty={noResults}>
                     {(b) => <GeoPlayersRounds players={b.geohistory!.players} />}
@@ -119,7 +119,7 @@ export function AnalysisView(): JSX.Element {
               </div>
               <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
                 <div className="min-w-0 xl:col-start-2 xl:row-start-1">
-                  <Panel title="Round performance" icon={<ChartIcon />} period={period}
+                  <Panel title="Round performance" icon={<ChartIcon />} game="geohistory" period={period}
                     footer="Each round's results by tier, from the symbol shared for it. Shares don't include round scores, so none are shown.">
                     <Query query={breakdown} rows={6} isEmpty={(b) => !b.geohistory} empty={noResults}>
                       {(b) => <GeoRoundBars rounds={b.geohistory!.rounds} />}
@@ -133,13 +133,13 @@ export function AnalysisView(): JSX.Element {
           {game === "tradle" && (
             <>
               <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-                <Panel title="Guess distribution" icon={<GameIcon game="tradle" />} period={period}
+                <Panel title="Guess distribution" icon={<GameIcon game="tradle" />} game="tradle" period={period}
                   footer="Fewer guesses is better. X is a failure; a missed puzzle is not counted.">
                   <Query query={breakdown} rows={6} isEmpty={(b) => !b.attempts} empty={noResults}>
                     {(b) => <TradleDistribution attempts={b.attempts!} height={240} />}
                   </Query>
                 </Panel>
-                <Panel title="Guesses by player" icon={<UsersIcon />} period={period} flush
+                <Panel title="Guesses by player" icon={<UsersIcon />} game="tradle" period={period} flush
                   footer="Each public player's results by guesses, X for a failure; a missed puzzle is not counted. Hover a bar or open the data table for exact shares and counts.">
                   <Query query={leaderboard} rows={6} isEmpty={(l) => l.players.length === 0} empty={noResults}>
                     {(l) => <GuessesByPlayer entries={l.players} />}

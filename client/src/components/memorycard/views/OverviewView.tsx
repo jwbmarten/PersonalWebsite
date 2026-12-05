@@ -147,7 +147,7 @@ export function OverviewView(): JSX.Element {
             {(d) => <DailyScoreboard daily={d} />}
           </Query>
         </Panel>
-        <Panel title="MapTap round heatmap" icon={<PinIcon />} tone="light" period={dayPeriod} flush
+        <Panel title="MapTap round heatmap" icon={<PinIcon />} tone="light" game="maptap" period={dayPeriod} flush
           className="mc-panel--daily md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-2">
           <Query query={daily} rows={5}>
             {() =>
@@ -164,7 +164,7 @@ export function OverviewView(): JSX.Element {
           </Query>
         </Panel>
         <div className="grid min-w-0 gap-6 md:col-span-2 lg:grid-cols-2 xl:row-start-3">
-          <Panel title="GeoHistory round heatmap" icon={<GameIcon game="geohistory" />} tone="light" period={dayPeriod} flush
+          <Panel title="GeoHistory round heatmap" icon={<GameIcon game="geohistory" />} tone="light" game="geohistory" period={dayPeriod} flush
             className="mc-panel--daily"
             footer={geoRows.length > 0 ? <GeoSymbolKey rows={geoRows} /> : undefined}>
             <Query query={daily} rows={5}>
@@ -181,7 +181,7 @@ export function OverviewView(): JSX.Element {
               }
             </Query>
           </Panel>
-          <Panel title="Tradle guesses" icon={<GridIcon />} tone="light" period={dayPeriod} className="mc-panel--daily"
+          <Panel title="Tradle guesses" icon={<GridIcon />} tone="light" game="tradle" period={dayPeriod} className="mc-panel--daily"
             footer={tradle.status === "success" && tradle.data.results > 0 ? plural(tradle.data.results, "player") : undefined}>
             <Query query={tradle} rows={5} isEmpty={(b) => !b.attempts || b.results === 0}
               empty={waiting("Tradle")}>
@@ -192,7 +192,7 @@ export function OverviewView(): JSX.Element {
         <Panel title="Performance" icon={<ChartIcon />} period={windowPeriod} className="mc-panel--history md:col-span-2 xl:row-start-4"
           actions={
             <>
-              <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} value={performanceGame} onChange={setPerformanceGame} />
+              <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} className="mc-seg--perf" value={performanceGame} onChange={setPerformanceGame} />
               <SegmentedControl label="Period" options={WINDOW_OPTIONS} value={`${windowDays}`} className="mc-seg--period"
                 onChange={(v) => setChosenWindow(Number(v) as PerformanceWindow)} />
             </>

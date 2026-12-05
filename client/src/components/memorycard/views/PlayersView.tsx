@@ -148,7 +148,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
         <h3 className="mc-subhead mc-display" id="mc-summary-title">All-time summary</h3>
         <div className="grid gap-6 lg:grid-cols-3">
           {GAME_SLUGS.map((g) => (
-            <Panel key={g} title={GAMES[g].name} icon={<GameIcon game={g} />} headingLevel={3} period="All time">
+            <Panel key={g} title={GAMES[g].name} icon={<GameIcon game={g} />} game={g} headingLevel={3} period="All time">
               <Query query={boards[g]} rows={4}>
                 {(b) => <GameCard entry={b.players.find((p) => p.player.slug === slug)} game={g} available={b.available} />}
               </Query>
@@ -191,7 +191,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
           </Panel>
         </div>
 
-        <Panel title={game === "maptap" ? "MapTap round averages" : game === "geohistory" ? "GeoHistory round breakdown" : "Tradle guesses"}
+        <Panel game={game} title={game === "maptap" ? "MapTap round averages" : game === "geohistory" ? "GeoHistory round breakdown" : "Tradle guesses"}
           icon={<GameIcon game={game} />} period="All time"
           flush={game !== "tradle"}
           footer={ROUNDS_NOTES[game]}>

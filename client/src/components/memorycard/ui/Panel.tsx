@@ -1,10 +1,13 @@
 import type { JSX, ReactNode } from "react";
+import type { GameSlug } from "../../../lib/memorycard/types";
 
 interface PanelProps {
   title: ReactNode;
   icon?: ReactNode;
   /** Dark analytics panel (charcoal) or light table panel (paper). */
   tone?: "dark" | "light";
+  /** A game's own panel: its title banner takes the game's colour (D78). */
+  game?: GameSlug;
   actions?: ReactNode;
   /** The period the figures cover, as a quiet first line of the footer (the Overview's
    * convention, in place of a header tag). */
@@ -22,6 +25,7 @@ export function Panel({
   title,
   icon,
   tone = "dark",
+  game,
   actions,
   period,
   footer,
@@ -33,7 +37,7 @@ export function Panel({
 }: PanelProps): JSX.Element {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
-    <section className={`mc-panel mc-panel--${tone} ${className}`} aria-labelledby={id ? `${id}-title` : undefined}>
+    <section className={`mc-panel mc-panel--${tone} ${className}`} data-game={game} aria-labelledby={id ? `${id}-title` : undefined}>
       <div className="mc-panel__frame mc-bevel">
         <div className="mc-panel__body mc-bevel">
           <div className="mc-panel__header">

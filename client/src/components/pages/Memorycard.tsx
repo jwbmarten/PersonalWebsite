@@ -24,12 +24,20 @@ type Theme = "paper" | "night";
 // A site-neutral key: if the paper/night themes become site-wide, the choice carries over.
 const THEME_KEY = "theme";
 
-function storedTheme(): Theme {
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+/** The visitor's own choice, made with the toggle on an earlier visit, if any. */
+function savedTheme(): Theme | null {
   try {
-    return localStorage.getItem(THEME_KEY) === "night" ? "night" : "paper";
+    const value = localStorage.getItem(THEME_KEY);
+    return value === "night" || value === "paper" ? value : null;
   } catch {
-    return "paper";
+    return null;
   }
+}
+
+function systemTheme(): Theme {
+  return typeof window !== "undefined" && window.matchMedia?.(DARK_QUERY).matches ? "night" : "paper";
 }
 
 const TABS = [
@@ -41,13 +49,24 @@ const TABS = [
 
 export default function Memorycard(): JSX.Element {
   const [mode] = useState<PreviewMode>(() => previewMode());
-  const [theme, setTheme] = useState<Theme>(storedTheme);
+  // Without a saved choice the theme follows the device's light or dark setting, live (D78).
+  const [saved, setSaved] = useState<Theme | null>(savedTheme);
+  const [system, setSystem] = useState<Theme>(systemTheme);
+  const theme = saved ?? system;
   const [context, setContext] = useState<DashboardContext | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     document.title = "Memorycard · Jake Marten";
+  }, []);
+
+  useEffect(() => {
+    const query = window.matchMedia?.(DARK_QUERY);
+    if (!query) return;
+    const follow = () => setSystem(query.matches ? "night" : "paper");
+    query.addEventListener("change", follow);
+    return () => query.removeEventListener("change", follow);
   }, []);
 
   useEffect(() => {
@@ -91,17 +110,16 @@ export default function Memorycard(): JSX.Element {
     return () => controller.abort();
   }, [live, catalogTick, today, loadedToday]);
 
+  // A toggle is a manual choice: saved, and kept over the device setting on later visits.
   const toggleTheme = useCallback(() => {
-    setTheme((current) => {
-      const next = current === "paper" ? "night" : "paper";
-      try {
-        localStorage.setItem(THEME_KEY, next);
-      } catch {
-        // Private mode or storage disabled: the choice lasts for this visit only.
-      }
-      return next;
-    });
-  }, []);
+    const next = theme === "paper" ? "night" : "paper";
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch {
+      // Private mode or storage disabled: the choice lasts for this visit only.
+    }
+    setSaved(next);
+  }, [theme]);
 
   return (
     <div className="mc-root" data-theme={theme}>
