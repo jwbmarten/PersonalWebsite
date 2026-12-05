@@ -54,6 +54,8 @@ Each step is approved separately; stop at any failure and use section 8.
 6. **Token:** `bash scripts/env-set-secret.sh MEMORYCARD_INGEST_TOKEN .env <path to Memorycard's .env.prod>` (section 6), then `$C up -d --no-deps --no-build site_api`. Through Caddy and Cloudflare every internal path still answers Caddy's empty 404 (live block check); on the Docker network an unauthenticated request answers 401.
 7. **Frontend** (may wait for Checkpoint E): `bash scripts/deploy-frontend.sh --dry-run` (read-only SSH), then `--apply` with approval; check every page, `AnalyticsPing`, and the browser console.
 
+Log rotation (D73): every service's Compose definition bounds its log to 3 json-file files of 10 MB. A running container keeps the settings it was created with, so the limits apply only once each container is recreated: Caddy and `site_api` are recreated in steps 4–6; recreate `postgres` (a brief database restart; the data is in its volume) and `cloudflared` (after it is pinned, Checkpoint C; a brief tunnel interruption) in the same window with `$C up -d --no-deps --no-build <service>`. Check with `docker inspect -f '{{.HostConfig.LogConfig}}' <container>`. The Docker daemon's own configuration is not changed.
+
 Loopback-only Caddy (decision D67): if the tunnel reaches Caddy over the Docker network and nothing on the LAN uses the site port, set `CADDY_PORT=127.0.0.1:<port>` in the Pi's `.env` (validated: it publishes on loopback only) and recreate Caddy. `CADDY_PORT` must always be set: unset, the merged Compose files publish two ports.
 
 ## 5. Caddy rules

@@ -1,3 +1,11 @@
+# Bounded container logs (json-file, 3 files of 10 MB per container). This changes only these
+# containers, not the Docker daemon; running containers keep their old settings until recreated.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # Reverse proxy + static site
   caddy:
@@ -10,6 +18,7 @@ services:
     depends_on:
       - site_api                                      # Ensure site_api is started before caddy.
     restart: unless-stopped                           # Auto restart the container if it exits/crashes except when manually stopped.
+    logging: *default-logging
 
 
 
@@ -35,6 +44,7 @@ services:
     depends_on:
       - postgres
     restart: unless-stopped
+    logging: *default-logging
 
   postgres:
     image: postgres:15-alpine           # Uses prebuild image of the official Postgres 15 image, Alpine linux variant (small footprint)
@@ -45,6 +55,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     restart: unless-stopped
+    logging: *default-logging
 
 volumes:
   pgdata:

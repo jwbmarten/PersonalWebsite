@@ -28,6 +28,11 @@ services:
     depends_on:
       - caddy
     restart: unless-stopped
+    logging:                       # bounded like the other services (docker-compose.yml)
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   postgres:
     image: postgres:15-alpine
