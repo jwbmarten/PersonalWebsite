@@ -190,18 +190,19 @@
 
   /* --- The logo -------------------------------------------------------------------------------- */
 
-  /* Crops the artwork's transparent margins (opaque area 1374 × 738 of 1448 × 1086) without
-     distorting it: the image keeps its own aspect ratio and is only offset inside the frame. */
+  /* Crops the artwork's transparent margins without distorting it: the opaque area of every frame
+     of the intro and of the static logo lies within x 32–1407, y 180–920 (1375 × 740 of
+     1448 × 1086). The image keeps its own aspect ratio and is only offset inside the frame. */
   .mc-logo {
     position: relative;
-    aspect-ratio: 1374 / 738;
+    aspect-ratio: 1375 / 740;
     overflow: hidden;
   }
   .mc-logo img {
     position: absolute;
-    left: -2.33%;
-    top: -24.53%;
-    width: 105.39%;
+    left: -2.327%; /* 32 / 1375 */
+    top: -24.324%; /* 180 / 740 */
+    width: 105.309%; /* 1448 / 1375 */
     max-width: none;
     height: auto;
   }

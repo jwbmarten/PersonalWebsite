@@ -2,7 +2,7 @@ import { useEffect, useState, type JSX, type ReactNode } from "react";
 import logo from "../../assets/memorycard/memorycard-logo.png";
 import logoIntro from "../../assets/memorycard/memorycard-logo-intro.webp";
 
-// The logo's intro: the supplied animation (lossless animated WebP, 1.2 s, set to play once and
+// The logo's intro: the supplied animation (lossless animated WebP, 1.4 s, set to play once and
 // rest on its final coloured frame) plays each time Memorycard is opened: a load, a refresh, or a
 // return from another page of the site. The masthead stays mounted while the dashboard's views,
 // dates, filters and theme change, so those never replay it. Reduced motion, a failed download
