@@ -1,32 +1,10 @@
 import type { JSX, ReactNode } from "react";
 
-export type Scope = "day" | "period" | "alltime" | "today";
-
-const SCOPE_DEFAULT: Record<Scope, string> = {
-  day: "Daily",
-  period: "Selected period",
-  alltime: "All time",
-  today: "As of today",
-};
-
-/**
- * Says which period a panel's figures cover, so daily, selected-period and all-time figures
- * are never confused when they appear together.
- */
-export function ScopeTag({ scope, children }: { scope: Scope; children?: ReactNode }): JSX.Element {
-  return (
-    <span className={`mc-scope mc-scope--${scope}`}>
-      <span>{children ?? SCOPE_DEFAULT[scope]}</span>
-    </span>
-  );
-}
-
 interface PanelProps {
   title: ReactNode;
   icon?: ReactNode;
   /** Dark analytics panel (charcoal) or light table panel (paper). */
   tone?: "dark" | "light";
-  scope?: { scope: Scope; label?: ReactNode };
   actions?: ReactNode;
   /** The period the figures cover, as a quiet first line of the footer (the Overview's
    * convention, in place of a header tag). */
@@ -44,7 +22,6 @@ export function Panel({
   title,
   icon,
   tone = "dark",
-  scope,
   actions,
   period,
   footer,
@@ -64,7 +41,6 @@ export function Panel({
               {icon}
               <span>{title}</span>
             </Heading>
-            {scope && <ScopeTag scope={scope.scope}>{scope.label}</ScopeTag>}
             {actions && <div className="mc-panel__actions">{actions}</div>}
           </div>
           <div className={`mc-panel__content ${flush ? "mc-panel__content--flush" : ""}`}>{children}</div>

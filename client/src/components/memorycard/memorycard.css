@@ -318,38 +318,6 @@
     color: var(--ink-on-panel-muted);
   }
 
-  /* A scope tag says which period a figure covers: day, selected period or all time. */
-  .mc-scope {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.1rem 0.45rem;
-    border: 2px solid currentColor;
-    font-family: var(--mc-font-ui);
-    font-weight: 700;
-    font-size: 0.68rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    transform: skewX(-10deg);
-  }
-  .mc-scope > span {
-    display: inline-block;
-    transform: skewX(10deg);
-  }
-  .mc-scope--day {
-    color: var(--color-sun-300);
-  }
-  .mc-scope--period {
-    color: var(--color-leaf-300);
-  }
-  .mc-scope--alltime {
-    color: #f3a28c;
-  }
-  .mc-scope--today {
-    color: #d7cdbb;
-  }
-
   /* --- Slanted bars: banners, the date stepper, tabs ------------------------------------------- */
 
   .mc-slant {

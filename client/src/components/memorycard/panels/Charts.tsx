@@ -17,7 +17,7 @@ import {
   type TooltipContentProps,
 } from "recharts";
 import { formatDecimal, formatInteger, formatPercent, formatShortDate } from "../../../lib/memorycard/format";
-import { GAME_SLUGS, GAMES, GEO_TIER_NAMES, GEO_TIER_SYMBOLS, MAPTAP_WEIGHTS, TRADLE_X_RULE, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
+import { GAME_SLUGS, GAMES, GEO_TIER_NAMES, GEO_TIER_SYMBOLS, TRADLE_X_RULE, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
 import {
   combinedPerformance,
   geoRoundMix,
@@ -645,4 +645,3 @@ export function MapTapRoundsChart({ rounds }: { rounds: MapTapRound[] }): JSX.El
   );
 }
 
-export const WEIGHT_NOTE = `Round weights ×${MAPTAP_WEIGHTS.join(", ×")}: weighted loss is (100 − round score) × weight.`;
