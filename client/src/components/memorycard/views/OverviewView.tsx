@@ -189,7 +189,7 @@ export function OverviewView(): JSX.Element {
             </Query>
           </Panel>
         </div>
-        <Panel title="Performance" icon={<ChartIcon />} period={windowPeriod} className="mc-panel--history md:col-span-2 xl:row-start-4"
+        <Panel title="Recent Performance" icon={<ChartIcon />} period={windowPeriod} className="mc-panel--history md:col-span-2 xl:row-start-4"
           actions={
             <>
               <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} className="mc-seg--perf" value={performanceGame} onChange={setPerformanceGame} />

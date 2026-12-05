@@ -1618,6 +1618,28 @@
     text-decoration: none;
   }
 
+  /* Paper: a fine near-black edge on the golden controls that sit on the light page (D80), so
+     they don't wash out: buttons (theme toggle, Back to today, Show more, Apply, Retry), the date
+     stepper's arrows and the Daily Winners tab. They are slanted with clip-path, which would cut
+     a border off the diagonals, so the edge is drawn inside the shape: inset shadows along the top
+     and bottom, and a thin band along each slant (in a --s-wide strip a "to bottom right"
+     gradient's 50% line runs exactly corner to corner, along the slant). */
+  .mc-root[data-theme="paper"] :is(.mc-button, .mc-stepper__button, .mc-winners__title) {
+    --edge: var(--color-charcoal-900);
+    --edge-w: 1.2px;
+    background-image:
+      linear-gradient(to bottom right, transparent 50%, var(--edge) 50%, var(--edge) calc(50% + var(--edge-w)), transparent calc(50% + var(--edge-w))),
+      linear-gradient(to bottom right, transparent calc(50% - var(--edge-w)), var(--edge) calc(50% - var(--edge-w)), var(--edge) 50%, transparent 50%);
+    background-size: var(--s) 100%, var(--s) 100%;
+    background-position: left top, right top;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 1px 0 var(--edge), inset 0 -1px 0 var(--edge);
+  }
+  /* The chosen timeframe (skewed, not clipped, so an inset edge follows its slant). */
+  .mc-root[data-theme="paper"] .mc-seg--period button[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px var(--color-charcoal-900);
+  }
+
   .mc-preview-banner {
     background: repeating-linear-gradient(-45deg, #f2c14e 0 14px, #242323 14px 28px);
     padding: 4px;
