@@ -5,9 +5,11 @@ import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
 import NavBar from "../layout/NavBar";
 import "../memorycard/memorycard.css";
-import { loadContext, previewMode, type DashboardContext } from "../../lib/memorycard/client";
+import { fetchGames, loadContext, previewMode, type DashboardContext } from "../../lib/memorycard/client";
 import { PREVIEW_DESCRIPTIONS, type PreviewMode } from "../../lib/memorycard/preview/mode";
+import type { Catalog } from "../../lib/memorycard/types";
 import { DashboardCtx } from "../memorycard/context";
+import { useLiveRefresh } from "../memorycard/useLiveRefresh";
 import { useReportingToday } from "../memorycard/useReportingToday";
 import { ErrorState, Loading } from "../memorycard/ui/StatusState";
 import { ChartIcon, DashboardIcon, MoonIcon, StarIcon, SunIcon, UserIcon } from "../memorycard/ui/icons";
@@ -65,6 +67,29 @@ export default function Memorycard(): JSX.Element {
   // "Today" moves on at midnight New York time; every view reads it from the context.
   const today = useReportingToday(context);
   const dashboard = useMemo(() => (context && today ? { ...context, today } : context), [context, today]);
+
+  // The catalog's latest puzzle dates move on while the page stays open (a MapTap or Tradle
+  // puzzle already dated tomorrow, a game's first result), and they set how far the date stepper
+  // may go. So it is refetched in the background like the live views: about once a minute while
+  // the tab is visible, on returning to it, and when the day changes. A failed or unchanged
+  // refresh keeps the current catalog. The preview's catalog is fixed.
+  const live = context?.mode === "off";
+  const loadedToday = context?.today;
+  const catalogTick = useLiveRefresh(live);
+  useEffect(() => {
+    if (!live || (catalogTick === 0 && today === loadedToday)) return;
+    const controller = new AbortController();
+    fetchGames<Catalog>("/games", "off", controller.signal).then(
+      (catalog) =>
+        setContext((current) =>
+          current && JSON.stringify(current.catalog) !== JSON.stringify(catalog) ? { ...current, catalog } : current,
+        ),
+      () => {
+        // Keep the catalog already shown; the next refresh tries again.
+      },
+    );
+    return () => controller.abort();
+  }, [live, catalogTick, today, loadedToday]);
 
   const toggleTheme = useCallback(() => {
     setTheme((current) => {
