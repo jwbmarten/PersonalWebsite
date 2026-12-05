@@ -32,6 +32,7 @@ The image that is rehearsed must be the image that is released, built from the c
 5. Rehearse those exact images on the Pi (Checkpoint C).
 6. With approval, fast-forward `trunk` to the rehearsed commit and push. The Pi later runs `git pull --ff-only`; confirm `git rev-parse HEAD` on the Pi equals the image's revision label (`docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}'`).
 7. Any change after the rehearsal means a new image, a new tag and a new rehearsal of what changed. Tags are never reused or overwritten.
+8. Before delivery, scan both release images and the public images production runs: `bash scripts/scan-images.sh <api image> <memorycard image>` and `bash scripts/scan-images.sh --platform linux/arm64 caddy:2-alpine postgres:15-alpine cloudflare/cloudflared:<pinned>`. Trivy runs without network during the scan (only its public databases are downloaded first), so nothing about the images leaves the machine; reports stay in `~/website-scans` (700). Assess every critical and high finding for applicability (tech-debt, section A).
 
 ## 3. Backups
 

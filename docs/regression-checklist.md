@@ -33,7 +33,9 @@ For visual changes, keep the previous `.baseline/screenshots/` by copying the fo
 - Fingerprints: `docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -At -v ON_ERROR_STOP=1 [-v page_views_max=<earlier max id>]' < scripts/db-fingerprints.sql` (read-only; counts and hashes only).
 - `/api/internal/*` always returns 404 through Caddy, including path variants: `bash scripts/check-caddy-internal-block.sh` (a throwaway Caddy with the repository Caddyfile; it never touches the running stack), and `bash scripts/check-internal-block-live.sh http://localhost:8088` against the running Caddy (read-only; Caddy's empty 404 for every variant, `no-store` on `/api/games`).
 - Public analytics: `/stats/recent` referrers are bare origins and paths carry no query or fragment; top pages and referrers group by bare path and host, with IP-address hosts withheld (`(ip address)`; D70; `smoke-local.sh` asserts it).
-- Erasure (D65): the full suite's `PlayerErasureTest` and `PlayerErasureConcurrencyTest`; Memorycard's `players erase` tests and contract fixture `player-erasure.json`.
+- Erasure (D65): the full suite's `PlayerErasureTest` and `PlayerErasureConcurrencyTest`; Memorycard's `players erase` tests and contract fixture `player-erasure.json`; end to end, Memorycard's `scripts/e2e_local.sh` (`tests/e2e/test_z_erasure_flow.py`: the CLI erases a public synthetic player, the public statistics drop them, and a repeated post, a new post and an edit are ignored).
+- Before a release: `bash scripts/scan-images.sh` over the release images (offline Trivy; findings assessed in tech-debt), and container log rotation in place (`docker inspect -f '{{.HostConfig.LogConfig}}' <container>`: json-file, 10m × 3).
+- Backups: `backup-prod-db.sh` never lets a failed or unverified run displace or prune the last good dump.
 
 ## Manual
 
