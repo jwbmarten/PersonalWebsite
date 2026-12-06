@@ -289,6 +289,7 @@ An X/6 failure is a valid result and is confirmed.
   "messages": [{
     "messageId": "<message-id>", "channelId": "<channel-id>", "authorId": "<user-id>",
     "postedAt": "2026-03-03T14:03:11.123Z", "editedAt": "2026-03-03T14:10:02.456Z",
+    "authorName": "<server nickname>",
     "results": [
       { "game": "maptap", "position": 0, "puzzle": { "date": "2026-03-03" },
         "score": 821, "maxScore": 1000,
@@ -302,6 +303,8 @@ An X/6 failure is a valid result and is confirmed.
         "parserVersion": "geohistory/1", "warnings": [] } ],
     "issues": [ { "game": "tradle", "position": 2, "severity": "error", "reason": "grid_row_count" } ] }] }
 ```
+
+`authorName` is optional and sent only with scores-channel messages that have results. The server uses it once, to enroll an undecided author (§12, D83); it is otherwise neither stored nor logged. An older Memorycard that omits it enrolls no one; a Memorycard that sends it needs a server that knows the field (unknown fields are a 400), so the API is released first.
 
 ```json
 { "messages": [{ "messageId": "<message-id>", "status": "updated",
@@ -368,7 +371,7 @@ The direction above holds, with these specifics and deviations. Code: `com.jake.
 | `PUT /channels/{id}` | Insert-only registration `{role, windowStart, windowEnd, reactionsSince}`; `role_conflict` (409) if registered with another role, otherwise unchanged (`created: false`) |
 | `PUT /channels/{id}/checkpoint` | Monotonic unless `force` (`checkpoint_regression`, 409) |
 | `PUT /channels/{id}/reactions-since`, `POST /channels/{id}/freeze` | `null` clears `reactions_since`; freezing keeps the first time |
-| `GET /players`, `PUT /players/{discordUserId}` | Visibility, public name (NFC, Unicode-trimmed, 1–40 code points, no control or format characters except ZWJ) and slug (`slug_taken`, 409). Each player carries `erasedAt`; an erased player is refused (`player_erased`, 409; V6, Milestone 4) |
+| `GET /players`, `PUT /players/{discordUserId}` | Visibility, public name (NFC, Unicode-trimmed, 1–40 code points, no control or format characters except ZWJ; required for public, `public_requires_name`) and slug (optional: kept if the player has one, otherwise generated; a given slug in use is `slug_taken`, 409). Never overridden by automatic enrollment (D83). Each player carries `erasedAt`; an erased player is refused (`player_erased`, 409; V6, Milestone 4) |
 | `POST /players/{discordUserId}/erase` | `{confirm}` must repeat the ID (`erasure_not_confirmed`, 400). Erasure (D65, §12): deletes the player's failure records, results and messages, keeps the ID with `erased_at`; answers `{discordUserId, alreadyErased, messages, results, failures, erasedAt}`; idempotent. Added in Milestone 4 (V6) |
 | `POST /results/{id}/exclude` `{reason}`, `POST /results/{id}/include` | R7; the first exclusion time is kept |
 | `POST /failures`, `GET /failures?open=true` | The failure ledger (codes only); 5 or more attempts is flagged as needing attention |
@@ -604,12 +607,13 @@ Named checks keep it consistent: `posted` ⇔ a message ID; open (`claimed`/`sen
 
 **Decision D7.**
 
-- **Identity:** players are keyed internally by Discord user ID, which never leaves internal endpoints. The public name and slug are entered by the owner after the player approves them.
-- **Consent:**
-  - `is_public` defaults to **false**.
-  - The owner records approvals with a Memorycard CLI command that calls the internal API.
-  - Withdrawing consent hides the player everywhere at once, because statistics are computed on read and served with `no-store`. Posted recaps and screenshots can't be retracted; say so when asking for consent.
-  - Self-service consent through slash commands is **deferred**.
+- **Identity:** players are keyed internally by Discord user ID, which never leaves internal endpoints.
+- **Visibility (D83, superseding hidden-by-default for new participants):**
+  - A new player row is hidden (`is_public` false) and undecided (`consent_updated_at` null).
+  - **Automatic enrollment:** after a message from the scores channel commits with at least one confirmed result, the server makes an undecided author public under the `authorName` Memorycard sent (server nickname, else display name, else username), normalized, with " (2)" for a name already shown, and a generated, unique slug. It runs in its own transaction under an advisory identity lock, after the message's transaction, so it never changes the outcome; a failure leaves the player undecided until their next valid submission. The legacy channel, ordinary messages, error-only posts and rejected results never enroll.
+  - It sets `consent_updated_at`, so it happens once: later names, edits, imports and reprocessing change nothing, and the owner's decisions (rename, hide, an opt-out recorded before the first post) and erasures always win. A pinned notice in the scores channel tells players their results appear publicly and how to opt out.
+  - The owner changes visibility with a Memorycard CLI command that calls the internal API. Hiding takes effect everywhere at once, because statistics are computed on read and served with `no-store`. Posted recaps and screenshots can't be retracted.
+  - Self-service opt-out through slash commands is **deferred**.
 - **Two populations:**
   - **Discord recaps and internal statistics** include everyone who posts.
   - **Public statistics exclude non-public players completely**: their rows, and their effect on ranks, wins, margins, averages, participant counts, streaks and difficulty.

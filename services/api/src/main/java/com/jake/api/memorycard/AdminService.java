@@ -3,6 +3,7 @@ package com.jake.api.memorycard;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -169,9 +170,11 @@ public class AdminService {
     }
 
     /**
-     * Records the owner's visibility decision. The name is NFC-normalized and trimmed of all
-     * Unicode whitespace (V4 checks only ASCII whitespace and the no-break space). A public
-     * player needs a name and a slug; a slug in use gets 409.
+     * Records the owner's visibility decision, which automatic enrollment never overrides (D83).
+     * The name is NFC-normalized and trimmed of all Unicode whitespace (V4 checks only ASCII
+     * whitespace and the no-break space). A public player needs a name. Without a slug, a public
+     * player keeps the one they have, or gets a generated, unique one ({@link PlayerNames}); a
+     * given slug in use gets 409.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AdminApi.Player updatePlayer(long discordUserId, AdminApi.PlayerUpdate request) {
@@ -183,8 +186,17 @@ public class AdminService {
         if (slug != null && (slug.length() > MAX_NAME_LENGTH || !SLUG.matcher(slug).matches())) {
             throw InternalApiException.badRequest("invalid_slug");
         }
-        if (request.isPublic() && (name == null || slug == null)) {
-            throw InternalApiException.badRequest("public_requires_name_and_slug");
+        if (request.isPublic() && name == null) {
+            throw InternalApiException.badRequest("public_requires_name");
+        }
+        // Before any player row is locked, like automatic enrollment (GamePlayerRepository).
+        players.lockIdentities();
+        if (request.isPublic() && slug == null) {
+            slug = players.findByDiscordUserId(discordUserId).map(GamePlayer::publicSlug).orElse(null);
+            if (slug == null) {
+                slug = PlayerNames.uniqueSlug(PlayerNames.slug(name),
+                        new HashSet<>(players.identitiesExcept(discordUserId).slugs()));
+            }
         }
         try {
             return player(players.updateVisibility(discordUserId, request.isPublic(), name, slug)

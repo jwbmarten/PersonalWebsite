@@ -415,7 +415,7 @@ Every item in [`tech-debt.md`](tech-debt.md) section A is a prerequisite for the
 - **Deployment:** first verified use of the deploy scripts and GHCR, Memorycard image delivery (decision 14), and release ordering.
 - **Database:** a tested backup and restore, and an actual test of Flyway rollback behavior in production conditions (verified locally for V4 only) and a rehearsed failing migration.
 - **Images:** ARM64 builds for both the API and Memorycard.
-- **Identities:** every player who appears publicly has an identity and public name confirmed by the owner (D82).
+- **Identities:** players are enrolled automatically on their first valid scores-channel result under their Discord nickname (D83); the owner's renames, opt-outs and erasures always win and are re-applied after any restore.
 
 **Scope:**
 - An end-to-end local run: bot, API, database, dashboard, recaps.
@@ -448,7 +448,7 @@ Three checkpoints, each stopping for the owner's review: **A**, the local releas
 6. Start the bot with live features off. Grant temporary legacy-channel access (with approval), run the legacy-channel import, verify its counts against the dry-run report, **freeze** the legacy channel, and **revoke** legacy-channel access (confirm with `check-access`).
 7. Import the scores-channel backlog (no reactions).
 8. Set `reactions_since` and enable the live reactions and the daily recaps.
-9. Publish `/memorycard`, once the owner has confirmed the players' identities and names (D82).
+9. Publish `/memorycard` after the owner's spot check of the enrolled names and the legacy-only players are published by ID (D83).
 
 ## Inputs
 

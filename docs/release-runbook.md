@@ -18,7 +18,7 @@ Never run plain `$C config` (it prints `.env` values): use `$C config --quiet` o
 - **The internal API is blocked at Caddy before any image that contains it runs**, and stays blocked through every deployment and rollback (section 5).
 - **Only reviewed, identifiable commits are rehearsed and released** (section 2).
 - **A verified backup comes before every migration.** Reverting an image never reverses a migration; only the backup does.
-- **Nothing public about a player until the owner has confirmed their identity and public name** (section 9). New players are hidden by default.
+- **Players are public by default, and the owner's decisions always win** (section 9, D83). A participant's first valid result in the scores channel makes them public under their Discord nickname; an opt-out, a custom name or an erasure is never overridden by anything the bot sends.
 - **Secrets are never displayed**, typed on a command line, logged or copied into the repository (section 6).
 
 ## 2. Publishing and merging order
@@ -75,7 +75,7 @@ Loopback-only Caddy (decision D67): if the tunnel reaches Caddy over the Docker 
 
 ## 7. Memorycard launch (Checkpoint E)
 
-The bot's own commands are in Memorycard's private runbook. In outline, each step approved: a fresh verified backup; reset the Discord token; deliver the image, `compose.yaml` and `.env.prod` (recaps off, legacy channel unset); `check-access`; register the channels; grant temporary legacy access, dry run, import, `import verify` (zero differences), freeze, revoke and `check-access`; start the bot with reactions off until the scores backlog has caught up and no failures are open; the owner's spot check; the owner confirms each player's identity and public name, and the players are made public (section 9); frontend release; go-live (`reactions-since` now); then recaps (Send Messages granted, `RECAPS_ENABLED=true`, `DASHBOARD_URL=https://jakemarten.dev/memorycard`, silent, 08:00 New York; D68).
+The bot's own commands are in Memorycard's private runbook. In outline, each step approved: a fresh verified backup; reset the Discord token; deliver the image, `compose.yaml` and `.env.prod` (recaps off, legacy channel unset); `check-access`; register the channels; grant temporary legacy access, dry run, import, `import verify` (zero differences), freeze, revoke and `check-access`; pin the notice in the scores channel (results appear publicly; ask for another name or to opt out) and record any opt-outs already known, before the bot starts; start the bot with reactions off until the scores backlog has caught up and no failures are open (this enrolls everyone with a result in the scores channel, section 9); the owner's spot check, including the enrolled names; the players who posted only in the legacy channel are made public by ID with their current Discord names (section 9); frontend release; go-live (`reactions-since` now); then recaps (Send Messages granted, `RECAPS_ENABLED=true`, `DASHBOARD_URL=https://jakemarten.dev/memorycard`, silent, 08:00 New York; D68).
 
 On the Pi, owner commands run in a one-off container on the website's network (production publishes no API port): `docker compose run --rm memorycard <command>` with `MEMORYCARD_ENV_FILE=.env.prod`, `WEBSITE_NETWORK=app_default` and `MEMORYCARD_IMAGE=memorycard:<tag>`, always with `--no-build` for `up`.
 
@@ -86,29 +86,31 @@ On the Pi, owner commands run in a one-off container on the website's network (p
 | Caddy change | Section 5. Never restore a Caddyfile without the internal block while the API has a token. |
 | New API image misbehaves, migrations succeeded | Set `IMAGE_TAG` back to the recorded tag, `$C up -d --no-deps --no-build site_api`. The previous image was rehearsed against the new schema (Flyway ignores newer applied migrations). Never prune images during a release. |
 | A migration fails | PostgreSQL runs each migration in a transaction: the schema and the Flyway history are unchanged (rehearsed with a deliberately failing migration, 2026-12-04). Roll the image back as above. If a `success = false` row or a partial object ever appears: stop `site_api` and Memorycard, restore the pre-release dump into a new database, check fingerprints, rename the databases, start the previous image. Visitor rows written since the dump are lost unless copied over. |
-| Import wrong | Nothing is public yet (players hidden). Exclude results, or restore the dump taken just before the import; Discord is the source of truth and the import is idempotent. |
+| Import wrong | The legacy import publishes no one (only scores-channel results enroll players). Exclude results, or restore the dump taken just before the import; Discord is the source of truth and the import is idempotent. |
 | Bot misbehaves | `docker compose stop memorycard` (the kill switch); previous image tag; `RECAPS_ENABLED=false`; remove Send Messages. |
 | Publication problem | `players set <id> --hidden` takes effect immediately (`no-store`); frontend rollback from the `dist` backup. |
 
-## 9. Player identity and consent
+## 9. Players, names and privacy (D83)
 
-Memorycard is a scoreboard for a small group of friends who have agreed to take part, so the workflow is deliberately light (D82).
+Memorycard is a scoreboard for a small group of friends. Taking part is public by default, and a notice pinned in the scores channel says so: submitted results appear publicly on Memorycard, and anyone can ask for another display name or to opt out. The workflow maintains itself; nobody has to be registered when they join (D83, superseding the hidden-by-default rule of D82 for new participants).
 
-- Players are keyed by Discord user ID, taken from each message's author and fixed per message; display names are never stored.
-- **Identity:** before anyone is made public, the owner confirms which person each Discord ID is, from a private mapping of IDs to the names their messages showed and their result counts, so no name is attached to the wrong ID.
-- **Names and slugs:** the owner gives each player's public display name; the slug (the profile URL) is generated from it: lowercase letters and digits, words joined by hyphens, at most 40 characters, with `-2`, `-3`, … added if two names give the same slug.
-- **Making public:** `players set <id> --public --name ... --slug ...`. The server records when it was applied (`consent_updated_at`). No approval dates or methods are collected.
-- **Launch:** the existing players are made public once the owner has confirmed them; every future player stays hidden until the owner confirms them the same way.
-- **Change a name or slug:** the same command with new values (an old profile link then 404s; dates in recap links are unaffected).
-- **Hide:** `players set <id> --hidden` clears the name and slug and hides the player from every public statistic at once.
-- **Erase:** section 10.
-- **The player register** (owner's private file, mode 600, outside both repositories): Discord ID, public name, slug, status (public, hidden, erased), the date applied, notes. It is the source for re-applying state after a restore.
+- **Identity:** players are keyed by Discord user ID, taken from each message's author and fixed per message. Names come from Discord's own author and member data for that ID, never inferred from results. Public responses never contain Discord IDs.
+- **Automatic enrollment:** a participant's first valid result in the scores channel makes them public. The name is their server nickname, else their display name, else their username, as Memorycard reads it when it sends the result; whitespace is collapsed, control and format characters are removed, it is cut to 40 characters, and "Player" is used if nothing is left. A name another player already shows gets " (2)", " (3)", … The slug (profile URL) is generated from it: lowercase letters and digits joined by hyphens, at most 40 characters, `player` if nothing is left, `-2`, `-3`, … if taken. Ordinary messages, posts with only errors, rejected results and the legacy channel never enroll anyone.
+- **Once only:** enrollment records the time (`consent_updated_at`), and from then on nothing the bot sends changes the player's name or visibility: not a nickname change, an edit, a re-import, a retry or `reprocess`.
+- **The owner's decisions always win**, and automatic enrollment never republishes a hidden or erased player:
+  - **Rename:** `players set <id> --public --name N` (the slug and profile link stay; `--slug S` changes it, and the old link then 404s).
+  - **Publish someone by ID**, for example a player who posted only in the legacy channel or one who opted back in: `players set <id> --public` uses their current Discord name, looked up read-only by ID.
+  - **Hide (opt out):** `players set <id> --hidden` clears the name and slug and hides the player from every public statistic at once. It can be recorded before someone ever posts, so they are never enrolled.
+  - **Erase:** section 10.
+- **Statistics:** results are kept whatever the visibility, so hiding, renaming or republishing never changes anyone's history.
+- **The exceptions register** (owner's private file, mode 600, outside both repositories): only opt-outs, custom names or slugs and erasures, each with its Discord ID and the date applied. Someone who joins needs no entry.
+- **After a database restore**, before the API serves the site or the bot runs, re-apply the register in this order: erasures, then opt-outs (`--hidden`), then custom names and slugs. A dump may predate any of them, and the bot's catch-up would otherwise enroll or keep a player against a later decision. Players who first posted after the dump are enrolled again automatically when the bot catches up.
 
 ## 10. Erasure (D65)
 
 `players erase <id>` (Memorycard; asks for the ID to be typed again) calls `POST /internal/memorycard/players/{id}/erase`. In one transaction, serialized with ingestion on the player's row, it deletes the player's results, their messages and those messages' failure records, clears the public name, slug and consent time, and keeps only the Discord ID with `erased_at`, so that nothing of theirs is stored again: new posts, edits, imports, `reprocess` and forced imports are all answered `ignored`, and `players set` refuses to republish the ID (`player_erased`). Repeating it changes nothing. It cannot be undone through any command.
 
-**Procedure:** note the erasure in the register; take a backup if one is due; run `players erase <id>` and keep the printed counts in the register (counts only); check `players list` (shows `erased`) and the public directory; delete any private Memorycard reports and import summaries that include the player (section 11).
+**Procedure:** note the erasure in the exceptions register; take a backup if one is due; run `players erase <id>` and keep the printed counts in the register (counts only); check `players list` (shows `erased`) and the public directory; delete any private Memorycard reports and import summaries that include the player (section 11).
 
 **What it does not reach, and what to tell the player:**
 - Discord itself: their own messages stay in the channel, under their control; the bot's reactions on them stay.
@@ -122,7 +124,7 @@ Memorycard is a scoreboard for a small group of friends who have agreed to take 
 
 - Database dumps: 14 days (`backup-prod-db.sh`); release-time dumps, `.env` copies and `dist` archives are deleted once the release is accepted and no later than 14 days after it.
 - Memorycard dry-run reports (display names unless anonymized, parsed results, message links) and import summaries (Discord IDs) in `reports/` (directory 700, files 600, gitignored): kept until the import they describe is verified, then deleted; never copied off the machine that made them. Any that include an erased player are deleted at erasure.
-- The player register: kept for as long as Memorycard runs; it holds only what section 9 lists.
+- The exceptions register: kept for as long as Memorycard runs; it holds only what section 9 lists.
 - Container logs hold IDs and codes only, never message content or tokens.
 
 ## 12. Cloudflare

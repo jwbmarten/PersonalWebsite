@@ -68,6 +68,9 @@ class MemorycardContractTest extends MemorycardDatabaseTest {
                 "1002 maptap 2026-11-28 884",
                 "1001 tradle 1728 3",
                 "1002 tradle 1728 2");
+        // The authorName sent with their results enrolled both synthetic authors (D83).
+        assertThat(jdbc.queryForList("SELECT public_name || ' /' || public_slug FROM game_players WHERE is_public "
+                + "ORDER BY discord_user_id", String.class)).containsExactly("Alice /alice", "Bob /bob");
     }
 
     private void registerAndIngest() throws Exception {

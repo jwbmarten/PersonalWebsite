@@ -66,6 +66,10 @@ import com.jake.api.repo.games.GameResultRepository;
  * forced import. A new author is checked again after {@code findOrCreate}, which waits for a
  * concurrent erasure that is inserting the same user's row.
  *
+ * <p><b>Automatic enrollment (D83).</b> After a message's transaction commits, a valid
+ * submission in the scores channel enrolls its undecided author ({@link PlayerEnrollment}) in a
+ * transaction of its own. It never changes the message's outcome.
+ *
  * <p><b>Precision (D27).</b> Incoming instants are truncated to microseconds, PostgreSQL's
  * precision, before they are compared or stored, so the stale guard compares like with like.
  * {@code now()} is never used for precedence.
@@ -81,9 +85,12 @@ public class IngestService {
 
     private static final Logger log = LoggerFactory.getLogger(IngestService.class);
 
-    /** A message as the controller parsed it: IDs as positive longs, instants at µs precision. */
+    /**
+     * A message as the controller parsed it: IDs as positive longs, instants at µs precision.
+     * {@code authorName} is optional and used only for enrollment ({@link PlayerEnrollment}).
+     */
     public record MessageInput(long messageId, long channelId, long authorId, Instant postedAt, Instant editedAt,
-                               List<IngestApi.Result> results, List<IngestApi.Issue> issues) {
+                               List<IngestApi.Result> results, List<IngestApi.Issue> issues, String authorName) {
 
         public MessageInput {
             postedAt = micros(postedAt);
@@ -91,7 +98,15 @@ public class IngestService {
             results = List.copyOf(results);
             issues = List.copyOf(issues);
         }
+
+        public MessageInput(long messageId, long channelId, long authorId, Instant postedAt, Instant editedAt,
+                            List<IngestApi.Result> results, List<IngestApi.Issue> issues) {
+            this(messageId, channelId, authorId, postedAt, editedAt, results, issues, null);
+        }
     }
+
+    /** Outcomes after which a scores-channel author may be enrolled: the message holds a valid result. */
+    private static final Set<String> ENROLLING_STATUSES = Set.of("created", "updated", "unchanged");
 
     /** The database is unreachable: the whole request gets 503 and nothing is half-reported. */
     public static class DatabaseUnavailableException extends RuntimeException {
@@ -116,17 +131,19 @@ public class IngestService {
     private final GameMessageRepository messages;
     private final GameResultRepository results;
     private final GameFailureRepository failures;
+    private final PlayerEnrollment enrollment;
     private final TransactionTemplate tx;
 
     public IngestService(GameCatalogRepository catalog, GameChannelRepository channels, GamePlayerRepository players,
                          GameMessageRepository messages, GameResultRepository results, GameFailureRepository failures,
-                         PlatformTransactionManager transactionManager) {
+                         PlayerEnrollment enrollment, PlatformTransactionManager transactionManager) {
         this.catalog = catalog;
         this.channels = channels;
         this.players = players;
         this.messages = messages;
         this.results = results;
         this.failures = failures;
+        this.enrollment = enrollment;
         this.tx = new TransactionTemplate(transactionManager);
         // findOrCreate's fallback read relies on READ COMMITTED (D25); don't inherit a default.
         this.tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -140,14 +157,37 @@ public class IngestService {
 
     public List<IngestApi.Outcome> ingest(String parserSetVersion, boolean force, List<MessageInput> batch) {
         Catalog games = loadCatalog();
+        Map<Long, Boolean> scoresChannels = new HashMap<>();
         List<IngestApi.Outcome> outcomes = new ArrayList<>(batch.size());
         for (MessageInput message : batch) {
             IngestApi.Outcome outcome = ingestOne(message, parserSetVersion, force, games);
             log.info("memorycard ingest message={} status={}{}", message.messageId(), outcome.status(),
                     outcome.error() == null ? "" : " error=" + outcome.error());
+            if (enrolls(message, outcome) && scoresChannels.computeIfAbsent(message.channelId(), this::isScoresChannel)) {
+                enrollment.enroll(message.messageId(), message.authorId(), message.authorName());
+            }
             outcomes.add(outcome);
         }
         return outcomes;
+    }
+
+    /**
+     * Automatic enrollment (D83) follows a committed, valid submission: a result confirmed in this
+     * revision, with the author's Discord name. The channel must be the scores channel; the legacy
+     * import never enrolls anyone.
+     */
+    private static boolean enrolls(MessageInput message, IngestApi.Outcome outcome) {
+        return message.authorName() != null && outcome.error() == null && ENROLLING_STATUSES.contains(outcome.status())
+                && !outcome.confirmedGames().isEmpty();
+    }
+
+    private boolean isScoresChannel(long channelId) {
+        try {
+            return channels.findById(channelId).map(channel -> channel.role() == GameChannel.Role.SCORES).orElse(false);
+        } catch (RuntimeException e) {
+            log.warn("memorycard enrollment channel lookup failed: {}", describe(e));
+            return false;
+        }
     }
 
     private IngestApi.Outcome ingestOne(MessageInput message, String parserSetVersion, boolean force, Catalog games) {

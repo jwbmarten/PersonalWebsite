@@ -57,7 +57,8 @@ class IngestRetryTest {
         when(catalog.findAll()).thenReturn(List.of(ResultValidatorTest.MAPTAP));
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         service = new IngestService(catalog, mock(GameChannelRepository.class), mock(GamePlayerRepository.class),
-                messages, mock(GameResultRepository.class), mock(GameFailureRepository.class), transactions);
+                messages, mock(GameResultRepository.class), mock(GameFailureRepository.class),
+                mock(PlayerEnrollment.class), transactions);
     }
 
     private IngestApi.Outcome ingestOne() {

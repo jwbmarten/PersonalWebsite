@@ -117,6 +117,6 @@ public class IngestController {
         }
         return new IngestService.MessageInput(InternalIds.parse(message.messageId()), InternalIds.parse(message.channelId()),
                 InternalIds.parse(message.authorId()), message.postedAt(), message.editedAt(), message.results(),
-                message.issues());
+                message.issues(), message.authorName());
     }
 }

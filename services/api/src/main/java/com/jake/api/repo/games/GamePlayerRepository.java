@@ -3,22 +3,34 @@ package com.jake.api.repo.games;
 import static com.jake.api.repo.games.GamesJdbc.instant;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.dao.DataRetrievalFailureException;
+import org.springframework.jdbc.core.ResultSetExtractor;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.jake.api.model.games.GamePlayer;
 
 /**
- * Player identities. Ingestion only creates hidden players; visibility and consent are
- * written only by {@link #updateVisibility}, the owner's player endpoint, never as a side effect
- * of ingestion. {@link #erase} is the owner's personal-data erasure (V6).
+ * Player identities. Ingestion creates hidden, undecided players ({@code consent_updated_at}
+ * NULL). Visibility is written by {@link #updateVisibility}, the owner's player endpoint, and by
+ * {@link #enroll}, automatic enrollment after a valid scores-channel submission (D83), which
+ * changes only an undecided player. {@link #erase} is the owner's personal-data erasure (V6).
+ *
+ * <p><b>Identity lock (D83).</b> Both writers of public names and slugs take
+ * {@link #lockIdentities} first, so a generated name or slug is chosen against every committed
+ * one and two first submissions cannot pick the same slug. It is a two-key advisory lock, a key
+ * space separate from the per-message single-key locks. Nobody takes it while holding a player
+ * row lock, so it cannot form a cycle with ingestion or erasure.
  *
  * <p><b>Player-level serialization (V6).</b> Ingestion reads its author's row with
  * {@link #findForIngest} ({@code FOR SHARE}) before it locks any message row; erasure locks the
@@ -43,6 +55,9 @@ public class GamePlayerRepository {
             instant(rs, "created_at"),
             instant(rs, "updated_at"),
             instant(rs, "erased_at"));
+
+    /** First key of the identity lock: "MC" in ASCII. */
+    private static final int IDENTITY_LOCK_SPACE = 0x4d43;
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -115,6 +130,53 @@ public class GamePlayerRepository {
     public Optional<GamePlayer> findForIngest(long discordUserId) {
         return jdbc.query("SELECT " + COLUMNS + " FROM game_players WHERE discord_user_id = :discordUserId FOR SHARE",
                 Map.of("discordUserId", discordUserId), PLAYER).stream().findFirst();
+    }
+
+    /** The identity lock (see the class comment), held until the caller's transaction ends. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockIdentities() {
+        jdbc.query("SELECT pg_advisory_xact_lock(:space, 1)", Map.of("space", IDENTITY_LOCK_SPACE),
+                (ResultSetExtractor<Void>) rs -> null);
+    }
+
+    /** Public names and slugs in use by other players; hidden and erased players hold none. */
+    public record Identities(List<String> names, List<String> slugs) {
+    }
+
+    public Identities identitiesExcept(long discordUserId) {
+        List<String> names = new ArrayList<>();
+        List<String> slugs = new ArrayList<>();
+        jdbc.query("""
+                SELECT public_name, public_slug FROM game_players
+                WHERE discord_user_id <> :discordUserId AND (public_name IS NOT NULL OR public_slug IS NOT NULL)""",
+                Map.of("discordUserId", discordUserId), (RowCallbackHandler) rs -> {
+                    if (rs.getString(1) != null) {
+                        names.add(rs.getString(1));
+                    }
+                    if (rs.getString(2) != null) {
+                        slugs.add(rs.getString(2));
+                    }
+                });
+        return new Identities(names, slugs);
+    }
+
+    /**
+     * Automatic enrollment (D83): makes an undecided player public under the given name and slug
+     * and records the time. Changes nothing, and answers false, for a player the owner has decided
+     * about ({@code consent_updated_at} set: public, hidden or renamed), an erased player, or one
+     * with no row. Under READ COMMITTED an update that waited for a concurrent owner change or
+     * erasure re-checks the committed row, so it never overrides either.
+     */
+    public boolean enroll(long discordUserId, String publicName, String publicSlug) {
+        return jdbc.update("""
+                UPDATE game_players
+                SET is_public = true, public_name = :publicName, public_slug = :publicSlug,
+                    consent_updated_at = now(), updated_at = now()
+                WHERE discord_user_id = :discordUserId AND consent_updated_at IS NULL AND erased_at IS NULL""",
+                new MapSqlParameterSource()
+                        .addValue("discordUserId", discordUserId)
+                        .addValue("publicName", publicName)
+                        .addValue("publicSlug", publicSlug)) == 1;
     }
 
     /** The Discord user IDs of every erased player, ascending. */

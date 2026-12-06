@@ -99,7 +99,8 @@
           "warnings": []
         }
       ],
-      "issues": []
+      "issues": [],
+      "authorName": "Alice"
     },
     {
       "messageId": "1576357058314240000",
@@ -151,7 +152,8 @@
           "severity": "error",
           "reason": "grid_row_count"
         }
-      ]
+      ],
+      "authorName": "Bob"
     },
     {
       "messageId": "1576357100257280000",
@@ -181,7 +183,8 @@
           ]
         }
       ],
-      "issues": []
+      "issues": [],
+      "authorName": "Bob"
     },
     {
       "messageId": "1576357142200320000",

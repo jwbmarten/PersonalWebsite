@@ -33,6 +33,10 @@ public final class IngestApi {
     /**
      * One message's complete parse (R3): its results and its error issues. A message with
      * neither is sent only for edits and retries, so the server can remove what it no longer holds.
+     *
+     * <p>{@code authorName} (optional) is the author's Discord name (server nickname, else display
+     * name, else username), sent only for scores-channel messages with results. It is used once,
+     * to enroll an undecided author (D83), and is otherwise neither stored nor logged.
      */
     public record Message(
             String messageId,
@@ -41,7 +45,8 @@ public final class IngestApi {
             Instant postedAt,
             Instant editedAt,
             List<Result> results,
-            List<Issue> issues) {
+            List<Issue> issues,
+            String authorName) {
     }
 
     /** A score game fills {@code score} and {@code maxScore}; an attempts game the other three. */
