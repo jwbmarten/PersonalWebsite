@@ -6,6 +6,7 @@ import { describeEligibility, eligibilityCount, formatAttempts, formatOrdinal, f
 import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
 import { paths } from "../src/lib/memorycard/paths.ts";
 import { parsePreviewParam } from "../src/lib/memorycard/preview/mode.ts";
+import { shouldPlaySplash, SPLASH_SESSION_KEY, SPLASH_TIMING } from "../src/lib/memorycard/splash.ts";
 import {
   addDays,
   ALL_TIME,
@@ -575,5 +576,27 @@ describe("Memorycard preview fixtures", () => {
     const directory = fixture<PlayerDirectory>(paths.players());
     assert.deepEqual(directory.players.map((p) => p.player.name), ["Comet", "Falcon", "Juniper", "Maple", "Otter", "Pixel"]);
     assert.doesNotMatch(JSON.stringify(FIXTURES), /\d{17,}/);
+  });
+});
+
+describe("Memorycard boot splash", () => {
+  it("plays only in a tab that hasn't seen it, without reduced motion or disabled storage", () => {
+    assert.equal(shouldPlaySplash(null, false), true);
+    assert.equal(shouldPlaySplash("1", false), false);
+    assert.equal(shouldPlaySplash(null, true), false);
+    assert.equal(shouldPlaySplash(undefined, false), false);
+  });
+
+  it("is bounded: the cap allows a late intro to finish, and a normal run lasts about two seconds", () => {
+    const { animationMs, holdMs, fadeMs, loadTimeoutMs, maxMs } = SPLASH_TIMING;
+    assert.ok(maxMs >= loadTimeoutMs + animationMs + holdMs, "the cap would cut off an intro that arrives just in time");
+    assert.ok(maxMs <= 5000);
+    const total = animationMs + holdMs + fadeMs;
+    assert.ok(total >= 1500 && total <= 2500, `visible for ${total} ms`);
+  });
+
+  it("uses the same session key as index.html's boot script", () => {
+    const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+    assert.ok(html.includes(`sessionStorage.getItem("${SPLASH_SESSION_KEY}")`));
   });
 });

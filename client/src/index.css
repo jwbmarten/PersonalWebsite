@@ -47,6 +47,19 @@ html[data-mc-theme="night"] #root {
   background-color: #10151f; /* night --surface-page */
 }
 
+/* Memorycard's boot splash (D90): while it plays, the page behind is the night colour whatever
+   the theme (so a paper visitor never sees cream before it) and doesn't scroll. index.html sets
+   the attribute before the dashboard loads; the splash removes it as it fades. */
+html[data-mc-splash],
+html[data-mc-splash] body,
+html[data-mc-splash] #root {
+  background-color: #10151f; /* night --surface-page */
+}
+html[data-mc-splash] {
+  overflow: hidden;
+  scrollbar-gutter: stable; /* the dashboard lays out at its final width meanwhile */
+}
+
 body {
   margin: 0;
   min-width: 320px;

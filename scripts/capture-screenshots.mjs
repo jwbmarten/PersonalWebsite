@@ -94,8 +94,9 @@ async function openPage(width, height, theme) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const s = (m, p) => send(m, p, sessionId);
-  // Each target starts with fresh storage; set the Memorycard theme before any page script runs.
-  await s('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('theme', ${JSON.stringify(theme ?? 'paper')}); } catch {}` });
+  // Each target starts with fresh storage; set the Memorycard theme before any page script runs,
+  // and mark the tab as having seen the boot splash (D90), so captures show the dashboard.
+  await s('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('theme', ${JSON.stringify(theme ?? 'paper')}); sessionStorage.setItem('mc-splash-seen', '1'); } catch {}` });
   const mobile = width < 768;
   await s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
   if (mobile) await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });

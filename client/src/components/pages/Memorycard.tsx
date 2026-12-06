@@ -18,6 +18,7 @@ import { LeaderboardsView } from "../memorycard/views/LeaderboardsView";
 import { PlayersView } from "../memorycard/views/PlayersView";
 import { AnalysisView } from "../memorycard/views/AnalysisView";
 import { LogoBlock } from "../memorycard/ViewHeader";
+import { BootSplash } from "../memorycard/BootSplash";
 import { Panel } from "../memorycard/ui/Panel";
 
 type Theme = "paper" | "night";
@@ -122,6 +123,8 @@ export default function Memorycard(): JSX.Element {
 
   return (
     <div className="mc-root" data-theme={theme}>
+      {/* First, so it covers the page from the dashboard's first frame (D90). */}
+      <BootSplash />
       {/* The site navigation sticks to the top on a solid band of the page colour, so it never
           floats over the dashboard's content. */}
       <div className="mc-sitebar sticky top-0 z-50 flex justify-center px-3 py-2">

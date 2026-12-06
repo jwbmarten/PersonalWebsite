@@ -271,6 +271,41 @@
     height: auto;
   }
 
+  /* --- The boot splash (D90) ------------------------------------------------------------------ */
+
+  /* The logo intro over the whole viewport in the night page colour, the logo centred and as large
+     as the smallest of a width cap, a share of the viewport's width and a share of its height (so
+     it also fits a phone held sideways), keeping the logo frame's aspect ratio. Above the sticky
+     site navigation. The fade's length comes from SPLASH_TIMING. */
+  .mc-splash {
+    --mc-splash-logo-max: 600px;
+    --mc-splash-logo-vw: 82vw;
+    --mc-splash-logo-vh: 56vh;
+    position: fixed;
+    inset: 0;
+    /* Over the scrollbar gutter index.css keeps meanwhile (measured by the component), so the logo
+       is centred in the whole window. */
+    right: calc(-1 * var(--mc-splash-gutter, 0px));
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    background: var(--surface-page);
+    opacity: 1;
+    transition: opacity var(--mc-splash-fade, 250ms) ease-out;
+    touch-action: none;
+    overscroll-behavior: contain;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mc-splash--leaving {
+    opacity: 0;
+    pointer-events: none; /* the dashboard is usable as soon as the fade begins */
+  }
+  .mc-splash__logo {
+    display: block;
+    width: min(var(--mc-splash-logo-max), var(--mc-splash-logo-vw), calc(var(--mc-splash-logo-vh) * 1375 / 740));
+  }
+
   /* --- Bevelled panels ------------------------------------------------------------------------- */
 
   .mc-bevel {
