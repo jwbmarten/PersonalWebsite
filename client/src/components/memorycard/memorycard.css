@@ -58,6 +58,10 @@
     --mc-shell-max: 1840px; /* the dashboard's content width */
     --mc-logo-max: 330px; /* the masthead logo from 640px */
     --mc-masthead-mb: 2rem;
+    --mc-masthead-gap: 1.25rem; /* between the view navigation and the logo (D91) */
+    /* Daily winners' space from the masthead above and the panels below (D91); the section's
+       margins make up the difference from the masthead's margin and the page's gap. */
+    --mc-winners-space: 2.25rem; /* phones: about as before */
     --mc-gap: 1.5rem; /* between panels and sections */
     --mc-gap-sm: 1.25rem;
     --mc-gap-lg: 1.75rem;
@@ -583,18 +587,19 @@
     box-shadow: 0 8px 18px -12px var(--mc-sitebar-shadow);
   }
 
-  /* Daily winners (D88): the Overview's lead. A heading with a gold trophy, a hairline and the
-     date controls on one row (the controls wrap below on narrow screens); then three equal game
-     cards across the full width: the panel surface with a thin top accent in the game's colour
-     and a small bevel, the game named small in its colour, the winner large, the winning result
-     beneath. Phones: one card per row, label beside the result. */
+  /* Daily winners (D88; a showcase since D91): the Overview's lead and focal point. A heading with
+     a gold trophy, a hairline and the date controls on one row (the controls wrap below under
+     1,024px); then three equal game cards, set well apart from the masthead and the panels: the
+     panel surface with a thick top bar in the game's colour, a small bevel and the panels' hard
+     offset shadow, everything centred: the game named small in its colour, a trophy in that
+     colour, the winner large and the winning result beneath. Phones: compact rows, the trophy
+     beside the text. No gradients, glows or extra borders. */
   .mc-winners {
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
+    gap: 0.85rem;
     min-width: 0;
-    /* Set apart from the navigation above and the scores below, on top of the page's gaps. */
-    margin: 0.6rem 0 0.75rem;
+    margin: calc(var(--mc-winners-space) - var(--mc-masthead-mb)) 0 calc(var(--mc-winners-space) - var(--mc-gap-lg));
   }
   .mc-winners__head {
     display: flex;
@@ -640,24 +645,18 @@
   .mc-winners__list {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
+    gap: var(--mc-gap);
     margin: 0;
     padding: 0;
     list-style: none;
   }
+  /* The card carries the shadow; its face is clipped to the bevel. */
   .mc-winners__card {
-    --b: var(--mc-bevel-sm);
     --mc-winners-accent: var(--mc-maptap-line);
     --mc-winners-label: var(--color-leaf-300);
     display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
     min-width: 0;
-    padding: 0.5rem 0.9rem 0.5rem;
-    background: var(--surface-panel);
-    color: var(--ink-on-panel);
-    box-shadow: inset 0 3px 0 var(--mc-winners-accent);
-    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--b)), calc(100% - var(--b)) 100%, 0 100%);
+    filter: drop-shadow(var(--mc-shadow-offset) var(--mc-shadow-offset) 0 var(--shadow)) var(--mc-elev);
   }
   .mc-winners__card--geohistory {
     --mc-winners-accent: var(--mc-geohistory-line);
@@ -667,27 +666,52 @@
     --mc-winners-accent: var(--mc-tradle-line);
     --mc-winners-label: var(--color-vermilion-400);
   }
+  .mc-winners__face {
+    --b: var(--mc-bevel);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding: 1.05rem 1rem 1.15rem;
+    text-align: center;
+    background: var(--surface-panel);
+    color: var(--ink-on-panel);
+    box-shadow: inset 0 5px 0 var(--mc-winners-accent);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--b)), calc(100% - var(--b)) 100%, 0 100%);
+  }
   .mc-winners__game {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    margin-top: 0.1rem;
     font-family: var(--mc-font-ui);
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--mc-winners-label);
+  }
+  .mc-winners__cup {
+    flex: none;
+    width: 2.6rem;
+    height: 2.6rem;
+    margin: 0.45rem 0 0.35rem;
+    color: var(--mc-winners-label);
+  }
+  .mc-winners__cup--none {
+    opacity: 0.3;
   }
   .mc-winners__body {
     display: flex;
     flex-direction: column;
-    gap: 0.05rem;
+    align-items: center;
+    gap: 0.2rem;
     min-width: 0;
+    max-width: 100%;
   }
   /* The winner is the card's primary element; the result is secondary beneath it. */
   .mc-winners__name {
-    font-size: 1.6rem;
+    font-size: clamp(1.7rem, 1.1rem + 1vw, 2.25rem);
     font-weight: 800;
     line-height: 1.1;
     letter-spacing: -0.01em;
@@ -695,24 +719,31 @@
     overflow-wrap: anywhere;
   }
   .mc-winners__result {
-    font-size: 0.82rem;
-    line-height: 1.3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 0.2rem;
+    line-height: 1.2;
     color: var(--ink-on-panel-muted);
   }
-  .mc-winners__result strong {
-    font-size: 1rem;
+  .mc-winners__score {
+    font-size: 1.75rem;
     font-weight: 800;
+    line-height: 1.15;
     font-variant-numeric: tabular-nums;
     color: var(--accent);
+  }
+  .mc-winners__unit {
+    font-size: 0.9rem;
   }
   .mc-winners__note--tied {
     font-weight: 700;
     color: var(--accent);
   }
   .mc-winners__none {
-    font-size: 0.95rem;
+    font-size: 1rem;
     font-style: italic;
-    line-height: 1.6;
+    line-height: 1.5;
     color: var(--ink-on-panel-muted);
   }
   /* Below 1024px the date controls take their own row under the heading. */
@@ -722,7 +753,23 @@
       justify-content: flex-start;
     }
   }
-  @media (max-width: 767px) {
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .mc-winners__face {
+      padding: 0.9rem 0.75rem 1rem;
+    }
+    .mc-winners__name {
+      font-size: 1.55rem;
+    }
+    .mc-winners__score {
+      font-size: 1.5rem;
+    }
+  }
+  /* Phones: one compact card per row, the trophy beside the game, the winner and the result,
+     which share a line. */
+  @media (max-width: 639px) {
+    .mc-winners {
+      gap: 0.65rem;
+    }
     .mc-winners__title {
       font-size: 1.3rem;
     }
@@ -738,20 +785,49 @@
     }
     .mc-winners__list {
       grid-template-columns: minmax(0, 1fr);
-      gap: 0.45rem;
+      gap: 0.6rem;
     }
-    .mc-winners {
-      margin: 0.35rem 0 0.4rem;
-    }
-    .mc-winners__card {
+    .mc-winners__face {
+      --b: var(--mc-bevel-sm);
       display: grid;
-      grid-template-columns: 6.6rem minmax(0, 1fr);
-      align-items: baseline;
-      column-gap: 0.6rem;
-      padding: 0.45rem 0.75rem 0.45rem;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas: "cup game" "cup body";
+      align-items: center;
+      column-gap: 0.8rem;
+      row-gap: 0.1rem;
+      padding: 0.6rem 0.8rem 0.6rem;
+      text-align: left;
+      box-shadow: inset 4px 0 0 var(--mc-winners-accent);
+    }
+    .mc-winners__game {
+      grid-area: game;
+      font-size: 0.7rem;
+    }
+    .mc-winners__cup {
+      grid-area: cup;
+      width: 2rem;
+      height: 2rem;
+      margin: 0 0 0 0.2rem;
+    }
+    .mc-winners__body {
+      grid-area: body;
+      align-items: flex-start;
+      gap: 0.05rem;
     }
     .mc-winners__name {
-      font-size: 1.22rem;
+      font-size: 1.3rem;
+    }
+    .mc-winners__result {
+      display: block;
+    }
+    .mc-winners__score {
+      font-size: 1.1rem;
+    }
+    .mc-winners__unit {
+      font-size: 0.82rem;
+    }
+    .mc-winners__none {
+      font-size: 0.92rem;
     }
   }
 
@@ -1074,9 +1150,10 @@
     padding-top: 0.5rem;
     padding-bottom: 0.5rem;
   }
-  /* The group row: under the game headings, aligned with each game's column. */
-  .mc-table thead tr.mc-group th,
-  .mc-table thead tr.mc-group td {
+  /* The group row: the table's foot, under every player's result (D91), aligned with each game's
+     column, set off from the players by a rule in the panel frame's colour (not yellow). */
+  .mc-table tfoot tr.mc-group th,
+  .mc-table tfoot tr.mc-group td {
     background: var(--mc-group-bg);
     color: var(--ink);
     font-style: normal;
@@ -1084,19 +1161,27 @@
     white-space: normal;
     padding-top: 0.55rem;
     padding-bottom: 0.6rem;
-    border-bottom: var(--mc-border) solid var(--mc-frame); /* the panel frame, not yellow */
+    border-top: var(--mc-border) solid var(--mc-frame);
   }
-  .mc-table thead tr.mc-group th.mc-sticky {
+  /* The label keeps the column headings' type, as when the row was in the table's head. */
+  .mc-table tfoot tr.mc-group th {
+    font-family: var(--mc-font-ui);
+    font-weight: 700;
+    font-size: 0.85rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .mc-table tfoot tr.mc-group th.mc-sticky {
     background: var(--mc-group-bg);
     vertical-align: middle;
   }
-  .mc-table thead tr.mc-group td.mc-group__cell {
+  .mc-table tfoot tr.mc-group td.mc-group__cell {
     text-align: center;
     vertical-align: middle;
     padding: 0.7rem 0.6rem;
   }
   /* The group row's label: a people icon over "Group stats", centred in its cell. */
-  .mc-table thead tr.mc-group th.mc-group__head {
+  .mc-table tfoot tr.mc-group th.mc-group__head {
     text-align: center;
     vertical-align: middle;
   }
@@ -1209,7 +1294,7 @@
   /* Phones: smaller cards, chips stacked and reduced to icon and figure (words stay for screen
      readers), so the three games still fit at 320px. */
   @media (max-width: 639px) {
-    .mc-table thead tr.mc-group td.mc-group__cell {
+    .mc-table tfoot tr.mc-group td.mc-group__cell {
       padding: 0.45rem 0.1rem;
     }
     .mc-group__icon {
@@ -3463,6 +3548,7 @@
       --mc-gap: 1.25rem;
       --mc-gap-lg: 1.5rem;
       --mc-masthead-mb: 1.6rem;
+      --mc-winners-space: 2.5rem;
       --mc-chart-scale: 0.94;
     }
   }
@@ -3471,6 +3557,8 @@
       --mc-shell-max: 1520px;
       --mc-logo-max: 270px;
       --mc-masthead-mb: 1.35rem;
+      --mc-masthead-gap: 1.1rem;
+      --mc-winners-space: 2.5rem; /* 40px */
       --mc-gap: 1.1rem;
       --mc-gap-sm: 0.95rem;
       --mc-gap-lg: 1.3rem;
@@ -3534,7 +3622,7 @@
       padding-bottom: 0.38rem;
       font-size: 0.85rem;
     }
-    .mc-table thead tr.mc-group td.mc-group__cell {
+    .mc-table tfoot tr.mc-group td.mc-group__cell {
       padding: 0.5rem 0.55rem;
     }
     .mc-group-card__body {

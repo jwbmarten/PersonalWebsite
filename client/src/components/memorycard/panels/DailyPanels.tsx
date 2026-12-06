@@ -62,22 +62,31 @@ export function DateStepper({ date, max, onChange }: DateStepperProps): JSX.Elem
 
 // --- Daily winners ---------------------------------------------------------------------------
 
-/** One game's winner(s) and the winning result; ties, solo days and no-winner days say so. */
+/**
+ * One game's showcase card (D91): the game named in its colour, a trophy in that colour, the
+ * winner(s) large and the winning result beneath, all centred (a compact row on phones). Ties,
+ * solo days, no-winner days and days without results say so; the trophy dims when nobody won.
+ */
 function WinnerCard({ game, summary }: { game: GameSlug; summary: WinnerSummary | undefined }): JSX.Element {
   const unit = game === "tradle" ? "guesses" : "points";
   let body: JSX.Element;
+  let won = false;
   if (!summary) {
     body = <span className="mc-winners__none">…</span>;
   } else if (summary.kind === "winners" || summary.kind === "solo") {
+    won = true;
     const names = summary.kind === "winners" ? summary.players.map((p) => p.name) : [summary.player.name];
     const tied = names.length > 1;
     body = (
       <>
         <span className="mc-winners__name">{names.join(" & ")}</span>
         <span className="mc-winners__result">
-          <strong>{formatResult(summary.result)}</strong> {unit}
-          {tied && <span className="mc-winners__note mc-winners__note--tied"> · tied</span>}
-          {summary.kind === "solo" && <span className="mc-winners__note"> · only player</span>}
+          <strong className="mc-winners__score">{formatResult(summary.result)}</strong>{" "}
+          <span className="mc-winners__unit">
+            {unit}
+            {tied && <span className="mc-winners__note mc-winners__note--tied"> · tied</span>}
+            {summary.kind === "solo" && <span className="mc-winners__note"> · only player</span>}
+          </span>
         </span>
       </>
     );
@@ -86,19 +95,22 @@ function WinnerCard({ game, summary }: { game: GameSlug; summary: WinnerSummary 
   }
   return (
     <li className={`mc-winners__card mc-winners__card--${game}`}>
-      <span className="mc-winners__game">
-        <GameIcon game={game} className="h-3.5 w-3.5 flex-none" />
-        {GAMES[game].name}
-      </span>
-      <span className="mc-winners__body">{body}</span>
+      <div className="mc-winners__face">
+        <span className="mc-winners__game">
+          <GameIcon game={game} className="h-3.5 w-3.5 flex-none" />
+          {GAMES[game].name}
+        </span>
+        <TrophyIcon className={`mc-winners__cup${won ? "" : " mc-winners__cup--none"}`} />
+        <span className="mc-winners__body">{body}</span>
+      </div>
     </li>
   );
 }
 
 /**
- * The Overview's lead (D88): a "Daily winners" heading with the date controls on the same row
- * (below it on phones), then one compact card per game across the full width, each with a thin
- * top accent in the game's colour, the winner's name and the winning result.
+ * The Overview's lead (D88, a showcase since D91): a "Daily winners" heading with the date
+ * controls on the same row (below it under 1,024 px), then one card per game, set well apart
+ * from the masthead above and the panels below.
  */
 export function WinnersStrip({ daily, controls }: { daily: Daily | undefined; controls: ReactNode }): JSX.Element {
   const boards = daily ? boardsByGame(daily) : {};
@@ -173,8 +185,9 @@ function Chip({ icon, value, words, wordsFirst, tone, title }: {
 }
 
 /**
- * The group's figures for one game, as an outlined card in the game's colour, above the game's
- * column heading (D85), so it names its game for screen readers itself: the headline (average score, or Tradle's solve rate) large and labelled, then participation,
+ * The group's figures for one game, as an outlined card in the game's colour, in the scoreboard's
+ * foot under the game's column (D91; D85 had it above the headings), naming its game for screen
+ * readers itself: the headline (average score, or Tradle's solve rate) large and labelled, then participation,
  * the winning margin or the solvers' average guesses. All values are the API's.
  */
 function GroupCard({ game, board }: { game: GameSlug; board: Board | undefined }): JSX.Element {
@@ -280,20 +293,6 @@ export function DailyScoreboard({ daily }: { daily: Daily }): JSX.Element {
           ))}
         </colgroup>
         <thead>
-          {/* Group stats first; the column headings sit directly above the players they label (D85). */}
-          <tr className="mc-group">
-            <th scope="row" className="mc-sticky mc-group__head">
-              <span className="mc-group__label">
-                <UsersIcon className="mc-group__icon" />
-                <span className="mc-display">
-                  <span className="mc-group__word">Group</span> <span className="mc-group__word">stats</span>
-                </span>
-              </span>
-            </th>
-            {GAME_SLUGS.map((game) => (
-              <GroupCard key={game} game={game} board={boards[game]} />
-            ))}
-          </tr>
           <tr>
             <th scope="col" className="mc-sticky">Player</th>
             {GAME_SLUGS.map((game) => (
@@ -345,6 +344,22 @@ export function DailyScoreboard({ daily }: { daily: Daily }): JSX.Element {
             );
           })}
         </tbody>
+        {/* The group's figures close the table, under every player's result (D91). */}
+        <tfoot>
+          <tr className="mc-group">
+            <th scope="row" className="mc-sticky mc-group__head">
+              <span className="mc-group__label">
+                <UsersIcon className="mc-group__icon" />
+                <span className="mc-display">
+                  <span className="mc-group__word">Group</span> <span className="mc-group__word">stats</span>
+                </span>
+              </span>
+            </th>
+            {GAME_SLUGS.map((game) => (
+              <GroupCard key={game} game={game} board={boards[game]} />
+            ))}
+          </tr>
+        </tfoot>
       </table>
     </div>
   );

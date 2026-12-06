@@ -135,22 +135,9 @@ export default function Memorycard(): JSX.Element {
             no banner (leave it with ?preview=0); the forced test states keep theirs. Either way the
             preview exists only on the development server. */}
         {import.meta.env.DEV && mode !== "off" && mode !== "on" && <PreviewBanner mode={mode} />}
-        <header className="relative mb-[var(--mc-masthead-mb)] flex flex-col items-center gap-[var(--mc-gap-sm)]">
-          {/* Page settings, apart from the navigation: on wide screens they flank the logo. */}
-          <div className="flex w-full flex-wrap items-center justify-between gap-3 md:absolute md:inset-x-0 md:top-0">
-            <p className="mc-label m-0 text-ink-muted md:max-w-[14rem] lg:max-w-none">Public players only · Days in New York time</p>
-            <button
-              type="button"
-              className="mc-button mc-slant"
-              onClick={toggleTheme}
-              aria-pressed={theme === "night"}
-              aria-label={theme === "night" ? "Switch to the paper theme" : "Switch to the night theme"}
-            >
-              {theme === "night" ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-              {theme === "night" ? "Paper" : "Night"}
-            </button>
-          </div>
-          <LogoBlock />
+        {/* The view navigation leads, under the site's own (D91); then the logo, with the page
+            settings flanking it on wide screens. */}
+        <header className="mb-[var(--mc-masthead-mb)] flex flex-col items-center gap-[var(--mc-masthead-gap)]">
           <nav aria-label="Memorycard views" className="mc-nav">
             <div className="mc-nav__frame mc-bevel">
               <ul className="mc-nav__list mc-bevel">
@@ -165,6 +152,23 @@ export default function Memorycard(): JSX.Element {
               </ul>
             </div>
           </nav>
+          <div className="relative flex w-full flex-col items-center gap-[var(--mc-gap-sm)]">
+            {/* Page settings, apart from the navigation: on wide screens they flank the logo. */}
+            <div className="flex w-full flex-wrap items-center justify-between gap-3 md:absolute md:inset-x-0 md:top-0">
+              <p className="mc-label m-0 text-ink-muted md:max-w-[14rem] lg:max-w-none">Public players only · Days in New York time</p>
+              <button
+                type="button"
+                className="mc-button mc-slant"
+                onClick={toggleTheme}
+                aria-pressed={theme === "night"}
+                aria-label={theme === "night" ? "Switch to the paper theme" : "Switch to the night theme"}
+              >
+                {theme === "night" ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
+                {theme === "night" ? "Paper" : "Night"}
+              </button>
+            </div>
+            <LogoBlock />
+          </div>
         </header>
 
         {dashboard ? (
