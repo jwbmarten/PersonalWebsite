@@ -62,7 +62,7 @@ export function RangePicker({ state, today, onPreset, onCustom, large }: Props):
             <input id={`${id}-to`} className="mc-input" type="date" value={to} max={today}
               onChange={(e) => setTo(e.target.value)} />
           </label>
-          <button type="submit" className="mc-button mc-slant">Apply</button>
+          <button type="submit" className="mc-button mc-slant mc-button--quiet">Apply</button>
           <span className="w-full text-xs opacity-75">Up to {MAX_RANGE_DAYS} days.</span>
           {(problem ?? state.problem) && (
             <span role="alert" className="w-full font-bold text-[var(--mc-loss)]">

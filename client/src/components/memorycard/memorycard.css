@@ -660,7 +660,7 @@
     gap: 0.6rem 0.9rem;
   }
 
-  /* The compact Daily winners strip (D88's cards, restored by D92 below 1,280px): three equal
+  /* The compact Daily winners strip (D88's cards; at every width since D96): three equal
      cards (one per row on phones), each with a thin top accent in the game's colour, the game
      named small in its colour, the winner and the winning result. */
   .mc-winners__list {
@@ -779,20 +779,12 @@
   }
 
 
-  /* Daily results (D93): one card per game. Phones and tablets: one under another (a card wide
-     enough puts its breakdown beside its results, below); from 1,280px three equal columns, the
-     cards stretched to the row's height. */
+  /* Daily results (D93, D96): one full-width card per game, one under another at every width;
+     a card at least 44rem wide puts its breakdown beside its results (.mc-gamecard). */
   .mc-daily {
     display: flex;
     flex-direction: column;
     gap: var(--mc-game-gap);
-  }
-  @media (min-width: 1280px) {
-    .mc-daily {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--mc-gap);
-    }
   }
 
   /* Historical stats (D93): Recent performance is the main card. From 1,280px it takes the left
@@ -924,12 +916,6 @@
     .mc-gamecard__detail {
       padding-bottom: 0.5rem;
       border-left: 2px solid var(--rule-soft);
-    }
-  }
-  /* In a third-width column the guesses chart is shorter (about 2:1 rather than square). */
-  @media (min-width: 1280px) {
-    .mc-gamecard {
-      --mc-chart-scale: 0.72;
     }
   }
 
@@ -1458,6 +1444,25 @@
   .mc-panel--light .mc-panel__header .mc-seg {
     color: var(--ink-on-panel);
   }
+  /* Night (D96): the chosen timeframe (every period preset, including the Leaderboards and
+     Analysis ranges) and the chosen "All games" are charcoal with gold lettering rather than solid
+     yellow. Timeframes sit among slate buttons, so the darker charcoal sets them apart; the
+     performance tabs are already near-black, so "All games" takes a lighter charcoal. A chosen
+     game keeps its own colour; paper is unchanged. */
+  .mc-root[data-theme="night"] .mc-seg--period button[aria-pressed="true"] {
+    background: var(--color-charcoal-900);
+    color: var(--accent);
+  }
+  .mc-root[data-theme="night"] .mc-seg--period button[aria-pressed="true"]:hover {
+    background: var(--color-charcoal-800);
+  }
+  .mc-root[data-theme="night"] .mc-seg--perf button[data-value="all"][aria-pressed="true"] {
+    background: var(--color-charcoal-700);
+    color: var(--accent);
+  }
+  .mc-root[data-theme="night"] .mc-seg--perf button[data-value="all"][aria-pressed="true"]:hover {
+    background: var(--color-charcoal-600);
+  }
 
   /* --- Tables ---------------------------------------------------------------------------------- */
 
@@ -1897,16 +1902,17 @@
     text-decoration: none;
   }
 
-  /* The theme toggle at night (D95): charcoal like the date arrows, with a gold sun and label;
-     hover lifts it a step, and its keyboard ring is gold. Paper keeps the gold button. */
-  .mc-root[data-theme="night"] .mc-theme-toggle {
+  /* Quiet buttons at night (D95, D96): the theme toggle and Back to today take the date arrows'
+     charcoal with gold lettering and icon; hover lifts them a step, and their keyboard ring is
+     gold. Paper keeps the gold buttons. */
+  .mc-root[data-theme="night"] .mc-button--quiet {
     background: var(--color-charcoal-900);
     color: var(--accent);
   }
-  .mc-root[data-theme="night"] .mc-theme-toggle:hover {
+  .mc-root[data-theme="night"] .mc-button--quiet:hover {
     background: var(--color-charcoal-700);
   }
-  .mc-root[data-theme="night"] .mc-theme-toggle:focus-visible::after {
+  .mc-root[data-theme="night"] .mc-button--quiet:focus-visible::after {
     border-color: var(--accent);
   }
 

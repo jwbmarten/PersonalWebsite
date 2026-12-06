@@ -37,7 +37,7 @@ import { CombinedPerformanceChart, PerformanceChart, TradleDistribution } from "
 import { LeaderboardSnapshot, StreakList } from "../panels/LeaderboardPanels";
 import { GeoSymbol } from "../ui/GeoSymbol";
 import { Heatmap } from "../ui/Heatmap";
-import { ChartIcon, FlameIcon, GameIcon, StarIcon, TrophyIcon } from "../ui/icons";
+import { ChartIcon, FlameIcon, GameIcon, StarIcon } from "../ui/icons";
 import { Panel } from "../ui/Panel";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Empty, ErrorState, Loading, Query } from "../ui/StatusState";
@@ -92,9 +92,6 @@ export function OverviewView(): JSX.Element {
   // The performance period: 10 days on phones and 30 on wider screens until the reader picks one,
   // which then holds through resizes.
   const wide = useMediaQuery("(min-width: 768px)");
-  // From 1,280 px the three game cards sit side by side, so the compact winners strip isn't
-  // needed and the date controls move to the Daily results heading (D92).
-  const threeUp = useMediaQuery("(min-width: 1280px)");
   const [chosenWindow, setChosenWindow] = useState<PerformanceWindow | null>(null);
   const windowDays: PerformanceWindow = chosenWindow ?? (wide ? 30 : 10);
   const span = windowEnding(date, windowDays);
@@ -161,15 +158,13 @@ export function OverviewView(): JSX.Element {
 
   return (
     <div className="flex flex-col">
-      {/* Where the three game cards aren't side by side, a compact strip shows all three winners
-          first and carries the date controls (D92). */}
-      {!threeUp && <WinnersStrip daily={day} controls={dateControls} />}
+      {/* The compact winners strip leads at every width and carries the date controls (D96). */}
+      <WinnersStrip daily={day} controls={dateControls} />
 
       <section className="mc-section mc-section--daily" aria-labelledby="mc-daily-title">
-        <SectionHead id="mc-daily-title" title="Daily results"
-          icon={threeUp ? <TrophyIcon className="mc-section__icon" /> : undefined}
-          controls={threeUp ? dateControls : undefined} />
-        {/* One card per game: three columns from 1,280 px, otherwise one under another. */}
+        <SectionHead id="mc-daily-title" title="Daily results" />
+        {/* One full-width card per game, one under another (D96); a wide card puts its breakdown
+            beside its results. */}
         <div className="mc-daily">
           {gameCard("maptap", {
             label: "Rounds",
@@ -270,7 +265,7 @@ function TodayStatus({ following, isToday, onFollow }: { following: boolean; isT
     );
   }
   return (
-    <button type="button" className="mc-button mc-slant" onClick={onFollow}
+    <button type="button" className="mc-button mc-slant mc-button--quiet" onClick={onFollow}
       title="Show today in New York, updating automatically">
       {isToday ? "Follow today" : "Back to today"}
     </button>
