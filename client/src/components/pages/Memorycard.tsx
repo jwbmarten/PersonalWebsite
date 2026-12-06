@@ -153,9 +153,8 @@ export default function Memorycard(): JSX.Element {
             </div>
           </nav>
           <div className="relative flex w-full flex-col items-center gap-[var(--mc-gap-sm)]">
-            {/* Page settings, apart from the navigation: on wide screens they flank the logo. */}
-            <div className="flex w-full flex-wrap items-center justify-between gap-3 md:absolute md:inset-x-0 md:top-0">
-              <p className="mc-label m-0 text-ink-muted md:max-w-[14rem] lg:max-w-none">Public players only · Days in New York time</p>
+            {/* The theme toggle, apart from the navigation: beside the logo on wide screens. */}
+            <div className="flex w-full items-center justify-end md:absolute md:inset-x-0 md:top-0">
               <button
                 type="button"
                 className="mc-button mc-slant"

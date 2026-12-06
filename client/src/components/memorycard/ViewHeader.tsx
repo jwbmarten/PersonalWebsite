@@ -8,7 +8,7 @@ import logo from "../../assets/memorycard/memorycard-logo.png";
  */
 export function LogoBlock(): JSX.Element {
   return (
-    <div className="mx-auto flex w-full max-w-[250px] flex-col items-center gap-2.5 sm:max-w-[var(--mc-logo-max)]">
+    <div className="mx-auto flex w-full max-w-[280px] flex-col items-center gap-2.5 sm:max-w-[var(--mc-logo-max)]">
       <h1 className="m-0 w-full">
         <span className="mc-logo block w-full">
           <img src={logo} alt="Memorycard" width={1448} height={1086} decoding="async" />

@@ -523,7 +523,14 @@ function percentLabel(share: number, count: number): string {
  * results in whole percent (Analysis, profiles). With {@code counts} (the Overview's single day,
  * D85) each bar is the number of players, on whole-number ticks, with both axes titled.
  */
-export function TradleDistribution({ attempts, height = 210, counts = false }: { attempts: AttemptsStats; height?: number; counts?: boolean }): JSX.Element {
+/** Tradle's guess distribution. `strip` adds the solve rate, average and first-guess solves under
+ * the plot; the Overview's game card leaves it out, as the card's own figures already give them. */
+export function TradleDistribution({ attempts, height = 210, counts = false, strip = true }: {
+  attempts: AttemptsStats;
+  height?: number;
+  counts?: boolean;
+  strip?: boolean;
+}): JSX.Element {
   const rows = shares(attempts.distribution).map((r) => ({
     ...r,
     label: counts ? formatInteger(r.count) : percentLabel(r.share, r.count),
@@ -543,7 +550,7 @@ export function TradleDistribution({ attempts, height = 210, counts = false }: {
     <div className="flex flex-col gap-2">
       <ChartFrame
         height={height}
-        below={
+        below={strip && (
           <StatStrip
             stats={[
               { label: "Solve rate", value: formatPercent(attempts.solveRate), icon: <TargetIcon />, accent: "var(--color-leaf-400)" },
@@ -553,7 +560,7 @@ export function TradleDistribution({ attempts, height = 210, counts = false }: {
                 accent: "var(--color-leaf-300)" },
             ]}
           />
-        }
+        )}
         summary={counts
           ? `Tradle: number of players by number of guesses; ${attempts.solved} solved, ${attempts.failed} failed. ${rows.map((r) => `${r.key}: ${players(r.count)}`).join(", ")}.`
           : `Tradle guesses as a share of results: ${attempts.solved} solved, ${attempts.failed} failed. ${rows.map((r) => `${r.key}: ${r.label}`).join(", ")}.`}

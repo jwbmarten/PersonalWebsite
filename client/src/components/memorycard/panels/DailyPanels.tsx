@@ -310,11 +310,13 @@ function GroupFigures({ game, board }: { game: GameSlug; board: Board }): JSX.El
 }
 
 /**
- * One game's results for the day (D92): the winner showcase (the card's lead), the other players'
- * standings in daily rank order, then the group's figures. Each player appears once: winners in
- * the showcase (rank 1), everyone else in the standings.
+ * One game's results for the day (D92, D93): the winner showcase (the card's lead), the group's
+ * figures, then, where asked, the other players' standings in daily rank order. Each player
+ * appears once: winners in the showcase (rank 1), everyone else in the standings. The Overview's
+ * MapTap and GeoHistory cards leave the standings out, because their round heatmap lists every
+ * player and score in the same order directly beneath.
  */
-export function GameResults({ game, board }: { game: GameSlug; board: Board }): JSX.Element {
+export function GameResults({ game, board, standings = true }: { game: GameSlug; board: Board; standings?: boolean }): JSX.Element {
   const summary = winnerSummary(board);
   const featured =
     summary.kind === "winners" ? board.entries.filter((e) => e.winner) : summary.kind === "solo" ? [summary.result] : [];
@@ -322,8 +324,8 @@ export function GameResults({ game, board }: { game: GameSlug; board: Board }): 
   return (
     <div className="mc-results">
       <Showcase game={game} summary={summary} featured={featured} />
-      <Standings game={game} entries={others} />
       <GroupFigures game={game} board={board} />
+      {standings && <Standings game={game} entries={others} />}
     </div>
   );
 }
