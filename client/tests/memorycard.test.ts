@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { describeEligibility, formatAttempts, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
+import { describeEligibility, eligibilityCount, formatAttempts, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
 import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
 import { paths } from "../src/lib/memorycard/paths.ts";
 import { parsePreviewParam } from "../src/lib/memorycard/preview/mode.ts";
@@ -208,9 +208,10 @@ describe("Memorycard formatting", () => {
   });
 
   it("describes the eligibility rule from the response, not constants", () => {
-    const text = describeEligibility({ minimum: 5, fraction: 0.4 }, 20, 8);
-    assert.equal(text, "Ranked from 8 of 20 puzzles played (5 or 40%, whichever is more)");
-    assert.match(describeEligibility({ minimum: 1, fraction: 0.125 }, 1, 1), /from 1 of 1 puzzle played \(1 or 12\.5%/);
+    assert.equal(describeEligibility({ fraction: 0.35 }), "Minimum 35% participation required to qualify.");
+    assert.equal(describeEligibility({ fraction: 0.125 }), "Minimum 12.5% participation required to qualify.");
+    assert.equal(eligibilityCount(44, 16), "16 of 44 puzzles");
+    assert.equal(eligibilityCount(1, 1), "1 of 1 puzzle");
   });
 });
 

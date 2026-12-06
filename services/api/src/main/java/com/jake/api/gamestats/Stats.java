@@ -68,13 +68,13 @@ public final class Stats {
     // --- Leaderboards ------------------------------------------------------------------------
 
     /**
-     * The eligibility rule (D10, amendment A4; configurable since D39):
-     * {@code min(available, max(minimum, ceil(fraction × available)))}. Built by {@link LeaderboardEligibility}.
+     * The eligibility rule (D10, amendment A4; configurable since D39; a share alone since D84):
+     * {@code ceil(fraction × available)} puzzles played. Built by {@link LeaderboardEligibility}.
      */
-    public record EligibilityRule(int minimum, BigDecimal fraction) {
+    public record EligibilityRule(BigDecimal fraction) {
         public EligibilityRule {
-            if (minimum < 1 || fraction == null || fraction.signum() < 0 || fraction.compareTo(BigDecimal.ONE) > 0) {
-                throw new IllegalArgumentException("eligibility needs minimum >= 1 and 0 <= fraction <= 1");
+            if (fraction == null || fraction.signum() < 0 || fraction.compareTo(BigDecimal.ONE) > 0) {
+                throw new IllegalArgumentException("eligibility needs 0 <= fraction <= 1");
             }
         }
     }

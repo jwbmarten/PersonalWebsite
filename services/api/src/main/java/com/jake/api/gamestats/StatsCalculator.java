@@ -263,10 +263,9 @@ public final class StatsCalculator<P> {
         return new Stats.Leaderboard<>(game.slug(), from, to, available, minPlayed, eligibility, players);
     }
 
-    /** {@code min(available, max(minimum, ceil(fraction × available)))} (D10). */
+    /** {@code ceil(fraction × available)} (D10, D84); never more than {@code available}, since the fraction is at most 1. */
     static int minPlayed(int available, Stats.EligibilityRule rule) {
-        int share = rule.fraction().multiply(BigDecimal.valueOf(available)).setScale(0, RoundingMode.CEILING).intValueExact();
-        return Math.min(available, Math.max(rule.minimum(), share));
+        return rule.fraction().multiply(BigDecimal.valueOf(available)).setScale(0, RoundingMode.CEILING).intValueExact();
     }
 
     /** Players' rows in puzzle order, grouped by internal player ID (ordered by ID for determinism). */

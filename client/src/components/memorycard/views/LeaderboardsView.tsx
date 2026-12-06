@@ -63,7 +63,7 @@ function GameLeaderboard({ game, range, period }: { game: GameSlug; range: Range
       <Panel title={`${name} leaderboard`} icon={<GameIcon game={game} />} game={game} tone="light" flush id={`mc-lb-${game}`}
         period={period}
         footer={board.status === "success" && board.data.players.length > 0
-          ? describeEligibility(board.data.rule, board.data.available, board.data.minPlayed)
+          ? describeEligibility(board.data.rule)
           : undefined}>
         {range.range === null ? (
           <p className="m-0 p-4">{range.problem ?? "Choose a range."}</p>

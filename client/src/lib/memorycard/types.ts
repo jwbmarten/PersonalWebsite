@@ -116,9 +116,9 @@ export interface PuzzleList {
 
 // --- Leaderboards ---------------------------------------------------------------------------
 
+/** Ranked after playing ceil(fraction × available) of a range's puzzles (D84); nothing else. */
 export interface EligibilityRule {
-  minimum: number;
-  /** A share of the available puzzles, 0–1 (0.25 is 25%). */
+  /** A share of the available puzzles, 0–1 (0.35 is 35%). */
   fraction: number;
 }
 

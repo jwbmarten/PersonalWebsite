@@ -64,19 +64,24 @@ export function formatRange(from: string | undefined, to: string | undefined): s
     : `${formatMediumDate(from)} – ${formatMediumDate(to)}`;
 }
 
-/** "25%" from the rule's fraction (0.25), without trailing zeros. */
+/** "35%" from the rule's fraction (0.35), without trailing zeros. */
 export function formatFraction(fraction: number): string {
   const percent = Math.round(fraction * 10_000) / 100;
   return `${percent}%`;
 }
 
 /**
- * The leaderboard eligibility rule, as the backend applied it (D39). The values come from the
- * response, never from constants here, so a change of configuration shows up without a release.
+ * The leaderboard eligibility rule, as the backend applied it (D84): "Minimum 35% participation
+ * required to qualify." The share comes from the response, never from a constant here, so a
+ * change of configuration shows up without a release.
  */
-/** The eligibility rule as the response applied it: "Ranked from 8 of 30 puzzles (5 or 25%)". */
-export function describeEligibility(rule: EligibilityRule, available: number, minPlayed: number): string {
-  return `Ranked from ${minPlayed} of ${available} ${available === 1 ? "puzzle" : "puzzles"} played (${rule.minimum} or ${formatFraction(rule.fraction)}, whichever is more)`;
+export function describeEligibility(rule: EligibilityRule): string {
+  return `Minimum ${formatFraction(rule.fraction)} participation required to qualify.`;
+}
+
+/** The same rule in puzzles for one range: "16 of 44 puzzles". */
+export function eligibilityCount(available: number, minPlayed: number): string {
+  return `${formatInteger(minPlayed)} of ${formatInteger(available)} ${available === 1 ? "puzzle" : "puzzles"}`;
 }
 
 /** "1 day" / "4 days". */

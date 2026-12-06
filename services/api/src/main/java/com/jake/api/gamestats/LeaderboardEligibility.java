@@ -8,16 +8,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The leaderboard eligibility rule (decision D39), read once at startup from the environment so
- * that it can be tuned without a code change or a migration:
- * {@code minPlayed = min(available, max(GAMES_LEADERBOARD_MIN_PLAYED, ceil(GAMES_LEADERBOARD_MIN_PERCENT% × available)))}.
+ * The leaderboard eligibility rule (decisions D39 and D84), read once at startup from the
+ * environment so that it can be tuned without a code change or a migration:
+ * {@code minPlayed = ceil(GAMES_LEADERBOARD_MIN_PERCENT% × available)}, for the game and range.
  *
  * <ul>
- *   <li>{@code GAMES_LEADERBOARD_MIN_PLAYED}: the floor, a whole number of puzzles from 1 to 366
- *       (default 3, which keeps weekly leaderboards meaningful).</li>
  *   <li>{@code GAMES_LEADERBOARD_MIN_PERCENT}: the share of the range's available puzzles, a
  *       percentage from 0 to 100 with at most two decimal places and no {@code %} sign
- *       (default 25).</li>
+ *       (default 35).</li>
+ *   <li>{@code GAMES_LEADERBOARD_MIN_PLAYED}, the former floor of puzzles, was removed (D84). A
+ *       value still set stops the API at startup, so nobody believes a floor still applies.</li>
  * </ul>
  *
  * An unset or blank variable means its default. Any other invalid value stops the API at
@@ -27,36 +27,25 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class LeaderboardEligibility {
 
-    public static final String MIN_PLAYED_VARIABLE = "GAMES_LEADERBOARD_MIN_PLAYED";
     public static final String MIN_PERCENT_VARIABLE = "GAMES_LEADERBOARD_MIN_PERCENT";
-    public static final int DEFAULT_MIN_PLAYED = 3;
-    public static final BigDecimal DEFAULT_MIN_PERCENT = new BigDecimal("25");
-    /** A floor above a year of puzzles would make every explicit range (at most 366 days) unreachable. */
-    public static final int MAX_MIN_PLAYED = 366;
-    public static final Stats.EligibilityRule DEFAULT =
-            new Stats.EligibilityRule(DEFAULT_MIN_PLAYED, DEFAULT_MIN_PERCENT.movePointLeft(2));
+    public static final String REMOVED_MIN_PLAYED_VARIABLE = "GAMES_LEADERBOARD_MIN_PLAYED";
+    public static final BigDecimal DEFAULT_MIN_PERCENT = new BigDecimal("35");
+    public static final Stats.EligibilityRule DEFAULT = new Stats.EligibilityRule(DEFAULT_MIN_PERCENT.movePointLeft(2));
 
-    private static final Pattern WHOLE = Pattern.compile("\\d{1,3}");
     private static final Pattern PERCENT = Pattern.compile("\\d{1,3}(\\.\\d{1,2})?");
 
     @Bean
-    public Stats.EligibilityRule eligibilityRule(@Value("${" + MIN_PLAYED_VARIABLE + ":}") String minPlayed,
-                                                 @Value("${" + MIN_PERCENT_VARIABLE + ":}") String minPercent) {
-        return parse(minPlayed, minPercent);
+    public Stats.EligibilityRule eligibilityRule(@Value("${" + MIN_PERCENT_VARIABLE + ":}") String minPercent,
+                                                 @Value("${" + REMOVED_MIN_PLAYED_VARIABLE + ":}") String minPlayed) {
+        if (minPlayed != null && !minPlayed.isBlank()) {
+            throw new IllegalStateException(REMOVED_MIN_PLAYED_VARIABLE + " is no longer supported (D84): eligibility is "
+                    + MIN_PERCENT_VARIABLE + " of the available puzzles alone; remove the setting");
+        }
+        return parse(minPercent);
     }
 
-    /** The rule from the two settings; blank means the default. Throws {@link IllegalStateException}. */
-    public static Stats.EligibilityRule parse(String minPlayed, String minPercent) {
-        int minimum = DEFAULT_MIN_PLAYED;
-        if (minPlayed != null && !minPlayed.isBlank()) {
-            String value = minPlayed.strip();
-            if (!WHOLE.matcher(value).matches() || Integer.parseInt(value) < 1
-                    || Integer.parseInt(value) > MAX_MIN_PLAYED) {
-                throw new IllegalStateException(MIN_PLAYED_VARIABLE + " must be a whole number of puzzles from 1 to "
-                        + MAX_MIN_PLAYED + " (default " + DEFAULT_MIN_PLAYED + ")");
-            }
-            minimum = Integer.parseInt(value);
-        }
+    /** The rule from the setting; blank means the default. Throws {@link IllegalStateException}. */
+    public static Stats.EligibilityRule parse(String minPercent) {
         BigDecimal percent = DEFAULT_MIN_PERCENT;
         if (minPercent != null && !minPercent.isBlank()) {
             String value = minPercent.strip();
@@ -66,6 +55,6 @@ public class LeaderboardEligibility {
             }
             percent = new BigDecimal(value);
         }
-        return new Stats.EligibilityRule(minimum, percent.movePointLeft(2));
+        return new Stats.EligibilityRule(percent.movePointLeft(2));
     }
 }

@@ -680,7 +680,7 @@ These are computed over `counted_game_results` for the chosen population (D8, D1
   - failures;
   - a solve streak over consecutive numbers, broken by a missed puzzle *or* a failure.
 - **Leaderboard eligibility (amendment A4):**
-  - `minPlayed = min(available, max(minimum, ceil(percent × available)))`, where `available` = distinct puzzles in the range with at least one public result. Minimum 3 and 25% by default, set by the API's environment (D39).
+  - `minPlayed = ceil(percent × available)`, where `available` = distinct puzzles in the range with at least one public result. 35% by default, set by the API's environment (D39, D84); there is no separate minimum number of games.
   - Ineligible players stay visible, marked, with the rule explained.
   - Daily boards are never affected.
   - The rule was set on real data on 2026-12-03 (D39) and can be changed without code changes.
@@ -694,7 +694,7 @@ These are computed over `counted_game_results` for the chosen population (D8, D1
 - **Determinism:** averages, medians and percentages are `BigDecimal` rounded half up to one decimal; eligible players are ranked by that rounded average; ties are ordered by public name and slug (PUBLIC) or internal player ID (ALL); every list has an explicit order.
 - **Today:** a `Clock` bean (system UTC) and America/New_York. A streak is current while its last puzzle date is on or after New York yesterday. The same zone is returned to Memorycard (`reportingZone`), which refuses to schedule recaps in another.
 - **Constants** (one place, `StatsCalculator`): form over the last 10 results, rolling window 7, difficulty from 3 participants, 5 hardest and easiest puzzles, MapTap weights ×1 ×1 ×2 ×3 ×3.
-- **Eligibility** (D39): `GAMES_LEADERBOARD_MIN_PLAYED` (default 3) and `GAMES_LEADERBOARD_MIN_PERCENT` (default 25), validated at startup by `LeaderboardEligibility` and applied only in `StatsCalculator`. Every leaderboard response carries the rule it used (`rule: {minimum, fraction}`) and `minPlayed`. Ranked players come first; ineligible ones follow, unranked (`rank` null, `eligible` false), by games played.
+- **Eligibility** (D39, D84): `GAMES_LEADERBOARD_MIN_PERCENT` (default 35), validated at startup by `LeaderboardEligibility` and applied only in `StatsCalculator`; the removed `GAMES_LEADERBOARD_MIN_PLAYED` stops the API if set. Every leaderboard response carries the rule it used (`rule: {fraction}`) and `minPlayed`. Ranked players come first; ineligible ones follow, unranked (`rank` null, `eligible` false), by games played.
 - **Not built:** the round heatmap (a dashboard view of `/rounds`) and player-normalized difficulty (deferred).
 
 ## 14. MVP

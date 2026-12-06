@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   DASH,
+  describeEligibility,
   formatDecimal,
   formatInteger,
   formatPercent,
@@ -256,7 +257,7 @@ export function LeaderboardTable({ board, game, sort, onSort, caption }: TablePr
 // --- Overview snapshot ----------------------------------------------------------------------
 
 export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game: GameSlug }): JSX.Element {
-  const { ranked, ineligible } = splitLeaderboard(board);
+  const { ranked } = splitLeaderboard(board);
   const unit = game === "tradle" ? "guesses" : "avg";
   return (
     <div className="flex flex-col gap-2">
@@ -284,7 +285,7 @@ export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game:
       </table>
       {ranked.length === 0 && <p className="m-0 text-sm">Nobody ranked yet in this period.</p>}
       <p className="m-0 text-xs opacity-70">
-        {ineligible.length > 0 ? `${ineligible.length} not yet ranked (fewer than ${board.minPlayed} played). ` : ""}
+        {describeEligibility(board.rule)}{" "}
         <Link className="mc-link" to={routes.leaderboards(game)}>
           Full leaderboard
         </Link>

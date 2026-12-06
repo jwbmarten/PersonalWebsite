@@ -46,8 +46,8 @@ class StatsCalculatorTest {
         return new StatsCalculator<>(game, Comparator.<String>naturalOrder(), eligibility);
     }
 
-    static Stats.EligibilityRule rule(int minimum, String fraction) {
-        return new Stats.EligibilityRule(minimum, new BigDecimal(fraction));
+    static Stats.EligibilityRule rule(String fraction) {
+        return new Stats.EligibilityRule(new BigDecimal(fraction));
     }
 
     static long id(String name) {
@@ -195,30 +195,61 @@ class StatsCalculatorTest {
 
         @Test
         void eligibilityFollowsTheDefaultRule() {
-            // D39: min(available, max(3, ceil(25% x available))).
+            // D84: ceil(35% x available), with no floor of puzzles.
             Stats.EligibilityRule rule = LeaderboardEligibility.DEFAULT;
-            assertThat(StatsCalculator.minPlayed(0, rule)).isZero();
-            assertThat(StatsCalculator.minPlayed(2, rule)).isEqualTo(2); // capped at available
-            assertThat(StatsCalculator.minPlayed(3, rule)).isEqualTo(3);
-            assertThat(StatsCalculator.minPlayed(5, rule)).isEqualTo(3); // a weekly range with 5 puzzles
-            assertThat(StatsCalculator.minPlayed(7, rule)).isEqualTo(3);
-            assertThat(StatsCalculator.minPlayed(12, rule)).isEqualTo(3);
-            assertThat(StatsCalculator.minPlayed(13, rule)).isEqualTo(4); // ceil(3.25)
-            assertThat(StatsCalculator.minPlayed(20, rule)).isEqualTo(5);
-            assertThat(StatsCalculator.minPlayed(21, rule)).isEqualTo(6); // ceil(5.25)
-            assertThat(StatsCalculator.minPlayed(40, rule)).isEqualTo(10);
-            assertThat(StatsCalculator.minPlayed(100, rule)).isEqualTo(25);
+            assertThat(StatsCalculator.minPlayed(0, rule)).isZero(); // an empty range
+            assertThat(StatsCalculator.minPlayed(1, rule)).isEqualTo(1); // ceil(0.35)
+            assertThat(StatsCalculator.minPlayed(2, rule)).isEqualTo(1); // ceil(0.7): no three-game floor
+            assertThat(StatsCalculator.minPlayed(3, rule)).isEqualTo(2); // ceil(1.05)
+            assertThat(StatsCalculator.minPlayed(5, rule)).isEqualTo(2); // ceil(1.75)
+            assertThat(StatsCalculator.minPlayed(7, rule)).isEqualTo(3); // ceil(2.45)
+            assertThat(StatsCalculator.minPlayed(12, rule)).isEqualTo(5); // ceil(4.2)
+            assertThat(StatsCalculator.minPlayed(20, rule)).isEqualTo(7); // exactly 7.0: not rounded up further
+            assertThat(StatsCalculator.minPlayed(21, rule)).isEqualTo(8); // ceil(7.35)
+            assertThat(StatsCalculator.minPlayed(40, rule)).isEqualTo(14);
+            assertThat(StatsCalculator.minPlayed(44, rule)).isEqualTo(16); // ceil(15.4): the rehearsal's all-time MapTap
+            assertThat(StatsCalculator.minPlayed(100, rule)).isEqualTo(35);
+            assertThat(StatsCalculator.minPlayed(366, rule)).isEqualTo(129); // ceil(128.1)
         }
 
         @Test
-        void eligibilityFollowsAConfiguredRule() {
-            assertThat(StatsCalculator.minPlayed(20, rule(5, "0.25"))).isEqualTo(5); // the original rule
-            assertThat(StatsCalculator.minPlayed(7, rule(5, "0.25"))).isEqualTo(5);
-            assertThat(StatsCalculator.minPlayed(4, rule(5, "0.25"))).isEqualTo(4); // still capped
-            assertThat(StatsCalculator.minPlayed(100, rule(3, "0"))).isEqualTo(3); // floor only
-            assertThat(StatsCalculator.minPlayed(9, rule(1, "0.5"))).isEqualTo(5); // ceil(4.5)
-            assertThat(StatsCalculator.minPlayed(30, rule(1, "0.333"))).isEqualTo(10); // ceil(9.99)
-            assertThat(StatsCalculator.minPlayed(30, rule(1, "1"))).isEqualTo(30);
+        void eligibilityFollowsAConfiguredShare() {
+            assertThat(StatsCalculator.minPlayed(20, rule("0.25"))).isEqualTo(5);
+            assertThat(StatsCalculator.minPlayed(100, rule("0"))).isZero(); // everyone with a result qualifies
+            assertThat(StatsCalculator.minPlayed(9, rule("0.5"))).isEqualTo(5); // ceil(4.5)
+            assertThat(StatsCalculator.minPlayed(30, rule("0.333"))).isEqualTo(10); // ceil(9.99)
+            assertThat(StatsCalculator.minPlayed(30, rule("1"))).isEqualTo(30); // never more than available
+        }
+
+        @Test
+        void theThresholdIsInclusiveAtTheBoundary() {
+            // 20 puzzles: 7 played qualifies (exactly 35%), 6 does not.
+            List<StatsRow<String>> rows = new ArrayList<>();
+            for (int day = 0; day < 20; day++) {
+                rows.add(score("Al", D1.plusDays(day), 800));
+                if (day < 7) {
+                    rows.add(score("Bo", D1.plusDays(day), 700));
+                }
+                if (day < 6) {
+                    rows.add(score("Cy", D1.plusDays(day), 990));
+                }
+            }
+            Stats.Leaderboard<String> board = calculator(MAPTAP).leaderboard(rows, rows, D1.plusDays(19), null, null);
+            assertThat(board.minPlayed()).isEqualTo(7);
+            assertThat(entry(board, "Bo").eligible()).isTrue();
+            assertThat(entry(board, "Cy").eligible()).isFalse();
+            assertThat(entry(board, "Cy").rank()).isNull();
+            assertThat(board.players()).extracting(Stats.LeaderboardEntry::player).containsExactly("Al", "Bo", "Cy");
+        }
+
+        @Test
+        void aShortRangeNeedsNoThreeGameMinimum() {
+            // Two puzzles: one played is enough (ceil(0.7) = 1), where the old floor of three ranked nobody.
+            List<StatsRow<String>> rows = List.of(score("Al", D1, 800), score("Bo", D1.plusDays(1), 900));
+            Stats.Leaderboard<String> board = calculator(MAPTAP).leaderboard(rows, rows, D1.plusDays(1), D1, D1.plusDays(1));
+            assertThat(board.available()).isEqualTo(2);
+            assertThat(board.minPlayed()).isEqualTo(1);
+            assertThat(board.players()).extracting(Stats.LeaderboardEntry::rank).containsExactly(1, 2);
         }
 
         @Test
@@ -252,8 +283,8 @@ class StatsCalculatorTest {
             assertThat(entry(board, "Di").played()).isEqualTo(2);
             assertThat(entry(board, "Di").average()).isEqualByComparingTo("990.0");
 
-            // The same rows under the original floor of 5: only Al is ranked.
-            Stats.Leaderboard<String> strict = calculator(MAPTAP, rule(5, "0.25")).leaderboard(rows, rows,
+            // The same rows under a 70% share (5 of 7): only Al is ranked.
+            Stats.Leaderboard<String> strict = calculator(MAPTAP, rule("0.7")).leaderboard(rows, rows,
                     D1.plusDays(6), D1, D1.plusDays(6));
             assertThat(strict.minPlayed()).isEqualTo(5);
             assertThat(strict.players()).extracting(Stats.LeaderboardEntry::rank).containsExactly(1, null, null, null);
@@ -275,8 +306,8 @@ class StatsCalculatorTest {
             rows.add(score("Cy", D1.plusDays(3), 600));
             rows.add(score("Bo", D1.plusDays(4), 700));
             rows.add(score("Bo", D1.plusDays(5), 700));
-            // A floor of 5 keeps Al (3 played) ineligible; this test is about wins, not the threshold.
-            Stats.Leaderboard<String> board = calculator(MAPTAP, rule(5, "0.25")).leaderboard(rows, rows,
+            // A 70% share (5 of 6) keeps Al (3 played) ineligible; this test is about wins, not the threshold.
+            Stats.Leaderboard<String> board = calculator(MAPTAP, rule("0.7")).leaderboard(rows, rows,
                     D1.plusDays(5), null, null);
 
             assertThat(board.available()).isEqualTo(6);
