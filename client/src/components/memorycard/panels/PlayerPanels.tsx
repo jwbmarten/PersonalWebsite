@@ -70,7 +70,7 @@ export function GameCard({ board, slug, game }: { board: Leaderboard; slug: stri
             {entry.rank ? <RankMark rank={entry.rank} /> : <span className="mc-gcard__rank-none">Not ranked</span>}
           </dd>
           <dd className="mc-gcard__note">
-            {entry.rank ? `of ${plural(ranked, "ranked player")}` : `${plural(short, "more puzzle")} to qualify`}
+            {entry.rank ? `of ${plural(ranked, "ranked player")}` : `${formatInteger(short)} more to qualify`}
           </dd>
         </dl>
       </div>
