@@ -133,7 +133,7 @@ const MEDALS = {
 } as const;
 
 /** The backend's rank, as a gold, silver or bronze medal for ranks 1–3 (tied players share one). */
-function RankMark({ rank }: { rank?: number }): JSX.Element {
+export function RankMark({ rank }: { rank?: number }): JSX.Element {
   if (rank === undefined) return <span className="mc-lb__norank">{DASH}</span>;
   const medal = rank <= 3 ? MEDALS[rank as 1 | 2 | 3] : undefined;
   if (!medal) return <span className="mc-lb__ranknum">{rank}</span>;

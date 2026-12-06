@@ -150,7 +150,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
           {GAME_SLUGS.map((g) => (
             <Panel key={g} title={GAMES[g].name} icon={<GameIcon game={g} />} game={g} headingLevel={3} period="All time">
               <Query query={boards[g]} rows={4}>
-                {(b) => <GameCard entry={b.players.find((p) => p.player.slug === slug)} game={g} available={b.available} />}
+                {(b) => <GameCard board={b} slug={slug} game={g} />}
               </Query>
             </Panel>
           ))}

@@ -606,16 +606,6 @@ export function TradleDistribution({ attempts, height = 210, counts = false }: {
   );
 }
 
-export function Stat({ label, value, note, emphasis = false }: { label: string; value: string; note?: string; emphasis?: boolean }): JSX.Element {
-  return (
-    <div className="min-w-0">
-      <dt className="mc-label opacity-70">{label}</dt>
-      <dd className={`m-0 leading-tight ${emphasis ? "mc-stat--lead" : "text-2xl font-bold"}`}>{value}</dd>
-      {note && <dd className="m-0 text-xs opacity-65">{note}</dd>}
-    </div>
-  );
-}
-
 // --- MapTap rounds --------------------------------------------------------------------------
 
 export function MapTapRoundsChart({ rounds }: { rounds: MapTapRound[] }): JSX.Element {
