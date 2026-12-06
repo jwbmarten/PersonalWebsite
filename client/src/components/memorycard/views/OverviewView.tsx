@@ -125,13 +125,12 @@ export function OverviewView(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-[var(--mc-gap-lg)]">
-      <div className="grid items-center gap-[var(--mc-gap-sm)] lg:grid-cols-[auto_minmax(0,1fr)]">
-        <div className="flex flex-col items-center gap-2 lg:items-start">
+      <WinnersStrip daily={day} controls={
+        <>
           <DateStepper date={date} max={max} onChange={selectDate} />
           <TodayStatus following={following} isToday={isToday} onFollow={followToday} />
-        </div>
-        <WinnersStrip daily={day} />
-      </div>
+        </>
+      } />
 
       {/* One grid. The source order is the reading order on phones and for keyboard and screen
           reader users: the day's results (scoreboard, heatmap, GeoHistory, Tradle), performance,

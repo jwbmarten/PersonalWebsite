@@ -100,17 +100,18 @@ export function scoreboardRows(daily: Daily): ScoreRow[] {
 }
 
 export type WinnerSummary =
-  | { kind: "winners"; players: Player[] }
-  | { kind: "solo"; player: Player }
+  /** {@code result} is the winning entry (tied winners share its value). */
+  | { kind: "winners"; players: Player[]; result: BoardEntry }
+  | { kind: "solo"; player: Player; result: BoardEntry }
   | { kind: "no-winner"; reason: string }
   | { kind: "no-results" };
 
 /** Who won each game on the day, or why nobody did. */
 export function winnerSummary(board: Board | undefined): WinnerSummary {
   if (!board) return { kind: "no-results" };
-  const winners = board.entries.filter((e) => e.winner).map((e) => e.player);
-  if (winners.length > 0) return { kind: "winners", players: winners };
-  if (board.participants === 1) return { kind: "solo", player: board.entries[0].player };
+  const winners = board.entries.filter((e) => e.winner);
+  if (winners.length > 0) return { kind: "winners", players: winners.map((e) => e.player), result: winners[0] };
+  if (board.participants === 1) return { kind: "solo", player: board.entries[0].player, result: board.entries[0] };
   return { kind: "no-winner", reason: board.game === "tradle" ? "Nobody solved it" : "No winner" };
 }
 

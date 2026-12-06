@@ -1,6 +1,6 @@
 // The Overview's day-specific pieces: the date stepper, the winners strip and the combined
 // daily scoreboard (one column per game; no total, no cross-game rank).
-import { Fragment, useId, useState, type JSX } from "react";
+import { Fragment, useId, useState, type JSX, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { addDays } from "../../../lib/memorycard/ranges";
 import { DASH, formatDecimal, formatInteger, formatLongDate, formatPercent, formatResult } from "../../../lib/memorycard/format";
@@ -60,52 +60,61 @@ export function DateStepper({ date, max, onChange }: DateStepperProps): JSX.Elem
   );
 }
 
-// --- Winners strip --------------------------------------------------------------------------
+// --- Daily winners ---------------------------------------------------------------------------
 
-/** One game's winner(s), names first; ties, solo days and no-winner days say so. */
-function WinnerNames({ summary }: { summary: WinnerSummary }): JSX.Element {
-  switch (summary.kind) {
-    case "winners":
-      return (
-        <>
-          <span className="mc-winners__name">{summary.players.map((p) => p.name).join(" & ")}</span>
-          {summary.players.length > 1 && <span className="mc-winners__tag">Tied</span>}
-        </>
-      );
-    case "solo":
-      return (
-        <>
-          <span className="mc-winners__name">{summary.player.name}</span>
-          <span className="mc-winners__tag mc-winners__tag--quiet">Only player</span>
-        </>
-      );
-    case "no-winner":
-      return <span className="mc-winners__none">{summary.reason}</span>;
-    case "no-results":
-      return <span className="mc-winners__none">No results</span>;
+/** One game's winner(s) and the winning result; ties, solo days and no-winner days say so. */
+function WinnerCard({ game, summary }: { game: GameSlug; summary: WinnerSummary | undefined }): JSX.Element {
+  const unit = game === "tradle" ? "guesses" : "points";
+  let body: JSX.Element;
+  if (!summary) {
+    body = <span className="mc-winners__none">…</span>;
+  } else if (summary.kind === "winners" || summary.kind === "solo") {
+    const names = summary.kind === "winners" ? summary.players.map((p) => p.name) : [summary.player.name];
+    const tied = names.length > 1;
+    body = (
+      <>
+        <span className="mc-winners__name">{names.join(" & ")}</span>
+        <span className="mc-winners__result">
+          <strong>{formatResult(summary.result)}</strong> {unit}
+          {tied && <span className="mc-winners__note mc-winners__note--tied"> · tied</span>}
+          {summary.kind === "solo" && <span className="mc-winners__note"> · only player</span>}
+        </span>
+      </>
+    );
+  } else {
+    body = <span className="mc-winners__none">{summary.kind === "no-winner" ? summary.reason : "No results"}</span>;
   }
+  return (
+    <li className={`mc-winners__card mc-winners__card--${game}`}>
+      <span className="mc-winners__game">
+        <GameIcon game={game} className="h-3.5 w-3.5 flex-none" />
+        {GAMES[game].name}
+      </span>
+      <span className="mc-winners__body">{body}</span>
+    </li>
+  );
 }
 
-/** The day's winners: a full-width strip, one block per game with the names large. */
-export function WinnersStrip({ daily }: { daily: Daily | undefined }): JSX.Element {
+/**
+ * The Overview's lead (D88): a "Daily winners" heading with the date controls on the same row
+ * (below it on phones), then one compact card per game across the full width, each with a thin
+ * top accent in the game's colour, the winner's name and the winning result.
+ */
+export function WinnersStrip({ daily, controls }: { daily: Daily | undefined; controls: ReactNode }): JSX.Element {
   const boards = daily ? boardsByGame(daily) : {};
   return (
     <section className="mc-winners" aria-labelledby="mc-winners-title">
-      <div className="mc-winners__title mc-slant">
-        <TrophyIcon className="h-6 w-6 flex-none" />
-        <h2 className="mc-display m-0 whitespace-nowrap" id="mc-winners-title">Daily winners</h2>
+      <div className="mc-winners__head">
+        <h2 className="mc-winners__title mc-display" id="mc-winners-title">
+          <TrophyIcon className="mc-winners__trophy" />
+          Daily winners
+        </h2>
+        <span className="mc-winners__rule" aria-hidden="true" />
+        <div className="mc-winners__controls">{controls}</div>
       </div>
-      <ul className="mc-winners__list mc-slant">
+      <ul className="mc-winners__list">
         {GAME_SLUGS.map((game) => (
-          <li key={game} className="mc-winners__item">
-            <span className={`mc-winners__game mc-winners__game--${game}`}>
-              <GameIcon game={game} className="h-3.5 w-3.5" />
-              {GAMES[game].name}
-            </span>
-            <span className="mc-winners__who">
-              {daily ? <WinnerNames summary={winnerSummary(boards[game])} /> : <span className="mc-winners__none">…</span>}
-            </span>
-          </li>
+          <WinnerCard key={game} game={game} summary={daily ? winnerSummary(boards[game]) : undefined} />
         ))}
       </ul>
     </section>

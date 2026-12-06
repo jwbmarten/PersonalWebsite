@@ -322,7 +322,20 @@ describe("Memorycard transforms", () => {
     const failed = boardsByGame(fixture<Daily>(paths.daily("2026-11-14"))).tradle;
     assert.deepEqual(winnerSummary(failed), { kind: "no-winner", reason: "Nobody solved it" });
     const solo = boardsByGame(fixture<Daily>(paths.daily("2026-10-05"))).geohistory;
-    assert.equal(winnerSummary(solo).kind, "solo");
+    const soloSummary = winnerSummary(solo);
+    assert.equal(soloSummary.kind, "solo");
+    if (soloSummary.kind === "solo") assert.equal(soloSummary.result, solo!.entries[0]);
+    // Winners carry the winning entry, so the Overview can show the winning result; tied winners
+    // share its value.
+    const tied = boardsByGame(fixture<Daily>(paths.daily("2026-11-29"))).tradle!;
+    const tiedSummary = winnerSummary(tied);
+    assert.equal(tiedSummary.kind, "winners");
+    if (tiedSummary.kind === "winners") {
+      assert.ok(tiedSummary.players.length > 1);
+      const winners = tied.entries.filter((e) => e.winner);
+      assert.equal(tiedSummary.result, winners[0]);
+      assert.ok(winners.every((e) => e.attempts === tiedSummary.result.attempts && e.solved === tiedSummary.result.solved));
+    }
     assert.deepEqual(winnerSummary(undefined), { kind: "no-results" });
     assert.deepEqual(fixture<Daily>(paths.daily("2026-10-12")).boards, []);
     assert.equal(boardsByGame(fixture<Daily>(paths.daily("2026-11-28"))).tradle, undefined);
