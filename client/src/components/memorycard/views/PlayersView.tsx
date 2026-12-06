@@ -34,7 +34,7 @@ export function PlayersView(): JSX.Element {
 
 function PlayerPicker({ directory, query }: { directory?: PlayerDirectory; query: ReturnType<typeof useGamesQuery<PlayerDirectory>> }): JSX.Element {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-[var(--mc-gap)]">
       <ViewHeader title="Players" />
       <Query query={query} rows={6} isEmpty={(d) => d.players.length === 0} empty="No public players yet.">
         {() => (
@@ -114,7 +114,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
 
   if (history.status === "error" && directory && !known) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-[var(--mc-gap)]">
         <BackToPlayers />
         <ViewHeader title="Players" />
         <Panel title="Player not found" tone="light">
@@ -126,7 +126,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-[var(--mc-gap)]">
       <div className="flex flex-col gap-3">
         <BackToPlayers />
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -146,9 +146,9 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
 
       <section className="flex flex-col gap-3" aria-labelledby="mc-summary-title">
         <h3 className="mc-subhead mc-display" id="mc-summary-title">All-time summary</h3>
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid gap-[var(--mc-gap)] lg:grid-cols-3">
           {GAME_SLUGS.map((g) => (
-            <Panel key={g} title={GAMES[g].name} icon={<GameIcon game={g} />} game={g} headingLevel={3} period="All time">
+            <Panel key={g} title={GAMES[g].name} icon={<GameIcon game={g} />} game={g} headingLevel={3}>
               <Query query={boards[g]} rows={4}>
                 {(b) => <GameCard board={b} slug={slug} game={g} />}
               </Query>
@@ -157,13 +157,13 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
         </div>
       </section>
 
-      <section className="mc-breakdown flex flex-col gap-7" aria-labelledby="mc-breakdown-title">
+      <section className="mc-breakdown flex flex-col gap-[var(--mc-gap-lg)]" aria-labelledby="mc-breakdown-title">
         <div className="flex flex-col gap-4">
           <h3 className="mc-subhead mc-subhead--major mc-display" id="mc-breakdown-title">Game breakdown</h3>
           <GameNav game={game} labelledBy="mc-breakdown-title" />
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+        <div className="grid gap-[var(--mc-gap)] xl:grid-cols-[1.4fr_1fr]">
           <Panel title={`${GAMES[game].name} history`} icon={<ChartIcon />} period={lastYear}
             footer={GAMES[game].scale}>
             <Query query={history} rows={6} isEmpty={(h) => h.points.length === 0} empty={`No ${GAMES[game].name} results in the last year.`}>
@@ -178,7 +178,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
           </Panel>
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-2">
+        <div className="grid gap-[var(--mc-gap)] xl:grid-cols-2">
           <Panel title="Participation" icon={<GameIcon game={game} />} period={lastYear}>
             <Query query={history} rows={4}>
               {(h) => <PlayerCalendar history={h} game={game} from={span.from!} to={span.to!} kind="participation" collectedFrom={collectedFrom} />}

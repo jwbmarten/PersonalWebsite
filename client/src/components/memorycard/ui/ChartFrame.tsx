@@ -24,7 +24,7 @@ export function ChartFrame({ summary, table, height = 220, header, below, childr
   return (
     <figure className="m-0 flex flex-col gap-2">
       {header && <div className="flex flex-col gap-1.5">{header}</div>}
-      <div role="img" aria-label={summary} style={height === null ? undefined : { height }} className="w-full min-w-0">
+      <div role="img" aria-label={summary} style={height === null ? undefined : { height: `calc(${height}px * var(--mc-chart-scale, 1))` }} className="w-full min-w-0">
         {children}
       </div>
       {below}

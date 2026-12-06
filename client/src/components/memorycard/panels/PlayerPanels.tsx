@@ -8,6 +8,7 @@ import {
   formatFraction,
   formatInteger,
   formatMediumDate,
+  formatOrdinal,
   formatPercent,
   formatResult,
   formatShortDate,
@@ -18,56 +19,72 @@ import { GAMES, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
 import { calendarMonths, calendarWeeks, performanceLevel, type CalendarCell } from "../../../lib/memorycard/transform";
 import type { GameSlug, History, Leaderboard, LeaderboardEntry, Player, Records } from "../../../lib/memorycard/types";
-import { TrophyIcon } from "../ui/icons";
+import { FlameIcon, TrophyIcon } from "../ui/icons";
 import { RankMark } from "./LeaderboardPanels";
 
 /** "+3.6 vs all-time": recent form against the player's all-time average, to one decimal. */
 function formDelta(form: LeaderboardEntry["form"]): string {
   const delta = Math.round((form.recent - form.overall) * 10) / 10;
-  if (delta === 0) return "level with all-time";
-  return `${delta > 0 ? "+" : "\u2212"}${formatDecimal(Math.abs(delta))} vs all-time`;
+  if (delta === 0) return "level with the all-time average";
+  return `${delta > 0 ? "+" : "\u2212"}${formatDecimal(Math.abs(delta))} against the all-time average`;
 }
 
 /** One figure in a card row: label, value, then a short note. */
-function CardStat({ label, value, note, title }: { label: string; value: string; note?: string; title?: string }): JSX.Element {
+function CardStat({ label, value, note, title, icon }: {
+  label: string;
+  value: string;
+  note?: string;
+  title?: string;
+  icon?: JSX.Element;
+}): JSX.Element {
   return (
     <div className="mc-gcard__stat" title={title}>
       <dt className="mc-gcard__label">{label}</dt>
-      <dd className="mc-gcard__value">{value}</dd>
+      <dd className="mc-gcard__value">{icon}{value}</dd>
       {note && <dd className="mc-gcard__note">{note}</dd>}
     </div>
   );
 }
 
 /**
- * A player's all-time card for one game (D86): the average and the rank lead; then best, wins and
- * recent form (Tradle: fewest guesses, wins, solve rate); then participation against the ranking
- * threshold; then streaks. Every figure is the all-time leaderboard's, so the rank here is the
- * one on the Leaderboards and Overview, under the same eligibility rule.
+ * A player's all-time card for one game (D86, compacted in D87): the average and the rank side
+ * by side; one row of best, wins and recent form (Tradle: fewest guesses, wins, solve rate);
+ * participation against the ranking threshold in a shaded box; then streaks. Every figure is the
+ * all-time leaderboard's, so the rank here is the one on the Leaderboards and Overview, under
+ * the same eligibility rule; the tooltips state each figure's definition and denominator.
  */
 export function GameCard({ board, slug, game }: { board: Leaderboard; slug: string; game: GameSlug }): JSX.Element {
   const entry = board.players.find((p) => p.player.slug === slug);
   if (!entry) return <p className="m-0 text-sm">No public {GAMES[game].name} results yet.</p>;
   const tradle = game === "tradle";
+  const unit = tradle ? "guesses" : "points";
   const ranked = board.players.filter((p) => p.eligible).length;
   const share = board.available === 0 ? 0 : (entry.played * 100) / board.available;
   const threshold = board.available === 0 ? 0 : Math.min(100, (board.minPlayed * 100) / board.available);
   const short = Math.max(0, board.minPlayed - entry.played);
   const rule = formatFraction(board.rule.fraction);
-  const rankTitle = `All-time rank by average among players who have played at least ${eligibilityCount(board.available, board.minPlayed)} (${rule})`;
+  const criterion = `ranked from ${eligibilityCount(board.available, board.minPlayed)} played (${rule} of the available puzzles)`;
   const solveStreak = entry.attempts?.solveStreak;
+  const current = entry.streak.current;
   return (
     <div className={`mc-gcard mc-gcard--${game}`}>
-      <div className="mc-gcard__hero">
+      <div className="mc-gcard__top">
         <dl className="mc-gcard__primary">
-          <dt className="mc-gcard__label">{tradle ? "Avg guesses" : "Avg score"}</dt>
+          <dt className="mc-gcard__label">{tradle ? "Average guesses" : "Average score"}</dt>
           <dd className="mc-gcard__lead">{formatDecimal(entry.average)}</dd>
-          <dd className="mc-gcard__note">{tradle ? `Per puzzle · ${TRADLE_X_SHORT}` : "Per puzzle, out of 1,000"}</dd>
+          <dd className="mc-gcard__note">{tradle ? `Fewer is better · ${TRADLE_X_SHORT}` : "Out of 1,000 points"}</dd>
         </dl>
-        <dl className={`mc-gcard__rank${entry.rank ? "" : " mc-gcard__rank--none"}`} title={rankTitle}>
+        <dl className="mc-gcard__rank" title={`All-time rank by average; ${criterion}`}>
           <dt className="mc-gcard__label">Rank</dt>
           <dd className="mc-gcard__rank-mark">
-            {entry.rank ? <RankMark rank={entry.rank} /> : <span className="mc-gcard__rank-none">Not ranked</span>}
+            {entry.rank ? (
+              <>
+                {entry.rank <= 3 && <span aria-hidden="true"><RankMark rank={entry.rank} /></span>}
+                <span className="mc-gcard__rank-num">#{entry.rank}</span>
+              </>
+            ) : (
+              <span className="mc-gcard__rank-none">Not ranked</span>
+            )}
           </dd>
           <dd className="mc-gcard__note">
             {entry.rank ? `of ${plural(ranked, "ranked player")}` : `${formatInteger(short)} more to qualify`}
@@ -77,132 +94,148 @@ export function GameCard({ board, slug, game }: { board: Leaderboard; slug: stri
 
       <dl className="mc-gcard__row">
         <CardStat label={tradle ? "Fewest guesses" : "Best"} value={entry.best ? formatInteger(entry.best.value) : DASH}
-          note={entry.best ? (entry.best.count > 1 ? `${entry.best.count} times` : "Once") : undefined} />
+          note={entry.best ? `${unit}${entry.best.count > 1 ? ` · ${entry.best.count} times` : ""}` : undefined} />
         <CardStat label="Wins" value={formatInteger(entry.wins)}
-          note={entry.winPercent === undefined ? "No contested puzzles" : `${formatPercent(entry.winPercent)} of ${plural(entry.competitivePlayed, "contested puzzle")}`}
-          title="Win rate: wins ÷ puzzles played with at least one other player and a winner; a missed puzzle never counts" />
+          note={entry.winPercent === undefined ? "No contested puzzles" : `${formatPercent(entry.winPercent)} win rate`}
+          title={entry.winPercent === undefined
+            ? "No puzzles played with at least one other player and a winner yet"
+            : `Win rate: ${formatInteger(entry.wins)} wins of ${plural(entry.competitivePlayed, "contested puzzle")} (played with at least one other player and a winner); a missed puzzle never counts`} />
         {tradle ? (
           <CardStat label="Solve rate" value={formatPercent(entry.attempts?.solveRate)}
             note={entry.attempts ? `${formatInteger(entry.attempts.solved)} of ${formatInteger(entry.played)} solved` : undefined} />
         ) : (
           <CardStat label="Recent form" value={formatDecimal(entry.form.recent)}
-            note={`Last ${entry.form.results} · ${formDelta(entry.form)}`}
-            title={`Average of the last ${entry.form.results} results, against the all-time average of ${formatDecimal(entry.form.overall)}`} />
+            note={`Last ${plural(entry.form.results, "result")}`}
+            title={`Average of the last ${plural(entry.form.results, "result")}: ${formDelta(entry.form)} (${formatDecimal(entry.form.overall)})`} />
         )}
       </dl>
 
-      <div className="mc-gcard__section">
-        <div className="mc-gcard__section-head">
+      <div className="mc-gcard__part" title={`Puzzles played of those available all time; ${criterion}`}>
+        <div className="mc-gcard__part-head">
           <span className="mc-gcard__label">Participation</span>
-          <span className="mc-gcard__pct">{formatPercent(share)}</span>
+          <span className="mc-gcard__part-figures">
+            {formatInteger(entry.played)} / {formatInteger(board.available)} · {formatPercent(share)}
+            <span className="mc-sr-only"> ({formatInteger(entry.played)} of {plural(board.available, "puzzle")} played)</span>
+          </span>
         </div>
-        <p className="mc-gcard__count">
-          <strong>{formatInteger(entry.played)}</strong> of {plural(board.available, "puzzle")}
-        </p>
         <div className="mc-gcard__bar" aria-hidden="true">
           <span className="mc-gcard__fill" style={{ width: `${Math.min(100, share)}%` }} />
           <span className="mc-gcard__mark" style={{ left: `${threshold}%` }} />
         </div>
-        <p className="mc-gcard__note">
-          Ranked from {eligibilityCount(board.available, board.minPlayed)} ({rule})
-        </p>
+        <p className="mc-gcard__note">{rule} minimum to qualify</p>
       </div>
 
-      <div className="mc-gcard__section">
-        <span className="mc-gcard__label">Streaks</span>
-        <dl className={`mc-gcard__streaks${tradle ? " mc-gcard__streaks--3" : ""}`}>
-          <CardStat label="Current" value={entry.streak.current === undefined ? DASH : plural(entry.streak.current, "day")}
-            note="As of today" title="Consecutive puzzles played; it continues while the last one played is today's or yesterday's" />
-          <CardStat label="Longest" value={plural(entry.streak.longest, "day")} note="All time" />
-          {tradle && (
-            <CardStat label="Solve streak" value={formatInteger(solveStreak?.current ?? 0)}
-              note={`Longest ${formatInteger(solveStreak?.longest ?? 0)}`}
-              title="Consecutive Tradle puzzles solved; a missed puzzle or a failure ends it" />
-          )}
-        </dl>
-      </div>
+      <dl className={`mc-gcard__streaks${tradle ? " mc-gcard__streaks--3" : ""}`}>
+        <CardStat label="Current streak" value={current === undefined ? DASH : plural(current, "day")}
+          icon={current ? <FlameIcon className="mc-gcard__flame" /> : undefined}
+          title="Consecutive puzzles played, as of today; it continues while the last one played is today's or yesterday's" />
+        <CardStat label="Longest streak" value={plural(entry.streak.longest, "day")} title="Most consecutive puzzles played, all time" />
+        {tradle && (
+          <CardStat label="Solve streak" value={formatInteger(solveStreak?.current ?? 0)}
+            note={`Longest ${formatInteger(solveStreak?.longest ?? 0)}`}
+            title="Consecutive Tradle puzzles solved; a missed puzzle or a failure ends it" />
+        )}
+      </dl>
     </div>
   );
 }
 
-/**
- * The records tables' columns: place (a trophy for the leading record), figure, date (with the
- * player on Analysis), then rank or players. Both lists share fixed widths, so figures, dates
- * and counts line up down and across them.
- */
-function RecordColumns(): JSX.Element {
+/** A record's context, on the leading record and in the rows: "Won" in gold, or "2nd of 6". */
+function RecordContext({ won, rank, participants, margin, long }: {
+  won?: boolean;
+  rank?: number;
+  participants: number;
+  margin: boolean;
+  long: boolean;
+}): JSX.Element {
+  if (margin) return <span className="mc-recs__ctx">{plural(participants, "player")}</span>;
+  if (won) return <span className="mc-recs__ctx mc-recs__ctx--won">Won</span>;
   return (
-    <colgroup>
-      <col className="mc-records__col-pos" />
-      <col className="mc-records__col-value" />
-      <col />
-      <col className="mc-records__col-meta" />
-    </colgroup>
+    <span className="mc-recs__ctx">
+      {formatOrdinal(rank ?? 0)} of {long ? plural(participants, "player") : formatInteger(participants)}
+    </span>
   );
 }
 
-/** A value's unit: small and muted, in a slot of its own so the figures stay aligned. */
-function RecordUnit({ unit }: { unit: string }): JSX.Element {
-  return <span className="mc-records__unit">{unit}</span>;
-}
-
-/**
- * One record's row: its place, the figure, who (when listed) and when, then its context. The
- * leading record (D86) is set apart: a highlighted surface, a trophy and a larger figure.
- */
-function RecordRow({ place, value, unit, player, date, puzzleKey, meta, won = false, game }: {
-  place: number;
+interface RecordItem {
+  key: string;
   value: string;
-  unit: string;
   player?: Player;
   date?: string;
   puzzleKey: string;
-  meta: string;
   won?: boolean;
-  game: GameSlug;
-}): JSX.Element {
-  const when = date ? <Link className="mc-link" to={routes.overview(date)}>{formatMediumDate(date)}</Link> : `#${puzzleKey}`;
-  const lead = place === 1;
-  return (
-    <tr className={lead ? "mc-records__lead" : undefined}>
-      <td className="mc-records__pos">
-        {lead ? <TrophyIcon className="mc-records__trophy" /> : place}
-        {lead && <span className="mc-sr-only">1</span>}
-      </td>
-      <td className="mc-num mc-records__value"><strong>{value}</strong><RecordUnit unit={unit} /></td>
-      {player ? (
-        // The player and the date: side by side in two aligned columns when the list is wide
-        // enough, the date under the name when it is not.
-        <th scope="row" className="mc-records__entry">
-          <span className="mc-records__entry-grid">
-            <span className="mc-records__who">
-              <Link className="mc-link" to={routes.player(player.slug, game)}>{player.name}</Link>
-            </span>
-            <span className="mc-records__when">{when}</span>
-          </span>
-        </th>
-      ) : (
-        <td className="mc-records__date">{when}</td>
-      )}
-      <td className="mc-records__meta">{won ? <span className="mc-records__won">Won</span> : meta}</td>
-    </tr>
-  );
+  rank?: number;
+  participants: number;
 }
 
-/** A records list's heading: a small angular label, as on the Overview's statistics strip. */
-function RecordsHeading({ children }: { children: string }): JSX.Element {
+/**
+ * One records list (D86, redesigned in D87): a simple uppercase label; the leading record in a
+ * shaded box with a trophy, a large figure, its date and context; then compact rows with
+ * alternating backgrounds (figure, the player on Analysis, then date over context). Dates link
+ * to that day's Overview. Only the records there are are shown.
+ */
+function RecordGroup({ title, items, unit, game, margin, empty }: {
+  title: string;
+  items: RecordItem[];
+  unit: string;
+  game: GameSlug;
+  margin: boolean;
+  empty: string;
+}): JSX.Element {
+  const [lead, ...rest] = items;
+  // Rows drop the year only when every record in the list shares one, so a date is never ambiguous.
+  const oneYear = items.every((i) => i.date !== undefined && i.date.slice(0, 4) === items[0].date?.slice(0, 4));
+  const who = (player?: Player) =>
+    player && <Link className="mc-link mc-recs__who" to={routes.player(player.slug, game)}>{player.name}</Link>;
+  const when = (item: RecordItem, long: boolean) =>
+    item.date ? (
+      <Link className="mc-link" to={routes.overview(item.date)} title={long ? undefined : formatMediumDate(item.date)}>
+        {long || !oneYear ? formatMediumDate(item.date) : formatShortDate(item.date)}
+      </Link>
+    ) : (
+      `#${item.puzzleKey}`
+    );
   return (
-    <h3 className="mc-records__title">
-      <span>{children}</span>
-    </h3>
+    <section className="mc-recs__group" aria-label={title}>
+      <h3 className="mc-recs__title">{title}</h3>
+      {!lead ? (
+        <p className="mc-recs__empty">{empty}</p>
+      ) : (
+        <ol className="mc-recs__list">
+          <li className="mc-recs__lead">
+            <span className="mc-recs__lead-value">
+              <TrophyIcon className="mc-recs__trophy" />
+              <strong>{lead.value}</strong>
+              <span className="mc-recs__unit">{unit}</span>
+            </span>
+            <span className="mc-recs__lead-when">
+              {who(lead.player)}
+              {when(lead, true)}
+            </span>
+            <RecordContext won={lead.won} rank={lead.rank} participants={lead.participants} margin={margin} long />
+          </li>
+          {rest.map((item) => (
+            <li key={item.key} className={`mc-recs__row${item.player ? " mc-recs__row--player" : ""}`}>
+              <span className="mc-recs__value">
+                {item.value}
+                <span className="mc-sr-only"> {unit}</span>
+              </span>
+              {item.player && <span className="mc-recs__player">{who(item.player)}</span>}
+              <span className="mc-recs__meta">
+                <span className="mc-recs__date">{when(item, false)}</span>
+                <RecordContext won={item.won} rank={item.rank} participants={item.participants} margin={margin} long={false} />
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }
 
 /**
- * Best results and biggest winning margins (Analysis, with players) or a player's personal
- * bests and biggest wins (Players): the leading record highlighted, then alternating rows, in
- * fixed, shared columns. The two lists sit side by side only when each has room, and stack
- * otherwise; a list holds only the records there are (no empty rows).
+ * Best results and biggest winning margins (Analysis, with players) or a player's personal bests
+ * and biggest wins (Players), side by side when each has room and stacked otherwise.
  */
 export function RecordsList({ records, game, showPlayer, limit }: {
   records: Records;
@@ -211,47 +244,21 @@ export function RecordsList({ records, game, showPlayer, limit }: {
   /** Show only the first n of each list, in the API's order (Analysis shows three). */
   limit?: number;
 }): JSX.Element {
-  const unit = game === "tradle" ? "guesses" : "points";
-  const topResults = records.topResults.slice(0, limit);
-  const biggestMargins = records.biggestMargins.slice(0, limit);
+  const unit = game === "tradle" ? "guesses" : "pts";
+  const best: RecordItem[] = records.topResults.slice(0, limit).map((r) => ({
+    key: `${r.player.slug}-${r.puzzleKey}`, value: formatResult(r), player: showPlayer ? r.player : undefined,
+    date: r.puzzleDate, puzzleKey: r.puzzleKey, won: r.winner, rank: r.rank, participants: r.participants,
+  }));
+  const margins: RecordItem[] = records.biggestMargins.slice(0, limit).map((m) => ({
+    key: m.puzzleKey, value: `+${formatInteger(m.margin)}`, player: showPlayer ? m.winner : undefined,
+    date: m.puzzleDate, puzzleKey: m.puzzleKey, participants: m.participants,
+  }));
   return (
-    <div className={`mc-records mc-records--${game}${showPlayer ? " mc-records--players" : ""}`}>
-      <div className="mc-records__list">
-        <RecordsHeading>{showPlayer ? "Best results" : "Personal bests"}</RecordsHeading>
-        {topResults.length === 0 ? (
-          <p className="mc-records__empty">{game === "tradle" ? "No solves yet." : "No results yet."}</p>
-        ) : (
-          <table className="mc-table mc-table--compact">
-            <caption className="mc-sr-only">Best {GAMES[game].name} results</caption>
-            <RecordColumns />
-            <tbody>
-              {topResults.map((r, i) => (
-                <RecordRow key={`${r.player.slug}-${r.puzzleKey}`} place={i + 1} value={formatResult(r)} unit={unit} game={game}
-                  player={showPlayer ? r.player : undefined} date={r.puzzleDate} puzzleKey={r.puzzleKey}
-                  won={r.winner} meta={`#${r.rank} of ${r.participants}`} />
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-      <div className="mc-records__list">
-        <RecordsHeading>{showPlayer ? "Biggest winning margins" : "Biggest wins"}</RecordsHeading>
-        {biggestMargins.length === 0 ? (
-          <p className="mc-records__empty">No outright wins yet.</p>
-        ) : (
-          <table className="mc-table mc-table--compact">
-            <caption className="mc-sr-only">Biggest {GAMES[game].name} winning margins</caption>
-            <RecordColumns />
-            <tbody>
-              {biggestMargins.map((m, i) => (
-                <RecordRow key={m.puzzleKey} place={i + 1} value={`+${formatInteger(m.margin)}`} unit={unit} game={game}
-                  player={showPlayer ? m.winner : undefined} date={m.puzzleDate} puzzleKey={m.puzzleKey}
-                  meta={plural(m.participants, "player")} />
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+    <div className={`mc-recs${showPlayer ? " mc-recs--players" : ""}`}>
+      <RecordGroup title={showPlayer ? "Best results" : "Personal bests"} items={best} unit={unit} game={game} margin={false}
+        empty={game === "tradle" ? "No solves yet." : "No results yet."} />
+      <RecordGroup title={showPlayer ? "Biggest winning margins" : "Biggest wins"} items={margins} unit={unit} game={game} margin
+        empty="No outright wins yet." />
     </div>
   );
 }

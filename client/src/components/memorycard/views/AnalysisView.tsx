@@ -58,7 +58,7 @@ export function AnalysisView(): JSX.Element {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-[var(--mc-gap)]">
       <ViewHeader title="Analysis" />
       <div className="flex flex-col items-center gap-4">
         <GameNav game={game} label="Game" />
@@ -79,7 +79,7 @@ export function AnalysisView(): JSX.Element {
           {/* Source order is the phone reading order; wide screens place the panels in a grid. */}
           {game === "maptap" && (
             <>
-              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <div className="grid items-start gap-[var(--mc-gap)] xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
                 <Panel title="Players by round" icon={<GameIcon game="maptap" />} game="maptap" period={period} flush
                   footer="Average round scores out of 100 (coloured on the Overview heatmap's fixed bands), perfect rounds (exactly 100) or weighted points lost, per player.">
                   <Query query={breakdown} rows={6} isEmpty={(b) => !b.maptap} empty={noResults}>
@@ -88,7 +88,7 @@ export function AnalysisView(): JSX.Element {
                 </Panel>
                 {recordsPanel}
               </div>
-              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <div className="grid items-start gap-[var(--mc-gap)] xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
                 <div className="min-w-0 xl:col-start-2 xl:row-start-1">
                   <Panel title="Points lost by round" icon={<ChartIcon />} game="maptap" period={period}
                     footer={`Weighted loss = (100 − round score) × the round's weight (×${MAPTAP_WEIGHTS.join(", ×")}), averaged over the period's results; the last two rounds count triple.`}>
@@ -108,7 +108,7 @@ export function AnalysisView(): JSX.Element {
           )}
           {game === "geohistory" && (
             <>
-              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <div className="grid items-start gap-[var(--mc-gap)] xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
                 <Panel title="Players by round" icon={<GameIcon game="geohistory" />} game="geohistory" period={period} flush
                   footer="Each player's results per round by tier, from the symbol shared for it. Hover or open the data table for exact shares and counts; shares don't include round scores, so none are shown.">
                   <Query query={breakdown} rows={6} isEmpty={(b) => !b.geohistory} empty={noResults}>
@@ -117,7 +117,7 @@ export function AnalysisView(): JSX.Element {
                 </Panel>
                 {recordsPanel}
               </div>
-              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <div className="grid items-start gap-[var(--mc-gap)] xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
                 <div className="min-w-0 xl:col-start-2 xl:row-start-1">
                   <Panel title="Round performance" icon={<ChartIcon />} game="geohistory" period={period}
                     footer="Each round's results by tier, from the symbol shared for it. Shares don't include round scores, so none are shown.">
@@ -132,7 +132,7 @@ export function AnalysisView(): JSX.Element {
           )}
           {game === "tradle" && (
             <>
-              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+              <div className="grid items-start gap-[var(--mc-gap)] xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
                 <Panel title="Guess distribution" icon={<GameIcon game="tradle" />} game="tradle" period={period}
                   footer="Fewer guesses is better. X is a failure; a missed puzzle is not counted.">
                   <Query query={breakdown} rows={6} isEmpty={(b) => !b.attempts} empty={noResults}>
@@ -146,7 +146,7 @@ export function AnalysisView(): JSX.Element {
                   </Query>
                 </Panel>
               </div>
-              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+              <div className="grid items-start gap-[var(--mc-gap)] xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
                 {recordsPanel}
                 {historyPanel}
               </div>

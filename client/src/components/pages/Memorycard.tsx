@@ -128,12 +128,12 @@ export default function Memorycard(): JSX.Element {
       <div className="mc-sitebar sticky top-0 z-50 flex justify-center px-3 py-2">
         <NavBar />
       </div>
-      <div className="mx-auto w-full max-w-[1840px] px-3 pt-5 pb-16 sm:px-5 lg:px-8 lg:pt-7 2xl:px-12">
+      <div className="mx-auto w-full max-w-[var(--mc-shell-max)] px-3 pt-5 pb-16 sm:px-5 lg:px-8 lg:pt-7 2xl:px-12">
         {/* The synthetic league (?preview=1) shows the dashboard exactly as in production, so it has
             no banner (leave it with ?preview=0); the forced test states keep theirs. Either way the
             preview exists only on the development server. */}
         {import.meta.env.DEV && mode !== "off" && mode !== "on" && <PreviewBanner mode={mode} />}
-        <header className="relative mb-8 flex flex-col items-center gap-5">
+        <header className="relative mb-[var(--mc-masthead-mb)] flex flex-col items-center gap-[var(--mc-gap-sm)]">
           {/* Page settings, apart from the navigation: on wide screens they flank the logo. */}
           <div className="flex w-full flex-wrap items-center justify-between gap-3 md:absolute md:inset-x-0 md:top-0">
             <p className="mc-label m-0 text-ink-muted md:max-w-[14rem] lg:max-w-none">Public players only · Days in New York time</p>

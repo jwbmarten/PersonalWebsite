@@ -124,8 +124,8 @@ export function OverviewView(): JSX.Element {
   const geoRows = geoHistoryDayHeatmap(geoBoard);
 
   return (
-    <div className="flex flex-col gap-7">
-      <div className="grid items-center gap-5 lg:grid-cols-[auto_minmax(0,1fr)]">
+    <div className="flex flex-col gap-[var(--mc-gap-lg)]">
+      <div className="grid items-center gap-[var(--mc-gap-sm)] lg:grid-cols-[auto_minmax(0,1fr)]">
         <div className="flex flex-col items-center gap-2 lg:items-start">
           <DateStepper date={date} max={max} onChange={selectDate} />
           <TodayStatus following={following} isToday={isToday} onFollow={followToday} />
@@ -139,7 +139,7 @@ export function OverviewView(): JSX.Element {
           the scoreboard and leaderboard share the first row and the heatmap and streaks the
           second, so each pair is as tall as its taller panel; the breakdowns and performance
           span both columns below. */}
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)]">
+      <div className="grid gap-[var(--mc-gap)] md:grid-cols-2 xl:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)]">
         <Panel title={isToday ? "Today's Scores" : `${formatShortDate(date)} Scores`} tone="light" flush id="mc-scoreboard" period={dayPeriod}
           className="mc-panel--daily md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-1">
           <Query query={daily} rows={5} isEmpty={(d) => d.boards.length === 0}
@@ -163,7 +163,7 @@ export function OverviewView(): JSX.Element {
             }
           </Query>
         </Panel>
-        <div className="grid min-w-0 gap-6 md:col-span-2 lg:grid-cols-2 xl:row-start-3">
+        <div className="grid min-w-0 gap-[var(--mc-gap)] md:col-span-2 lg:grid-cols-2 xl:row-start-3">
           <Panel title="GeoHistory round heatmap" icon={<GameIcon game="geohistory" />} tone="light" game="geohistory" period={dayPeriod} flush
             className="mc-panel--daily"
             footer={geoRows.length > 0 ? <GeoSymbolKey rows={geoRows} /> : undefined}>
@@ -298,7 +298,7 @@ function PerformanceBody({ choice, puzzles, from, to, days }: {
     return (
       <Query query={puzzles[choice]} rows={6} isEmpty={(l) => l.puzzles.length === 0} empty={none}>
         {(list) => (
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="grid gap-[var(--mc-gap-sm)] lg:grid-cols-[minmax(0,1fr)_300px]">
             <PerformanceChart list={list} game={choice} from={from} to={to} />
             <PuzzleExtremes list={list} game={choice} />
           </div>
@@ -325,7 +325,7 @@ function PerformanceBody({ choice, puzzles, from, to, days }: {
           <button type="button" className="mc-button mc-slant" onClick={retryFailed}>Retry</button>
         </div>
       )}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-[var(--mc-gap-sm)] lg:grid-cols-[minmax(0,1fr)_300px]">
         <CombinedPerformanceChart lists={lists} from={from} to={to} />
         <AllExtremes lists={lists} />
       </div>

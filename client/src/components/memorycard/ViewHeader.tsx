@@ -53,7 +53,7 @@ export function LogoBlock(): JSX.Element {
   }, []);
   const playing = intro !== "pending" && intro !== "static";
   return (
-    <div className="mx-auto flex w-full max-w-[250px] flex-col items-center gap-2.5 sm:max-w-[330px]">
+    <div className="mx-auto flex w-full max-w-[250px] flex-col items-center gap-2.5 sm:max-w-[var(--mc-logo-max)]">
       <h1 className="m-0 w-full">
         <span className="mc-logo block w-full">
           <picture>

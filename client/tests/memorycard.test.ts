@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { describeEligibility, eligibilityCount, formatAttempts, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
+import { describeEligibility, eligibilityCount, formatAttempts, formatOrdinal, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
 import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
 import { paths } from "../src/lib/memorycard/paths.ts";
 import { parsePreviewParam } from "../src/lib/memorycard/preview/mode.ts";
@@ -207,6 +207,11 @@ describe("Memorycard formatting", () => {
     assert.equal(formatLongDate("2026-12-03"), "Thu, Dec 3, 2026");
     assert.equal(formatRange("2026-11-04", "2026-12-03"), "Nov 4 – Dec 3, 2026");
     assert.equal(formatRange(undefined, undefined), "All time");
+  });
+
+  it("writes places as ordinals for record context", () => {
+    assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111, 112].map(formatOrdinal),
+      ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st", "111th", "112th"]);
   });
 
   it("describes the eligibility rule from the response, not constants", () => {

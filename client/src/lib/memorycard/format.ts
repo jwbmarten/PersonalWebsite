@@ -50,6 +50,13 @@ export function formatShortDate(date: string | undefined): string {
   return date ? formatCalendarDate(date, { month: "short", day: "numeric" }, "en-US") : DASH;
 }
 
+/** "1st", "2nd", "3rd", "4th", "11th", "22nd": a place in words for record context. */
+export function formatOrdinal(n: number): string {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${formatInteger(n)}${suffix}`;
+}
+
 /** "Dec 3, 2026". */
 export function formatMediumDate(date: string | undefined): string {
   return date ? formatCalendarDate(date, { month: "short", day: "numeric", year: "numeric" }, "en-US") : DASH;

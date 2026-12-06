@@ -25,7 +25,7 @@ export function LeaderboardsView(): JSX.Element {
   const period = periodLabel(range);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-[var(--mc-gap)]">
       <ViewHeader title="Leaderboards">
         <div className="mc-timeframe">
           <span className="mc-timeframe__label mc-display">Timeframe</span>

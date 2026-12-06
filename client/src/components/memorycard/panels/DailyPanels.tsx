@@ -38,7 +38,7 @@ export function DateStepper({ date, max, onChange }: DateStepperProps): JSX.Elem
         <label htmlFor={inputId} className="mc-sr-only">
           Choose a puzzle date
         </label>
-        <span className="mc-display whitespace-nowrap text-lg tracking-[0.1em] sm:text-2xl" aria-live="polite">
+        <span className="mc-display whitespace-nowrap text-lg tracking-[0.1em] sm:text-[length:var(--mc-date-size)]" aria-live="polite">
           {formatLongDate(date)}
         </span>
         <input
