@@ -34,6 +34,19 @@ body,
   background-color: #0c1019;
 }
 
+/* Memorycard (D88): the page behind the dashboard in its theme's colour from the first frame;
+   the attribute exists only on /memorycard (index.html, then the dashboard itself). */
+html[data-mc-theme="paper"],
+html[data-mc-theme="paper"] body,
+html[data-mc-theme="paper"] #root {
+  background-color: #f5e9ce; /* --color-cream-100 */
+}
+html[data-mc-theme="night"],
+html[data-mc-theme="night"] body,
+html[data-mc-theme="night"] #root {
+  background-color: #10151f; /* night --surface-page */
+}
+
 body {
   margin: 0;
   min-width: 320px;

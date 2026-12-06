@@ -5,6 +5,16 @@
     <link rel="icon" type="image/svg+xml" href="/jm_logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Jake Marten</title>
+    <script>
+      // Memorycard only (D88): on /memorycard, mark the saved theme on <html> before the lazily
+      // loaded dashboard arrives, so the page never flashes the other theme's colour. Night is
+      // the default; other pages are untouched (the dashboard removes the mark when left).
+      try {
+        if (/^\/memorycard(\/|$)/.test(location.pathname)) {
+          document.documentElement.dataset.mcTheme = localStorage.getItem("theme") === "paper" ? "paper" : "night";
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

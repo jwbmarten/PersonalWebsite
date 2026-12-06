@@ -24,7 +24,11 @@ type Theme = "paper" | "night";
 // A site-neutral key: if the paper/night themes become site-wide, the choice carries over.
 const THEME_KEY = "theme";
 
-const DARK_QUERY = "(prefers-color-scheme: dark)";
+/** First-time visitors get Night, whatever the device prefers (D88); a toggle choice is kept. */
+const DEFAULT_THEME: Theme = "night";
+/** Set on <html> while the dashboard is shown (and before it loads, by index.html), so the page
+ * behind it is the theme's colour from the first frame. Cleared on leaving Memorycard. */
+const BOOT_ATTRIBUTE = "mcTheme";
 
 /** The visitor's own choice, made with the toggle on an earlier visit, if any. */
 function savedTheme(): Theme | null {
@@ -36,10 +40,6 @@ function savedTheme(): Theme | null {
   }
 }
 
-function systemTheme(): Theme {
-  return typeof window !== "undefined" && window.matchMedia?.(DARK_QUERY).matches ? "night" : "paper";
-}
-
 const TABS = [
   { to: "/memorycard", label: "Overview", end: true, Icon: DashboardIcon },
   { to: "/memorycard/leaderboards", label: "Leaderboards", end: false, Icon: StarIcon },
@@ -49,10 +49,9 @@ const TABS = [
 
 export default function Memorycard(): JSX.Element {
   const [mode] = useState<PreviewMode>(() => previewMode());
-  // Without a saved choice the theme follows the device's light or dark setting, live (D78).
+  // Read before the first render, so the first frame already has the right theme (no flash).
   const [saved, setSaved] = useState<Theme | null>(savedTheme);
-  const [system, setSystem] = useState<Theme>(systemTheme);
-  const theme = saved ?? system;
+  const theme = saved ?? DEFAULT_THEME;
   const [context, setContext] = useState<DashboardContext | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
@@ -62,12 +61,12 @@ export default function Memorycard(): JSX.Element {
   }, []);
 
   useEffect(() => {
-    const query = window.matchMedia?.(DARK_QUERY);
-    if (!query) return;
-    const follow = () => setSystem(query.matches ? "night" : "paper");
-    query.addEventListener("change", follow);
-    return () => query.removeEventListener("change", follow);
-  }, []);
+    const root = document.documentElement;
+    root.dataset[BOOT_ATTRIBUTE] = theme;
+    return () => {
+      delete root.dataset[BOOT_ATTRIBUTE];
+    };
+  }, [theme]);
 
   useEffect(() => {
     const controller = new AbortController();
