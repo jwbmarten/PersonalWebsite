@@ -75,9 +75,10 @@
     --mc-maptap: #2a7354;
     --mc-maptap-ink: var(--color-cream-50);
     --mc-maptap-line: var(--color-leaf-400);
-    --mc-geohistory: var(--color-sun-500);
-    --mc-geohistory-ink: var(--color-charcoal-900);
-    --mc-geohistory-line: var(--color-sun-500);
+    /* GeoHistory is blue (D94): gold stays the site's general accent, so it is no game's colour. */
+    --mc-geohistory: #2f67a8;
+    --mc-geohistory-ink: var(--color-cream-50);
+    --mc-geohistory-line: #5ea8ea;
     --mc-tradle: var(--color-wine-600);
     --mc-tradle-ink: var(--color-cream-100);
     --mc-tradle-line: var(--color-vermilion-400);
@@ -439,7 +440,7 @@
     color: var(--accent);
   }
   /* A game's own panels (D78): the title banner in the game's colour, with its ink for the title
-     and icon (MapTap green with cream, GeoHistory gold with charcoal, Tradle red with cream). */
+     and icon (MapTap green with cream, GeoHistory blue with cream (D94), Tradle red with cream). */
   .mc-panel[data-game="maptap"] {
     --mc-banner-bg: var(--mc-maptap);
     --mc-banner-ink: var(--mc-maptap-ink);
@@ -545,6 +546,19 @@
   .mc-stepper__button svg {
     width: 1.3rem;
     height: 1.3rem;
+  }
+  /* Night (D94): the arrows share the date bar's charcoal, so the stepper reads as one control
+     led by the date; only the chevrons are yellow. Hover lifts the button a step. */
+  .mc-root[data-theme="night"] .mc-stepper__button {
+    background: var(--color-charcoal-900);
+    color: var(--accent);
+  }
+  .mc-root[data-theme="night"] .mc-stepper__button:hover:not(:disabled) {
+    background: var(--color-charcoal-700);
+  }
+  .mc-root[data-theme="night"] .mc-stepper__button:disabled {
+    background: var(--color-charcoal-900);
+    color: rgb(245 233 206 / 0.28);
   }
   .mc-stepper__date {
     --s: 14px;
@@ -673,7 +687,7 @@
   }
   .mc-winners__card--geohistory {
     --mc-winners-accent: var(--mc-geohistory-line);
-    --mc-winners-label: var(--color-sun-500);
+    --mc-winners-label: var(--mc-geohistory-line);
   }
   .mc-winners__card--tradle {
     --mc-winners-accent: var(--mc-tradle-line);
@@ -943,7 +957,7 @@
     background: var(--surface-panel-raised);
   }
   .mc-panel[data-game="geohistory"] .mc-showcase {
-    --mc-showcase-accent: var(--color-sun-500);
+    --mc-showcase-accent: var(--mc-geohistory-line);
   }
   .mc-panel[data-game="tradle"] .mc-showcase {
     --mc-showcase-accent: var(--color-vermilion-400);
@@ -1873,7 +1887,7 @@
   /* Keyboard focus on the clipped slanted buttons (D81): the global ring sits outside the element
      and the clip-path would cut it off, so these draw an inset ring instead, 3 px inside the top
      and bottom, skewed to the button's own slant so its corners stay clear of the cut. Keyboard
-     only (:focus-visible); near-black on the gold, in both themes. */
+     only (:focus-visible); near-black on the gold (yellow on the night stepper's charcoal arrows). */
   .mc-root :is(.mc-button, .mc-stepper__button) {
     position: relative;
   }
@@ -1894,6 +1908,10 @@
     border: 2px solid var(--color-charcoal-900);
     transform: skewX(var(--focus-skew));
     pointer-events: none;
+  }
+  /* The night stepper's arrows are charcoal (D94), so their ring is yellow. */
+  .mc-root[data-theme="night"] .mc-stepper__button:focus-visible::after {
+    border-color: var(--accent);
   }
 
   .mc-preview-banner {
@@ -3378,9 +3396,6 @@
     outline: 3px solid var(--color-sun-300);
     outline-offset: -5px;
     box-shadow: none;
-  }
-  .mc-root .mc-gamenav__link--geohistory[aria-current="true"]:focus-visible {
-    outline-color: var(--color-charcoal-900);
   }
   @media (max-width: 479px) {
     .mc-gamenav__list {
