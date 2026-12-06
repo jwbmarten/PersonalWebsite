@@ -1230,54 +1230,67 @@
     padding: var(--mc-border);
     background: var(--mc-frame); /* neutral, like the panels (D79) */
   }
+  /* Phones (D95): the 2 × 2 grid at about 60% of its former height (30 px buttons, thin frame,
+     small gaps), labels still bold and readable. */
   .mc-nav__list {
     --b: calc(var(--mc-bevel) - 1px);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.4rem;
+    gap: 0.25rem;
     margin: 0;
-    padding: 0.5rem 0.75rem;
+    padding: 0.22rem 0.3rem;
     list-style: none;
     background: var(--mc-nav-bg);
   }
-  @media (min-width: 768px) {
+  @media (max-width: 767px) {
+    .mc-nav__frame {
+      --b: 9px;
+      padding: 2px;
+    }
     .mc-nav__list {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      padding: 0.55rem 0.9rem;
+      --b: 8px;
     }
   }
   .mc-nav__link {
-    --s: 12px;
+    --s: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.55rem;
-    min-height: 3rem;
-    padding: 0.55rem 1.1rem;
+    gap: 0.4rem;
+    min-height: 1.875rem;
+    padding: 0.2rem 0.6rem;
     background: var(--mc-tab-bg);
     color: var(--color-cream-100);
-    font-size: 1.05rem;
-    letter-spacing: 0.04em;
+    font-size: 0.86rem;
+    letter-spacing: 0.03em;
     text-decoration: none;
     white-space: nowrap;
   }
   @media (max-width: 479px) {
-    .mc-nav__list {
-      padding: 0.4rem 0.5rem;
-      gap: 0.3rem;
-    }
     .mc-nav__link {
-      --s: 8px;
-      gap: 0.35rem;
-      padding: 0.5rem 0.55rem;
-      font-size: 0.92rem;
+      --s: 7px;
+      gap: 0.3rem;
+      padding: 0.2rem 0.45rem;
+      font-size: 0.82rem;
       letter-spacing: 0.01em;
     }
   }
-  @media (min-width: 1024px) {
+  /* Four across from 768px (D95: about 20% smaller than before in every dimension). */
+  @media (min-width: 768px) {
+    .mc-nav {
+      max-width: 44rem;
+    }
+    .mc-nav__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.32rem;
+      padding: 0.44rem 0.72rem;
+    }
     .mc-nav__link {
-      font-size: 1.3rem;
-      min-height: 3.4rem;
+      --s: 10px;
+      gap: 0.45rem;
+      min-height: 2.4rem;
+      padding: 0.44rem 0.88rem;
+      font-size: 0.86rem;
     }
   }
   .mc-nav__icon {
@@ -1882,6 +1895,19 @@
     font-size: 0.8rem;
     cursor: pointer;
     text-decoration: none;
+  }
+
+  /* The theme toggle at night (D95): charcoal like the date arrows, with a gold sun and label;
+     hover lifts it a step, and its keyboard ring is gold. Paper keeps the gold button. */
+  .mc-root[data-theme="night"] .mc-theme-toggle {
+    background: var(--color-charcoal-900);
+    color: var(--accent);
+  }
+  .mc-root[data-theme="night"] .mc-theme-toggle:hover {
+    background: var(--color-charcoal-700);
+  }
+  .mc-root[data-theme="night"] .mc-theme-toggle:focus-visible::after {
+    border-color: var(--accent);
   }
 
   /* Keyboard focus on the clipped slanted buttons (D81): the global ring sits outside the element
@@ -3663,17 +3689,20 @@
       --mc-bevel: 12px;
     }
 
-    /* Navigation and the date bar */
+    /* Navigation and the date bar (the navigation about 20% smaller since D95) */
     .mc-nav {
-      max-width: 48rem;
+      max-width: 38.5rem;
     }
     .mc-nav__list {
-      padding: 0.4rem 0.75rem;
+      gap: 0.32rem;
+      padding: 0.32rem 0.6rem;
     }
     .mc-nav__link {
-      min-height: 2.7rem;
-      padding: 0.45rem 1rem;
-      font-size: 1.12rem;
+      --s: 10px;
+      gap: 0.45rem;
+      min-height: 2.15rem;
+      padding: 0.36rem 0.8rem;
+      font-size: 0.9rem;
     }
     .mc-stepper__button {
       width: 2.85rem;

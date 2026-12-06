@@ -157,7 +157,7 @@ export default function Memorycard(): JSX.Element {
             <div className="flex w-full items-center justify-end md:absolute md:inset-x-0 md:top-0">
               <button
                 type="button"
-                className="mc-button mc-slant"
+                className="mc-button mc-slant mc-theme-toggle"
                 onClick={toggleTheme}
                 aria-pressed={theme === "night"}
                 aria-label={theme === "night" ? "Switch to the paper theme" : "Switch to the night theme"}
