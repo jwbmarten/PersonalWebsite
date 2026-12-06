@@ -64,7 +64,7 @@ export function LogoBlock(): JSX.Element {
           </picture>
         </span>
       </h1>
-      <p className="mc-banner mc-slant mc-display m-0 w-full whitespace-nowrap !px-4 text-[0.85rem] sm:text-base">
+      <p className="mc-tagline m-0 whitespace-nowrap">
         Daily puzzle scoreboard
       </p>
       <p className="mc-display m-0 text-center text-sm font-bold normal-case tracking-normal text-ink-muted">

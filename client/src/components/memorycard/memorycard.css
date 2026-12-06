@@ -459,17 +459,26 @@
     clip-path: polygon(var(--s, 14px) 0, 100% 0, calc(100% - var(--s, 14px)) 100%, 0 100%);
   }
 
-  .mc-banner {
-    --s: 18px;
-    background: var(--color-charcoal-900);
-    color: var(--color-cream-100);
-    padding: 0.45rem 1.75rem;
+  /* The masthead's tagline (D89): plain uppercase text under the logo, no plaque, so the hero
+     stays quiet and the Daily Winners below lead. Muted yellow in night, dark gold in paper
+     (5.2:1 on cream). */
+  .mc-tagline {
+    font-family: var(--mc-font-ui);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
     text-align: center;
-    letter-spacing: 0.18em;
+    line-height: 1.2;
+    color: #7a5c0e;
   }
-  .mc-root[data-theme="night"] .mc-banner {
-    background: var(--color-sun-400);
-    color: var(--color-charcoal-900);
+  .mc-root[data-theme="night"] .mc-tagline {
+    color: color-mix(in srgb, var(--color-sun-400) 80%, var(--surface-page));
+  }
+  @media (min-width: 640px) {
+    .mc-tagline {
+      font-size: 0.9rem;
+    }
   }
 
   .mc-stepper {
