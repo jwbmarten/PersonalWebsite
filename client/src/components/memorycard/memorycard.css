@@ -3333,9 +3333,10 @@
   .mc-records--tradle .mc-records__unit {
     width: 4.1rem;
   }
-  /* Narrow phones: the unit moves under its figure (right-aligned with it), which leaves the
-     date its full size down to 320 px without sideways scrolling. */
-  @media (max-width: 389px) {
+  /* A narrow list (phones, or a narrow column): the unit moves under its figure (right-aligned
+     with it), which leaves the player and date their full size down to 320 px without sideways
+     scrolling. Measured on the list itself, so Analysis (with players) and profiles agree. */
+  @container (max-width: 25rem) {
     .mc-records .mc-records__col-pos {
       width: 1.25rem;
     }
@@ -3372,11 +3373,14 @@
       font-size: 1.3rem;
     }
   }
-  /* The narrowest phones: figures and dates a touch smaller, so "+1,000" and "Nov 12, 2026"
-     each keep one line. */
-  @media (max-width: 359px) {
+  /* The narrowest lists (320 px phones): figures and dates a touch smaller, so "+1,000" and
+     "Nov 12, 2026" each keep one line. */
+  @container (max-width: 18rem) {
     .mc-records .mc-table td.mc-num {
       font-size: 1rem;
+    }
+    .mc-records .mc-table tr.mc-records__lead td.mc-num {
+      font-size: 1.12rem;
     }
     .mc-records .mc-table td.mc-records__date,
     .mc-records .mc-table th.mc-records__entry,
