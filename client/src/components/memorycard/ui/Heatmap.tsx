@@ -81,11 +81,6 @@ export function Heatmap({ caption, columns, rows, totalLabel, decimals, playerLi
                   style={value === null ? undefined : { background: `var(--mc-heat-${heatStep(value)})` }}
                 >
                   {value === null ? "–" : decimals ? formatDecimal(value) : value}
-                  {row.labels?.[i] && (
-                    <span className="mc-heat__emoji" aria-hidden="true">
-                      {row.labels[i]}
-                    </span>
-                  )}
                 </td>
               ))}
               {totalLabel && (

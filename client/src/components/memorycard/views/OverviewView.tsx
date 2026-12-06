@@ -185,7 +185,7 @@ export function OverviewView(): JSX.Element {
             footer={tradle.status === "success" && tradle.data.results > 0 ? plural(tradle.data.results, "player") : undefined}>
             <Query query={tradle} rows={5} isEmpty={(b) => !b.attempts || b.results === 0}
               empty={waiting("Tradle")}>
-              {(b) => <TradleDistribution attempts={b.attempts!} height={190} />}
+              {(b) => <TradleDistribution attempts={b.attempts!} height={210} counts />}
             </Query>
           </Panel>
         </div>
@@ -224,8 +224,7 @@ export function OverviewView(): JSX.Element {
       </div>
 
       <p className="m-0 text-sm text-ink-muted">
-        Statistics include only players who agreed to appear publicly, so wins and averages can differ from the Discord
-        recaps.
+        Statistics reflect publicly visible players.
       </p>
     </div>
   );

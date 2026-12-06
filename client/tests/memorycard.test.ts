@@ -26,7 +26,9 @@ import {
   calendarWeeks,
   collectionStart,
   combinedPerformance,
+  countTicks,
   geoHistoryDayHeatmap,
+  mapTapDayHeatmap,
   geoRoundMix,
   geoRoundTiers,
   geoTiersShown,
@@ -239,8 +241,12 @@ describe("Memorycard transforms", () => {
   it("joins a day's boards into one row per player with no total", () => {
     const daily = fixture<Daily>(paths.daily("2026-11-20"));
     const rows = scoreboardRows(daily);
-    const names = rows.map((r) => r.player.name);
-    assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)));
+    // Ordered by average daily rank (D85): each row's average is no worse than the next one's.
+    const average = (r: (typeof rows)[number]) => {
+      const ranks = Object.values(r.cells).map((c) => c!.entry.rank);
+      return ranks.reduce((s, x) => s + x, 0) / ranks.length;
+    };
+    for (let i = 1; i < rows.length; i++) assert.ok(average(rows[i - 1]) <= average(rows[i]));
     for (const row of rows) {
       assert.deepEqual(Object.keys(row).sort(), ["cells", "player"]);
       for (const cell of Object.values(row.cells)) assert.ok(cell);
@@ -249,6 +255,62 @@ describe("Memorycard transforms", () => {
     const tied = rows.filter((r) => r.cells.maptap?.tied).map((r) => r.player.name);
     assert.deepEqual(tied, ["Falcon", "Otter"]);
     assert.equal(boardsByGame(daily).maptap?.winningMargin, 0);
+  });
+
+  it("orders the daily scoreboard by average daily rank, then games played, then name", () => {
+    const entry = (slug: string, rank: number) => ({ rank, player: { slug, name: slug[0].toUpperCase() + slug.slice(1) },
+      winner: rank === 1, score: 1000 - rank, maxScore: 1000, details: {} });
+    const board = (game: string, entries: ReturnType<typeof entry>[]) => ({
+      game, puzzleKey: "2026-12-05", puzzleDate: "2026-12-05", participants: entries.length, competitive: true,
+      group: {}, entries,
+    }) as unknown as Board;
+    const day = (boards: Board[]) => ({ date: "2026-12-05", boards }) as unknown as Daily;
+    const order = (d: Daily) => scoreboardRows(d).map((r) => r.player.slug);
+
+    // Only the games played count, so a missing game is not penalized.
+    assert.deepEqual(order(day([
+      board("maptap", [entry("ann", 1), entry("bea", 2), entry("cal", 3)]),
+      board("tradle", [entry("bea", 1), entry("ann", 3)]),
+    ])), ["bea", "ann", "cal"]); // bea 1.5, ann 2.0, cal 3.0
+    // Tied ranks are the API's: two shared firsts both count as 1.
+    assert.deepEqual(order(day([
+      board("maptap", [entry("zed", 1), entry("amy", 1), entry("kim", 3)]),
+    ])), ["amy", "zed", "kim"]);
+    // An equal average goes to whoever played more games that day, then alphabetically.
+    assert.deepEqual(order(day([
+      board("maptap", [entry("solo", 2), entry("duo", 1), entry("abe", 2)]),
+      board("geohistory", [entry("duo", 3)]),
+    ])), ["duo", "abe", "solo"]); // duo (1+3)/2 = 2 with two games; abe and solo 2 with one, by name
+    // Averages are compared exactly (rank sum × games), not rounded: 5/3 before 2.
+    assert.deepEqual(order(day([
+      board("maptap", [entry("p", 1), entry("q", 2)]),
+      board("geohistory", [entry("q", 2), entry("p", 2)]),
+      board("tradle", [entry("p", 2)]),
+    ])), ["p", "q"]);
+  });
+
+  it("draws the day's MapTap heatmap as figures only, without emoji", () => {
+    const rows = mapTapDayHeatmap(boardsByGame(fixture<Daily>(paths.daily("2026-11-20"))).maptap);
+    assert.ok(rows.length > 0);
+    for (const row of rows) {
+      assert.deepEqual(Object.keys(row).sort(), ["highlight", "player", "total", "values"]);
+      for (const v of row.values) assert.ok(v === null || typeof v === "number");
+    }
+  });
+
+  it("gives count axes whole-number ticks from zero that reach the largest count", () => {
+    assert.deepEqual(countTicks(0), [0, 1]);
+    assert.deepEqual(countTicks(1), [0, 1]);
+    assert.deepEqual(countTicks(5), [0, 1, 2, 3, 4, 5]);
+    assert.deepEqual(countTicks(6), [0, 2, 4, 6]);
+    assert.deepEqual(countTicks(7), [0, 2, 4, 6, 8]);
+    assert.deepEqual(countTicks(12), [0, 5, 10, 15]);
+    assert.deepEqual(countTicks(49), [0, 10, 20, 30, 40, 50]);
+    for (let max = 0; max <= 300; max++) {
+      const ticks = countTicks(max);
+      assert.ok(ticks.every(Number.isInteger) && ticks[0] === 0 && ticks.length <= 6);
+      assert.ok(ticks[ticks.length - 1] >= max);
+    }
   });
 
   it("explains days without a winner", () => {

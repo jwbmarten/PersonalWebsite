@@ -1,7 +1,9 @@
 // Shapes API responses into what the dashboard's panels draw. Selection, joining and ordering
 // only: every rank, winner, average, streak and distribution comes from the API (design §2, the
 // backend computes all statistics). Values from different games may sit side by side (joined by
-// date or player), but are never added, averaged or ranked together.
+// date or player), but are never added, averaged or ranked together. The one exception is the
+// daily scoreboard's row order (D85): players are listed by their average rank across the games
+// they played that day, which orders rows only and is never shown as a figure.
 //
 // Erasable TypeScript only (Node runs the tests directly).
 
@@ -48,6 +50,24 @@ export interface ScoreRow {
   cells: Partial<Record<GameSlug, ScoreCell>>;
 }
 
+/**
+ * The daily scoreboard's order (D85): ascending average of the API's per-game ranks (ties share
+ * a rank) over the games the player played that day, so a missing game neither helps nor hurts;
+ * an equal average goes to whoever played more games that day, then by name. The average is
+ * compared exactly (rank sum × games), never rounded, and never displayed.
+ */
+export function compareScoreRows(a: ScoreRow, b: ScoreRow): number {
+  const ranks = (row: ScoreRow) => Object.values(row.cells).map((cell) => cell!.entry.rank);
+  const ra = ranks(a);
+  const rb = ranks(b);
+  const sumA = ra.reduce((s, r) => s + r, 0);
+  const sumB = rb.reduce((s, r) => s + r, 0);
+  const byAverage = sumA * rb.length - sumB * ra.length;
+  if (byAverage !== 0) return byAverage;
+  if (ra.length !== rb.length) return rb.length - ra.length;
+  return comparePlayers(a.player, b.player);
+}
+
 /** The first board of each game on the day (a game can't normally have two puzzles on one date). */
 export function boardsByGame(daily: Daily): Partial<Record<GameSlug, Board>> {
   const boards: Partial<Record<GameSlug, Board>> = {};
@@ -76,7 +96,7 @@ export function scoreboardRows(daily: Daily): ScoreRow[] {
       row.cells[game] = { board, entry, tied: entry.winner && winners > 1 };
     }
   }
-  return [...rows.values()].sort((a, b) => comparePlayers(a.player, b.player));
+  return [...rows.values()].sort(compareScoreRows);
 }
 
 export type WinnerSummary =
@@ -108,13 +128,11 @@ export interface HeatmapRow {
   values: Array<number | null>;
   /** Or recorded symbols (GeoHistory), coloured by their tier; never turned into numbers. */
   symbols?: HeatSymbol[];
-  /** Optional per-round labels, such as MapTap's share emoji. */
-  labels?: string[];
   total?: string;
   highlight?: boolean;
 }
 
-/** The day's MapTap board as players × rounds (round scores out of 100), in board order. */
+/** The day's MapTap board as players × rounds (round scores out of 100), in board order; figures only, no emoji (D85). */
 export function mapTapDayHeatmap(board: Board | undefined): HeatmapRow[] {
   if (!board) return [];
   return board.entries.map((entry) => {
@@ -122,7 +140,6 @@ export function mapTapDayHeatmap(board: Board | undefined): HeatmapRow[] {
     return {
       player: entry.player,
       values: rounds.map((r) => r.score),
-      labels: rounds.map((r) => r.emoji),
       total: entry.score === undefined ? undefined : String(entry.score),
       highlight: entry.winner,
     };
@@ -160,6 +177,20 @@ export interface ShareRow {
 export function shares(counts: Count[]): ShareRow[] {
   const total = counts.reduce((sum, c) => sum + c.count, 0);
   return counts.map((c) => ({ key: c.key, count: c.count, share: total === 0 ? 0 : (c.count * 100) / total }));
+}
+
+/**
+ * Whole-number ticks from 0 for a count axis: steps of 1, 2, 5, 10, 20, 50… so there are at most
+ * five steps above zero, and the last tick reaches the largest count (at least 1).
+ */
+export function countTicks(max: number): number[] {
+  const top = Math.max(1, Math.ceil(max));
+  for (let unit = 1; ; unit *= 10) {
+    for (const step of [unit, 2 * unit, 5 * unit]) {
+      const steps = Math.ceil(top / step);
+      if (steps <= 5) return Array.from({ length: steps + 1 }, (_, i) => i * step);
+    }
+  }
 }
 
 // --- Leaderboards ---------------------------------------------------------------------------

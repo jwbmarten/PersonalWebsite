@@ -1322,7 +1322,7 @@
     border-collapse: separate;
     border-spacing: 0;
   }
-  /* Values first: large, bold figures; the share's emoji is a small aside. */
+  /* Large, bold figures on the heat colours (no emoji, D85). */
   .mc-heat td.mc-heat__cell {
     text-align: center;
     color: var(--mc-heat-ink);
@@ -1340,13 +1340,6 @@
   }
   .mc-heat tbody td.mc-num {
     font-size: 1.05rem;
-  }
-  .mc-heat__emoji {
-    font-size: 0.65rem;
-    margin-left: 0.2rem;
-    font-weight: 400;
-    opacity: 0.8;
-    vertical-align: 0.15em;
   }
   /* Recorded GeoHistory symbols: circles as flat discs (GeoSymbol), anything else, such as the
      📜 scroll, as its emoji. A hairline edge keeps a yellow disc apart from a yellow cell. */
@@ -1407,7 +1400,7 @@
     box-shadow: inset -2px 0 0 var(--rule-soft);
   }
   /* Phones: the player, five rounds and the score fit the panel without scrolling (down to
-     320 px for usual names): tighter cells, no minimum widths, no emoji. Long names or zoom
+     320 px for usual names): tighter cells, no minimum widths. Long names or zoom
      still scroll sideways rather than shrinking the text further. */
   @media (max-width: 639px) {
     .mc-heat th,
@@ -1435,9 +1428,6 @@
     .mc-heat tbody td.mc-num {
       font-size: 0.98rem;
       padding-right: 0.3rem;
-    }
-    .mc-heat__emoji {
-      display: none;
     }
     .mc-geo-symbol--cell {
       width: 1.1rem;

@@ -20,6 +20,7 @@ import { formatDecimal, formatInteger, formatPercent, formatShortDate } from "..
 import { GAME_SLUGS, GAMES, GEO_TIER_NAMES, GEO_TIER_SYMBOLS, TRADLE_X_RULE, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
 import {
   combinedPerformance,
+  countTicks,
   geoRoundMix,
   geoTiersShown,
   historySeries,
@@ -517,13 +518,27 @@ function percentLabel(share: number, count: number): string {
   return `${Math.round(share)}%`;
 }
 
-export function TradleDistribution({ attempts, height = 210 }: { attempts: AttemptsStats; height?: number }): JSX.Element {
-  // Bars, bar labels and the axis are all shares of results, in whole percent; the data table
-  // keeps the counts.
-  const rows = shares(attempts.distribution).map((r) => ({ ...r, label: percentLabel(r.share, r.count) }));
-  const top = Math.max(10, Math.ceil(Math.max(0, ...rows.map((r) => r.share)) / 10) * 10);
-  const step = top > 50 ? 20 : 10;
-  const ticks = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step);
+/**
+ * Tradle results by number of guesses, failures (X) last. By default each bar is a share of the
+ * results in whole percent (Analysis, profiles). With {@code counts} (the Overview's single day,
+ * D85) each bar is the number of players, on whole-number ticks, with both axes titled.
+ */
+export function TradleDistribution({ attempts, height = 210, counts = false }: { attempts: AttemptsStats; height?: number; counts?: boolean }): JSX.Element {
+  const rows = shares(attempts.distribution).map((r) => ({
+    ...r,
+    label: counts ? formatInteger(r.count) : percentLabel(r.share, r.count),
+  }));
+  let ticks: number[];
+  if (counts) {
+    ticks = countTicks(Math.max(0, ...rows.map((r) => r.count)));
+  } else {
+    const top = Math.max(10, Math.ceil(Math.max(0, ...rows.map((r) => r.share)) / 10) * 10);
+    const step = top > 50 ? 20 : 10;
+    ticks = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step);
+  }
+  const top = ticks[ticks.length - 1];
+  const players = (n: number) => `${formatInteger(n)} ${n === 1 ? "player" : "players"}`;
+  const axisTitle = { fill: "var(--mc-chart-axis)", fontSize: 12, fontWeight: 600, fontFamily: "var(--mc-font-ui)" };
   return (
     <div className="flex flex-col gap-2">
       <ChartFrame
@@ -539,23 +554,25 @@ export function TradleDistribution({ attempts, height = 210 }: { attempts: Attem
             ]}
           />
         }
-        summary={`Tradle guesses as a share of results: ${attempts.solved} solved, ${attempts.failed} failed. ${rows.map((r) => `${r.key}: ${r.label}`).join(", ")}.`}
+        summary={counts
+          ? `Tradle: number of players by number of guesses; ${attempts.solved} solved, ${attempts.failed} failed. ${rows.map((r) => `${r.key}: ${players(r.count)}`).join(", ")}.`
+          : `Tradle guesses as a share of results: ${attempts.solved} solved, ${attempts.failed} failed. ${rows.map((r) => `${r.key}: ${r.label}`).join(", ")}.`}
         table={
           <table className="mc-table mc-table--compact">
-            <caption className="mc-sr-only">Tradle results by number of guesses</caption>
+            <caption className="mc-sr-only">{counts ? "Tradle players by number of guesses" : "Tradle results by number of guesses"}</caption>
             <thead>
               <tr>
-                <th scope="col">Guesses</th>
-                <th scope="col" className="mc-num">Results</th>
-                <th scope="col" className="mc-num">Share</th>
+                <th scope="col">{counts ? "Number of guesses" : "Guesses"}</th>
+                <th scope="col" className="mc-num">{counts ? "Number of players" : "Results"}</th>
+                {!counts && <th scope="col" className="mc-num">Share</th>}
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.key}>
-                  <th scope="row">{r.key}</th>
-                  <td className="mc-num">{r.count}</td>
-                  <td className="mc-num">{formatPercent(r.share)}</td>
+                  <th scope="row">{r.key === "X" && counts ? "X (not solved)" : r.key}</th>
+                  <td className="mc-num">{formatInteger(r.count)}</td>
+                  {!counts && <td className="mc-num">{formatPercent(r.share)}</td>}
                 </tr>
               ))}
             </tbody>
@@ -563,15 +580,20 @@ export function TradleDistribution({ attempts, height = 210 }: { attempts: Attem
         }
       >
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ top: 20, right: 8, bottom: 0, left: 0 }}>
+          <BarChart data={rows} margin={{ top: 20, right: 8, bottom: counts ? 14 : 0, left: counts ? 8 : 0 }}>
             <CartesianGrid {...chart.grid} vertical={false} />
-            <XAxis dataKey="key" tick={{ ...chart.axisTick, fontSize: 13, fontWeight: 700 }} axisLine={chart.axisLine} tickLine={false} />
-            <YAxis domain={[0, top]} ticks={ticks} tickFormatter={(v: number) => `${v}%`} tick={chart.axisTick}
-              axisLine={false} tickLine={false} width={38} />
+            <XAxis dataKey="key" tick={{ ...chart.axisTick, fontSize: 13, fontWeight: 700 }} axisLine={chart.axisLine} tickLine={false}
+              label={counts ? { value: "Number of guesses", position: "insideBottom", offset: -12, style: axisTitle } : undefined} />
+            <YAxis domain={[0, top]} ticks={ticks} allowDecimals={false}
+              tickFormatter={(v: number) => (counts ? formatInteger(v) : `${v}%`)} tick={chart.axisTick}
+              axisLine={false} tickLine={false} width={counts ? 30 : 38}
+              label={counts ? { value: "Number of players", angle: -90, position: "insideLeft", offset: -2, style: { ...axisTitle, textAnchor: "middle" } } : undefined} />
             <Tooltip {...chart.tooltip}
-              formatter={(v, _name, item) => [`${formatPercent(Number(v))} (${(item.payload as { count: number }).count} results)`, "Share"]}
-              labelFormatter={(l) => `Guesses: ${l}`} />
-            <Bar dataKey="share" isAnimationActive={false} stroke="var(--color-charcoal-950)" strokeWidth={2}>
+              formatter={(v, _name, item) => counts
+                ? [players(Number(v)), "Players"]
+                : [`${formatPercent(Number(v))} (${(item.payload as { count: number }).count} results)`, "Share"]}
+              labelFormatter={(l) => (counts && l === "X" ? "Not solved (X)" : `Guesses: ${l}`)} />
+            <Bar dataKey={counts ? "count" : "share"} isAnimationActive={false} stroke="var(--color-charcoal-950)" strokeWidth={2}>
               {rows.map((r) => (
                 <Cell key={r.key} fill={r.key === "X" ? "var(--mc-failed)" : "var(--mc-solved)"} />
               ))}

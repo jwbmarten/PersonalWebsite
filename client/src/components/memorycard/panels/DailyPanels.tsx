@@ -164,8 +164,8 @@ function Chip({ icon, value, words, wordsFirst, tone, title }: {
 }
 
 /**
- * The group's figures for one game, as an outlined card in the game's colour under its heading:
- * the headline (average score, or Tradle's solve rate) large and labelled, then participation,
+ * The group's figures for one game, as an outlined card in the game's colour, above the game's
+ * column heading (D85), so it names its game for screen readers itself: the headline (average score, or Tradle's solve rate) large and labelled, then participation,
  * the winning margin or the solvers' average guesses. All values are the API's.
  */
 function GroupCard({ game, board }: { game: GameSlug; board: Board | undefined }): JSX.Element {
@@ -174,6 +174,7 @@ function GroupCard({ game, board }: { game: GameSlug; board: Board | undefined }
     <td className="mc-group__cell">
       <div className={`mc-group-card mc-group-card--${game} mc-bevel`}>
         <div className="mc-group-card__body mc-bevel">
+          <span className="mc-sr-only">{GAMES[game].name}: </span>
           {!board ? (
             <>
               <span className="mc-group-card__value opacity-60">{DASH}</span>
@@ -270,19 +271,7 @@ export function DailyScoreboard({ daily }: { daily: Daily }): JSX.Element {
           ))}
         </colgroup>
         <thead>
-          <tr>
-            <th scope="col" className="mc-sticky">Player</th>
-            {GAME_SLUGS.map((game) => (
-              <th key={game} scope="col" className={`mc-center mc-game-${game}`}>
-                <span className="inline-flex items-center justify-center gap-1.5">
-                  <GameIcon game={game} className="h-4 w-4" />
-                  <span className="hidden sm:inline">{GAMES[game].name}</span>
-                  <span className="mc-sr-only sm:hidden">{GAMES[game].name}</span>
-                  <span className="mc-sr-only">{GAMES[game].lowerIsBetter ? ", fewer is better" : ", higher is better"}</span>
-                </span>
-              </th>
-            ))}
-          </tr>
+          {/* Group stats first; the column headings sit directly above the players they label (D85). */}
           <tr className="mc-group">
             <th scope="row" className="mc-sticky mc-group__head">
               <span className="mc-group__label">
@@ -294,6 +283,19 @@ export function DailyScoreboard({ daily }: { daily: Daily }): JSX.Element {
             </th>
             {GAME_SLUGS.map((game) => (
               <GroupCard key={game} game={game} board={boards[game]} />
+            ))}
+          </tr>
+          <tr>
+            <th scope="col" className="mc-sticky">Player</th>
+            {GAME_SLUGS.map((game) => (
+              <th key={game} scope="col" className={`mc-center mc-game-${game}`}>
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  <GameIcon game={game} className="h-4 w-4" />
+                  <span className="hidden sm:inline">{GAMES[game].name}</span>
+                  <span className="mc-sr-only sm:hidden">{GAMES[game].name}</span>
+                  <span className="mc-sr-only">{GAMES[game].lowerIsBetter ? ", fewer is better" : ", higher is better"}</span>
+                </span>
+              </th>
             ))}
           </tr>
         </thead>
