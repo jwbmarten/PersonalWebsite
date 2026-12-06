@@ -1,6 +1,8 @@
-// Overview (/memorycard?date=YYYY-MM-DD): one puzzle day, as in the approved mockup. Recap links
-// land here. The day's scoreboard leads, with the day's MapTap heatmap under it; the leaderboard
-// snapshot and streaks sit beside them on shared grid rows. The GeoHistory round heatmap comes
+// Overview (/memorycard?date=YYYY-MM-DD): one puzzle day. Recap links land here. Two sections
+// (D92): Daily results, one results card per game (winner showcase, standings, group figures)
+// over that game's breakdown (MapTap and GeoHistory round heatmaps, Tradle guesses), with a compact
+// winners strip first where the cards aren't side by side; then Historical stats (leaderboard,
+// streaks, recent performance). The GeoHistory round heatmap comes
 // from the same daily boards; the Tradle breakdown is a single-day range of the /rounds endpoint
 // the Analysis view uses for its periods. Each panel states its period in its footer (the date,
 // the 10 or 30 days ending on it, the snapshot's preset ending today, or "as of today"), so
@@ -30,12 +32,12 @@ import type { Breakdown, Daily, GameSlug, Leaderboard, PuzzleList } from "../../
 import { parseDate, withParams } from "../../../lib/memorycard/urlState";
 import { routes } from "../../../lib/memorycard/routes";
 import { useDashboard } from "../context";
-import { DailyScoreboard, DateStepper, WinnersStrip } from "../panels/DailyPanels";
+import { DateStepper, GameResults, SectionHead, WinnersStrip } from "../panels/DailyPanels";
 import { CombinedPerformanceChart, PerformanceChart, TradleDistribution } from "../panels/Charts";
 import { LeaderboardSnapshot, StreakList } from "../panels/LeaderboardPanels";
 import { GeoSymbol } from "../ui/GeoSymbol";
 import { Heatmap } from "../ui/Heatmap";
-import { ChartIcon, FlameIcon, GameIcon, GridIcon, PinIcon, StarIcon } from "../ui/icons";
+import { ChartIcon, FlameIcon, GameIcon, GridIcon, PinIcon, StarIcon, TrophyIcon } from "../ui/icons";
 import { Panel } from "../ui/Panel";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Empty, ErrorState, Loading, Query } from "../ui/StatusState";
@@ -90,6 +92,9 @@ export function OverviewView(): JSX.Element {
   // The performance period: 10 days on phones and 30 on wider screens until the reader picks one,
   // which then holds through resizes.
   const wide = useMediaQuery("(min-width: 768px)");
+  // From 1,280 px the three games' results sit side by side, so the compact winners strip isn't
+  // needed and the date controls move to the Daily results heading (D92).
+  const threeUp = useMediaQuery("(min-width: 1280px)");
   const [chosenWindow, setChosenWindow] = useState<PerformanceWindow | null>(null);
   const windowDays: PerformanceWindow = chosenWindow ?? (wide ? 30 : 10);
   const span = windowEnding(date, windowDays);
@@ -123,106 +128,135 @@ export function OverviewView(): JSX.Element {
   const geoBoard = day ? boardsByGame(day).geohistory : undefined;
   const geoRows = geoHistoryDayHeatmap(geoBoard);
 
-  return (
-    <div className="flex flex-col gap-[var(--mc-gap-lg)]">
-      <WinnersStrip daily={day} controls={
-        <>
-          <DateStepper date={date} max={max} onChange={selectDate} />
-          <TodayStatus following={following} isToday={isToday} onFollow={followToday} />
-        </>
-      } />
+  const dateControls = (
+    <>
+      <DateStepper date={date} max={max} onChange={selectDate} />
+      <TodayStatus following={following} isToday={isToday} onFollow={followToday} />
+    </>
+  );
+  const boards = day ? boardsByGame(day) : {};
 
-      {/* One grid. The source order is the reading order on phones and for keyboard and screen
-          reader users: the day's results (scoreboard, heatmap, GeoHistory, Tradle), performance,
-          then the longer-term leaderboard and streaks. At xl the panels are placed explicitly:
-          the scoreboard and leaderboard share the first row and the heatmap and streaks the
-          second, so each pair is as tall as its taller panel; the breakdowns and performance
-          span both columns below. */}
-      <div className="grid gap-[var(--mc-gap)] md:grid-cols-2 xl:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)]">
-        <Panel title={isToday ? "Today's Scores" : `${formatShortDate(date)} Scores`} tone="light" flush id="mc-scoreboard" period={dayPeriod}
-          className="mc-panel--daily md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-1">
-          <Query query={daily} rows={5} isEmpty={(d) => d.boards.length === 0}
-            empty={<span className="block px-4">{waiting()}</span>}>
-            {(d) => <DailyScoreboard daily={d} />}
-          </Query>
-        </Panel>
-        <Panel title="MapTap round heatmap" icon={<PinIcon />} tone="light" game="maptap" period={dayPeriod} flush
-          className="mc-panel--daily md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-2">
-          <Query query={daily} rows={5}>
-            {() =>
-              mapTapBoard ? (
-                <Heatmap caption={`MapTap round scores on ${formatShortDate(date)}`}
-                  columns={["R1", "R2", "R3", "R4", "R5"]} rows={mapTapDayHeatmap(mapTapBoard)} totalLabel="Score" day
-                  playerLink={(slug) => routes.player(slug, "maptap")} />
-              ) : (
-                <div className="px-4">
-                  <Empty>{waiting("MapTap")}</Empty>
-                </div>
-              )
-            }
-          </Query>
-        </Panel>
-        <div className="grid min-w-0 gap-[var(--mc-gap)] md:col-span-2 lg:grid-cols-2 xl:row-start-3">
-          <Panel title="GeoHistory round heatmap" icon={<GameIcon game="geohistory" />} tone="light" game="geohistory" period={dayPeriod} flush
-            className="mc-panel--daily"
-            footer={geoRows.length > 0 ? <GeoSymbolKey rows={geoRows} /> : undefined}>
-            <Query query={daily} rows={5}>
-              {() =>
-                geoRows.length > 0 ? (
-                  <Heatmap caption={`GeoHistory round results on ${formatShortDate(date)}: each round's symbol and tier`}
-                    columns={["R1", "R2", "R3", "R4", "R5"]} rows={geoRows} totalLabel="Score" day
-                    playerLink={(slug) => routes.player(slug, "geohistory")} />
-                ) : (
-                  <div className="px-4">
-                    <Empty>{waiting("GeoHistory")}</Empty>
-                  </div>
-                )
-              }
+  /** One game's results card (its title banner in the game's colour). */
+  const results = (game: GameSlug) => (
+    <Panel title={GAMES[game].name} icon={<GameIcon game={game} />} tone="light" game={game} flush headingLevel={3}
+      period={dayPeriod} className="mc-panel--daily mc-daily__results">
+      <Query query={daily} rows={4} isEmpty={(d) => !boardsByGame(d)[game]}
+        empty={<span className="block px-4 py-3">{waiting(GAMES[game].name)}</span>}>
+        {() => <GameResults game={game} board={boards[game]!} />}
+      </Query>
+    </Panel>
+  );
+
+  return (
+    <div className="flex flex-col">
+      {/* Where the three results cards aren't side by side, a compact strip shows all three
+          winners first and carries the date controls (D92). */}
+      {!threeUp && <WinnersStrip daily={day} controls={dateControls} />}
+
+      <section className="mc-section mc-section--daily" aria-labelledby="mc-daily-title">
+        <SectionHead id="mc-daily-title" title="Daily results"
+          icon={threeUp ? <TrophyIcon className="mc-section__icon" /> : undefined}
+          controls={threeUp ? dateControls : undefined} />
+        {/* Game by game in reading order (phones: results, then its breakdown); side by side in
+            pairs on tablets; from 1,280 px a 3 × 2 grid, the breakdowns under their results. */}
+        <div className="mc-daily">
+          <div className="mc-daily__game">
+            {results("maptap")}
+            <Panel title="MapTap round heatmap" icon={<PinIcon />} tone="light" game="maptap" period={dayPeriod} flush headingLevel={3}
+              className="mc-panel--daily">
+              <Query query={daily} rows={5}>
+                {() =>
+                  mapTapBoard ? (
+                    <div className="mc-heat-host">
+                      <Heatmap caption={`MapTap round scores on ${formatShortDate(date)}`}
+                        columns={["R1", "R2", "R3", "R4", "R5"]} rows={mapTapDayHeatmap(mapTapBoard)} totalLabel="Score" day
+                        playerLink={(slug) => routes.player(slug, "maptap")} />
+                    </div>
+                  ) : (
+                    <div className="px-4">
+                      <Empty>{waiting("MapTap")}</Empty>
+                    </div>
+                  )
+                }
+              </Query>
+            </Panel>
+          </div>
+          <div className="mc-daily__game">
+            {results("geohistory")}
+            <Panel title="GeoHistory round heatmap" icon={<GameIcon game="geohistory" />} tone="light" game="geohistory" period={dayPeriod} flush
+              headingLevel={3} className="mc-panel--daily"
+              footer={geoRows.length > 0 ? <GeoSymbolKey rows={geoRows} /> : undefined}>
+              <Query query={daily} rows={5}>
+                {() =>
+                  geoRows.length > 0 ? (
+                    <div className="mc-heat-host">
+                      <Heatmap caption={`GeoHistory round results on ${formatShortDate(date)}: each round's symbol and tier`}
+                        columns={["R1", "R2", "R3", "R4", "R5"]} rows={geoRows} totalLabel="Score" day
+                        playerLink={(slug) => routes.player(slug, "geohistory")} />
+                    </div>
+                  ) : (
+                    <div className="px-4">
+                      <Empty>{waiting("GeoHistory")}</Empty>
+                    </div>
+                  )
+                }
+              </Query>
+            </Panel>
+          </div>
+          <div className="mc-daily__game">
+            {results("tradle")}
+            <Panel title="Tradle guesses" icon={<GridIcon />} tone="light" game="tradle" period={dayPeriod} headingLevel={3}
+              className="mc-panel--daily mc-daily__guesses"
+              footer={tradle.status === "success" && tradle.data.results > 0 ? plural(tradle.data.results, "player") : undefined}>
+              <Query query={tradle} rows={5} isEmpty={(b) => !b.attempts || b.results === 0}
+                empty={waiting("Tradle")}>
+                {(b) => <TradleDistribution attempts={b.attempts!} height={210} counts />}
+              </Query>
+            </Panel>
+          </div>
+        </div>
+      </section>
+
+      <section className="mc-section mc-section--history" aria-labelledby="mc-history-title">
+        <SectionHead id="mc-history-title" icon={<ChartIcon className="mc-section__icon" />} title="Historical stats" />
+        <div className="mc-history">
+          <Panel title="Leaderboard" icon={<StarIcon />} period={presetLabel(period, today)} headingLevel={3}
+            className="mc-panel--history"
+            actions={
+              <>
+                <SegmentedControl label="Game" options={gameOptions(snapshotGame)} className="mc-seg--games" value={snapshotGame} onChange={setSnapshotGame} />
+                <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} className="mc-seg--period" />
+              </>
+            }>
+            <Query query={snapshot} rows={5} isEmpty={(b) => b.players.length === 0}
+              empty="No public results in this period.">
+              {(b) => <LeaderboardSnapshot board={b} game={snapshotGame} />}
             </Query>
           </Panel>
-          <Panel title="Tradle guesses" icon={<GridIcon />} tone="light" game="tradle" period={dayPeriod} className="mc-panel--daily"
-            footer={tradle.status === "success" && tradle.data.results > 0 ? plural(tradle.data.results, "player") : undefined}>
-            <Query query={tradle} rows={5} isEmpty={(b) => !b.attempts || b.results === 0}
-              empty={waiting("Tradle")}>
-              {(b) => <TradleDistribution attempts={b.attempts!} height={210} counts />}
+          <Panel title="Streaks" icon={<FlameIcon />} period={`As of today · ${formatShortDate(today)}`} headingLevel={3}
+            className="mc-panel--history"
+            footer="Best is the longest ever."
+            actions={<SegmentedControl label="Game" options={gameOptions(streakGame)} className="mc-seg--games" value={streakGame} onChange={setStreakGame} />}>
+            <Query query={streaks} rows={5} isEmpty={(b) => b.players.length === 0} empty="No streaks yet.">
+              {(b) => <StreakList board={b} game={streakGame} />}
             </Query>
+          </Panel>
+          <Panel title="Recent Performance" icon={<ChartIcon />} period={windowPeriod} headingLevel={3}
+            className="mc-panel--history mc-history__performance"
+            actions={
+              <>
+                <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} className="mc-seg--perf" value={performanceGame} onChange={setPerformanceGame} />
+                <SegmentedControl label="Period" options={WINDOW_OPTIONS} value={`${windowDays}`} className="mc-seg--period"
+                  onChange={(v) => setChosenWindow(Number(v) as PerformanceWindow)} />
+              </>
+            }
+            footer="Group average per day">
+            <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} days={windowDays} />
           </Panel>
         </div>
-        <Panel title="Recent Performance" icon={<ChartIcon />} period={windowPeriod} className="mc-panel--history md:col-span-2 xl:row-start-4"
-          actions={
-            <>
-              <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} className="mc-seg--perf" value={performanceGame} onChange={setPerformanceGame} />
-              <SegmentedControl label="Period" options={WINDOW_OPTIONS} value={`${windowDays}`} className="mc-seg--period"
-                onChange={(v) => setChosenWindow(Number(v) as PerformanceWindow)} />
-            </>
-          }
-          footer="Group average per day">
-          <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} days={windowDays} />
-        </Panel>
-        <Panel title="Leaderboard" icon={<StarIcon />} period={presetLabel(period, today)}
-          className="mc-panel--history xl:col-start-2 xl:row-start-1"
-          actions={
-            <>
-              <SegmentedControl label="Game" options={gameOptions(snapshotGame)} className="mc-seg--games" value={snapshotGame} onChange={setSnapshotGame} />
-              <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} className="mc-seg--period" />
-            </>
-          }>
-          <Query query={snapshot} rows={5} isEmpty={(b) => b.players.length === 0}
-            empty="No public results in this period.">
-            {(b) => <LeaderboardSnapshot board={b} game={snapshotGame} />}
-          </Query>
-        </Panel>
-        <Panel title="Streaks" icon={<FlameIcon />} period={`As of today · ${formatShortDate(today)}`}
-          className="mc-panel--history xl:col-start-2 xl:row-start-2"
-          footer="Best is the longest ever."
-          actions={<SegmentedControl label="Game" options={gameOptions(streakGame)} className="mc-seg--games" value={streakGame} onChange={setStreakGame} />}>
-          <Query query={streaks} rows={5} isEmpty={(b) => b.players.length === 0} empty="No streaks yet.">
-            {(b) => <StreakList board={b} game={streakGame} />}
-          </Query>
-        </Panel>
-      </div>
+      </section>
 
-      <p className="m-0 text-sm text-ink-muted">
+      <p className="m-0 mt-[var(--mc-gap-lg)] text-sm text-ink-muted">
         Statistics reflect publicly visible players.
       </p>
     </div>
@@ -297,7 +331,7 @@ function PerformanceBody({ choice, puzzles, from, to, days }: {
     return (
       <Query query={puzzles[choice]} rows={6} isEmpty={(l) => l.puzzles.length === 0} empty={none}>
         {(list) => (
-          <div className="grid gap-[var(--mc-gap-sm)] lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="mc-perf grid gap-[var(--mc-gap-sm)]">
             <PerformanceChart list={list} game={choice} from={from} to={to} />
             <PuzzleExtremes list={list} game={choice} />
           </div>
@@ -324,7 +358,7 @@ function PerformanceBody({ choice, puzzles, from, to, days }: {
           <button type="button" className="mc-button mc-slant" onClick={retryFailed}>Retry</button>
         </div>
       )}
-      <div className="grid gap-[var(--mc-gap-sm)] lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="mc-perf grid gap-[var(--mc-gap-sm)]">
         <CombinedPerformanceChart lists={lists} from={from} to={to} />
         <AllExtremes lists={lists} />
       </div>
@@ -381,7 +415,8 @@ function ExtremeRows({ list, game, keys, label, tone, empty }: {
   );
 }
 
-const SIDEBAR = "m-0 flex flex-col gap-4 text-[0.95rem] leading-snug lg:border-l-2 lg:border-[var(--rule-panel)] lg:pl-5";
+/** Beside the chart where the panel is wide enough, under it otherwise (.mc-perf, a container query). */
+const SIDEBAR = "mc-perf__side m-0 flex flex-col gap-4 text-[0.95rem] leading-snug";
 
 /** Each game's easiest and hardest puzzle of the window (the API's difficulty ratings). */
 function AllExtremes({ lists }: { lists: Partial<Record<GameSlug, PuzzleList>> }): JSX.Element {
@@ -390,10 +425,10 @@ function AllExtremes({ lists }: { lists: Partial<Record<GameSlug, PuzzleList>> }
       {GAME_SLUGS.filter((g) => lists[g]).map((g) => {
         const list = lists[g]!;
         return (
-          <section key={g} className="flex flex-col gap-1.5 border-t-2 border-[rgb(245_233_206_/_0.16)] pt-3 first:border-t-0 first:pt-0">
-            <h3 className="mc-display m-0 flex items-center justify-center gap-1.5 text-[1.05rem]" style={{ color: `var(--mc-${g}-line)` }}>
+          <section key={g} className="mc-perf__game">
+            <h4 className="mc-perf__game-name mc-display" style={{ color: `var(--mc-${g}-line)` }}>
               <GameIcon game={g} className="h-4 w-4" /> {GAMES[g].name}
-            </h3>
+            </h4>
             <dl className="m-0 flex flex-col gap-1">
               <ExtremeRows list={list} game={g} keys={list.easiest.slice(0, 1)} label="Easiest" tone={EASY} empty="Not rated yet" />
               <ExtremeRows list={list} game={g} keys={list.hardest.slice(0, 1)} label="Hardest" tone={HARD} empty="Not rated yet" />

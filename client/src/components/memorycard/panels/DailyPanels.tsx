@@ -1,20 +1,15 @@
-// The Overview's day-specific pieces: the date stepper, the winners strip and the combined
-// daily scoreboard (one column per game; no total, no cross-game rank).
-import { Fragment, useId, useState, type JSX, type ReactNode } from "react";
+// The Overview's day-specific pieces: the date stepper, the section headings, the compact winners
+// strip (narrower screens) and one results card per game (D92): the winner showcase, the other
+// players' standings and the group's figures. Games are never totalled or ranked against each other.
+import { useId, useState, type JSX, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { addDays } from "../../../lib/memorycard/ranges";
-import { DASH, formatDecimal, formatInteger, formatLongDate, formatPercent, formatResult } from "../../../lib/memorycard/format";
+import { formatDecimal, formatInteger, formatLongDate, formatPercent, formatResult } from "../../../lib/memorycard/format";
 import { GAME_SLUGS, GAMES } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
-import {
-  boardsByGame,
-  scoreboardRows,
-  winnerSummary,
-  type ScoreCell,
-  type WinnerSummary,
-} from "../../../lib/memorycard/transform";
-import type { Board, Daily, GameSlug, GeoHistoryRoundDetail, MapTapRoundDetail } from "../../../lib/memorycard/types";
-import { ChevronLeft, ChevronRight, GameIcon, TargetIcon, TrophyIcon, UsersIcon } from "../ui/icons";
+import { boardsByGame, winnerSummary, type WinnerSummary } from "../../../lib/memorycard/transform";
+import type { Board, BoardEntry, Daily, GameSlug } from "../../../lib/memorycard/types";
+import { ChevronLeft, ChevronRight, GameIcon, TrophyIcon } from "../ui/icons";
 
 // --- Date stepper ---------------------------------------------------------------------------
 
@@ -60,33 +55,48 @@ export function DateStepper({ date, max, onChange }: DateStepperProps): JSX.Elem
   );
 }
 
-// --- Daily winners ---------------------------------------------------------------------------
+// --- Section headings ------------------------------------------------------------------------
 
 /**
- * One game's showcase card (D91): the game named in its colour, a trophy in that colour, the
- * winner(s) large and the winning result beneath, all centred (a compact row on phones). Ties,
- * solo days, no-winner days and days without results say so; the trophy dims when nobody won.
+ * A section's heading (D92: Daily winners, Daily results, Historical stats): an icon, the title in
+ * the display face, a hairline, and optional controls on the same row (below it under 1,024 px).
  */
+export function SectionHead({ id, icon, title, controls }: {
+  id: string;
+  icon?: ReactNode;
+  title: string;
+  controls?: ReactNode;
+}): JSX.Element {
+  return (
+    <div className="mc-section__head">
+      <h2 className="mc-section__title mc-display" id={id}>
+        {icon}
+        {title}
+      </h2>
+      <span className="mc-section__rule" aria-hidden="true" />
+      {controls && <div className="mc-section__controls">{controls}</div>}
+    </div>
+  );
+}
+
+// --- Daily winners (compact) ----------------------------------------------------------------
+
+/** One game's winner(s) and the winning result; ties, solo days and no-winner days say so. */
 function WinnerCard({ game, summary }: { game: GameSlug; summary: WinnerSummary | undefined }): JSX.Element {
   const unit = game === "tradle" ? "guesses" : "points";
   let body: JSX.Element;
-  let won = false;
   if (!summary) {
     body = <span className="mc-winners__none">…</span>;
   } else if (summary.kind === "winners" || summary.kind === "solo") {
-    won = true;
     const names = summary.kind === "winners" ? summary.players.map((p) => p.name) : [summary.player.name];
     const tied = names.length > 1;
     body = (
       <>
         <span className="mc-winners__name">{names.join(" & ")}</span>
         <span className="mc-winners__result">
-          <strong className="mc-winners__score">{formatResult(summary.result)}</strong>{" "}
-          <span className="mc-winners__unit">
-            {unit}
-            {tied && <span className="mc-winners__note mc-winners__note--tied"> · tied</span>}
-            {summary.kind === "solo" && <span className="mc-winners__note"> · only player</span>}
-          </span>
+          <strong>{formatResult(summary.result)}</strong> {unit}
+          {tied && <span className="mc-winners__note mc-winners__note--tied"> · tied</span>}
+          {summary.kind === "solo" && <span className="mc-winners__note"> · only player</span>}
         </span>
       </>
     );
@@ -95,35 +105,25 @@ function WinnerCard({ game, summary }: { game: GameSlug; summary: WinnerSummary 
   }
   return (
     <li className={`mc-winners__card mc-winners__card--${game}`}>
-      <div className="mc-winners__face">
-        <span className="mc-winners__game">
-          <GameIcon game={game} className="h-3.5 w-3.5 flex-none" />
-          {GAMES[game].name}
-        </span>
-        <TrophyIcon className={`mc-winners__cup${won ? "" : " mc-winners__cup--none"}`} />
-        <span className="mc-winners__body">{body}</span>
-      </div>
+      <span className="mc-winners__game">
+        <GameIcon game={game} className="h-3.5 w-3.5 flex-none" />
+        {GAMES[game].name}
+      </span>
+      <span className="mc-winners__body">{body}</span>
     </li>
   );
 }
 
 /**
- * The Overview's lead (D88, a showcase since D91): a "Daily winners" heading with the date
- * controls on the same row (below it under 1,024 px), then one card per game, set well apart
- * from the masthead above and the panels below.
+ * The compact Daily winners strip (D88; since D92 only where the three results cards aren't side
+ * by side): a heading with the date controls, then one small card per game with the winner and
+ * the winning result, so all three winners show before the game-by-game results.
  */
 export function WinnersStrip({ daily, controls }: { daily: Daily | undefined; controls: ReactNode }): JSX.Element {
   const boards = daily ? boardsByGame(daily) : {};
   return (
-    <section className="mc-winners" aria-labelledby="mc-winners-title">
-      <div className="mc-winners__head">
-        <h2 className="mc-winners__title mc-display" id="mc-winners-title">
-          <TrophyIcon className="mc-winners__trophy" />
-          Daily winners
-        </h2>
-        <span className="mc-winners__rule" aria-hidden="true" />
-        <div className="mc-winners__controls">{controls}</div>
-      </div>
+    <section className="mc-section mc-winners" aria-labelledby="mc-winners-title">
+      <SectionHead id="mc-winners-title" icon={<TrophyIcon className="mc-section__icon" />} title="Daily winners" controls={controls} />
       <ul className="mc-winners__list">
         {GAME_SLUGS.map((game) => (
           <WinnerCard key={game} game={game} summary={daily ? winnerSummary(boards[game]) : undefined} />
@@ -133,234 +133,197 @@ export function WinnersStrip({ daily, controls }: { daily: Daily | undefined; co
   );
 }
 
-// --- Combined scoreboard --------------------------------------------------------------------
+// --- Game results ---------------------------------------------------------------------------
 
-/**
- * A player's result, centred in its game column. Trophy, score and rank sit in fixed slots, so
- * scores line up down the column whether or not a row has a trophy.
- */
-function Cell({ cell }: { cell: ScoreCell | undefined }): JSX.Element {
-  if (!cell) {
+/** A Tradle guess grid as shared (emoji rows), with its length for screen readers. */
+function TradleGrid({ entry }: { entry: BoardEntry }): JSX.Element {
+  const grid = entry.details.grid;
+  if (!grid || grid.length === 0) return <p className="m-0 text-sm opacity-75">No grid recorded.</p>;
+  return (
+    <pre className="mc-grid" aria-label={`${entry.player.name}: ${grid.length} ${grid.length === 1 ? "guess" : "guesses"}`}>
+      {grid.join("\n")}
+    </pre>
+  );
+}
+
+/** A disclosure of Tradle guess grids (Tradle only: the heatmaps under MapTap and GeoHistory
+ * already show every player's rounds). */
+function GridToggle({ entries, label }: { entries: BoardEntry[]; label: string }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <>
+      <button type="button" className="mc-showcase__toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        {open ? "Hide" : "Show"} {label}
+      </button>
+      <div id={id} hidden={!open} className="mc-showcase__grids">
+        {open &&
+          entries.map((entry) => (
+            <div key={entry.player.slug}>
+              {entries.length > 1 && <p className="mc-showcase__grid-name">{entry.player.name}</p>}
+              <TradleGrid entry={entry} />
+            </div>
+          ))}
+      </div>
+    </>
+  );
+}
+
+/** The day's winner(s) of one game, large and centred (linked to their profiles), or why nobody won. */
+function Showcase({ game, summary, featured }: { game: GameSlug; summary: WinnerSummary; featured: BoardEntry[] }): JSX.Element {
+  if (featured.length === 0) {
     return (
-      <td className="mc-score mc-score--none">
-        <span aria-hidden="true">{DASH}</span>
-        <span className="mc-sr-only">Did not play</span>
-      </td>
+      <div className="mc-showcase mc-showcase--none">
+        <TrophyIcon className="mc-showcase__cup" />
+        <p className="mc-showcase__none">{summary.kind === "no-winner" ? summary.reason : "No results"}</p>
+      </div>
     );
   }
-  const { entry } = cell;
+  const tied = featured.length > 1;
+  const label = summary.kind === "solo" ? "Only player" : tied ? "Joint winners" : "Daily winner";
   return (
-    <td className={`mc-score ${entry.winner ? "mc-win" : ""}`}>
-      <span className="mc-score__slots">
-        <span className="mc-score__trophy">{entry.winner && <TrophyIcon className="h-[1.1rem] w-[1.1rem] text-[var(--mc-trophy)]" />}</span>
-        <span className="mc-score__value">{formatResult(entry)}</span>
-        <span className="mc-score__rank">#{entry.rank}</span>
-      </span>
-      {entry.winner && <span className="mc-sr-only">{cell.tied ? ", tied winner" : ", winner"}</span>}
-    </td>
-  );
-}
-
-/** A small labelled figure inside a group card; the words shorten to the icon on phones. */
-function Chip({ icon, value, words, wordsFirst, tone, title }: {
-  icon: JSX.Element;
-  value?: string;
-  words: string;
-  /** "Won by 65" rather than "5 played". */
-  wordsFirst?: boolean;
-  tone?: "win";
-  title?: string;
-}): JSX.Element {
-  const label = <span className="mc-chip__words">{words}</span>;
-  return (
-    <span className={`mc-chip ${tone === "win" ? "mc-chip--win" : ""}`} title={title}>
-      <span className="mc-chip__inner">
-        {icon}
-        {wordsFirst && label}
-        {value && <strong>{value}</strong>}
-        {!wordsFirst && label}
-      </span>
-    </span>
-  );
-}
-
-/**
- * The group's figures for one game, as an outlined card in the game's colour, in the scoreboard's
- * foot under the game's column (D91; D85 had it above the headings), naming its game for screen
- * readers itself: the headline (average score, or Tradle's solve rate) large and labelled, then participation,
- * the winning margin or the solvers' average guesses. All values are the API's.
- */
-function GroupCard({ game, board }: { game: GameSlug; board: Board | undefined }): JSX.Element {
-  const tradle = game === "tradle";
-  return (
-    <td className="mc-group__cell">
-      <div className={`mc-group-card mc-group-card--${game} mc-bevel`}>
-        <div className="mc-group-card__body mc-bevel">
-          <span className="mc-sr-only">{GAMES[game].name}: </span>
-          {!board ? (
-            <>
-              <span className="mc-group-card__value opacity-60">{DASH}</span>
-              <span className="mc-group-card__label">No results</span>
-            </>
-          ) : (
-            <>
-              <span className="mc-group-card__value">
-                {tradle ? formatPercent(board.group.solveRate) : formatDecimal(board.group.average)}
-              </span>
-              <span className="mc-group-card__label">{tradle ? "Solved" : "Avg score"}</span>
-              <span className="mc-group-card__chips">
-                <Chip icon={<UsersIcon />} value={formatInteger(board.participants)} words="played" />
-                {tradle
-                  ? board.group.solvedAverage !== undefined && (
-                      <Chip icon={<TargetIcon />} value={formatDecimal(board.group.solvedAverage)} words="guesses"
-                        title="Average guesses of those who solved it" />
-                    )
-                  : board.winningMargin !== undefined &&
-                    (board.winningMargin > 0 ? (
-                      <Chip icon={<TrophyIcon />} value={formatInteger(board.winningMargin)} words="won by" wordsFirst tone="win"
-                        title={`Won by ${formatInteger(board.winningMargin)} points`} />
-                    ) : (
-                      <Chip icon={<TrophyIcon />} words="Tied" tone="win" title="Tied for first" />
-                    ))}
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-    </td>
-  );
-}
-
-function Details({ cells }: { cells: Partial<Record<GameSlug, ScoreCell>> }): JSX.Element {
-  const maptap = cells.maptap?.entry.details.rounds as MapTapRoundDetail[] | undefined;
-  const geo = cells.geohistory?.entry.details.rounds as GeoHistoryRoundDetail[] | undefined;
-  const grid = cells.tradle?.entry.details.grid;
-  return (
-    <div className="grid gap-3 py-1 sm:grid-cols-3">
-      <div>
-        <p className="mc-label m-0 mb-1">MapTap rounds (out of 100)</p>
-        {maptap ? (
-          <ol className="m-0 flex list-none gap-2 p-0">
-            {maptap.map((r, i) => (
-              <li key={i} className="text-center">
-                <span className="block text-xs opacity-70">R{i + 1}</span>
-                <span className="font-bold">{r.score}</span> <span aria-hidden="true">{r.emoji}</span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="m-0">{DASH}</p>
-        )}
-      </div>
-      <div>
-        <p className="mc-label m-0 mb-1">GeoHistory symbols</p>
-        {geo ? (
-          <p className="m-0 text-lg tracking-[0.2em]" aria-label={geo.map((r, i) => `round ${i + 1} ${r.tier ?? "unknown"}`).join(", ")}>
-            {geo.map((r) => r.symbol).join("")}
-          </p>
-        ) : (
-          <p className="m-0">{DASH}</p>
-        )}
-      </div>
-      <div>
-        <p className="mc-label m-0 mb-1">Tradle guesses</p>
-        {grid ? (
-          <pre className="m-0 font-[inherit] text-sm leading-tight" aria-label={`${grid.length} guesses`}>
-            {grid.join("\n")}
-          </pre>
-        ) : (
-          <p className="m-0">{DASH}</p>
-        )}
-      </div>
+    <div className="mc-showcase">
+      <TrophyIcon className="mc-showcase__cup" />
+      <p className="mc-showcase__label">{label}</p>
+      <p className="mc-showcase__names">
+        {featured.map((entry, i) => (
+          <span key={entry.player.slug}>
+            {i > 0 && <span className="mc-showcase__amp"> &amp; </span>}
+            <Link className="mc-showcase__name" to={routes.player(entry.player.slug, game)}>
+              {entry.player.name}
+            </Link>
+          </span>
+        ))}
+      </p>
+      <p className="mc-showcase__result">
+        <strong className="mc-showcase__score">{formatResult(featured[0])}</strong>
+        <span className="mc-showcase__unit">
+          {game === "tradle" ? "guesses" : "points"}
+          {tied && <span className="mc-showcase__tied"> · tied</span>}
+        </span>
+      </p>
+      {game === "tradle" && <GridToggle entries={featured} label={tied ? "their guesses" : "guesses"} />}
     </div>
   );
 }
 
-export function DailyScoreboard({ daily }: { daily: Daily }): JSX.Element {
-  const rows = scoreboardRows(daily);
-  const boards = boardsByGame(daily);
+/** Everyone else who played, in the game's daily rank order (tied ranks shared, as the API ranks them). */
+function Standings({ game, entries }: { game: GameSlug; entries: BoardEntry[] }): JSX.Element | null {
   const [open, setOpen] = useState<string | null>(null);
+  if (entries.length === 0) return null;
+  const tradle = game === "tradle";
   return (
-    <div className="mc-table-wrap">
-      <table className="mc-table mc-table--striped mc-scoreboard">
-        <caption className="mc-sr-only">
-          Results for {formatLongDate(daily.date)}: one column per game. Each game is ranked on its own; there is no total.
-        </caption>
-        <colgroup>
-          <col />
-          {GAME_SLUGS.map((game) => (
-            <col key={game} className="mc-scoreboard__game" />
-          ))}
-        </colgroup>
-        <thead>
+    <div className="mc-standings">
+      <h4 className="mc-standings__head">Standings</h4>
+      <table className="mc-standings__table">
+        <caption className="mc-sr-only">{GAMES[game].name}: the other players by daily rank</caption>
+        <thead className="mc-sr-only">
           <tr>
-            <th scope="col" className="mc-sticky">Player</th>
-            {GAME_SLUGS.map((game) => (
-              <th key={game} scope="col" className={`mc-center mc-game-${game}`}>
-                <span className="inline-flex items-center justify-center gap-1.5">
-                  <GameIcon game={game} className="h-4 w-4" />
-                  <span className="hidden sm:inline">{GAMES[game].name}</span>
-                  <span className="mc-sr-only sm:hidden">{GAMES[game].name}</span>
-                  <span className="mc-sr-only">{GAMES[game].lowerIsBetter ? ", fewer is better" : ", higher is better"}</span>
-                </span>
-              </th>
-            ))}
+            <th scope="col">Rank</th>
+            <th scope="col">Player</th>
+            <th scope="col">{tradle ? "Guesses" : "Score"}</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
-            const expanded = open === row.player.slug;
+          {entries.map((entry) => {
+            const expanded = open === entry.player.slug;
             return (
-              <Fragment key={row.player.slug}>
-                <tr>
-                  <th scope="row" className="mc-sticky">
-                    <span className="inline-flex items-center gap-1.5 sm:gap-2">
-                      <button
-                        type="button"
-                        className="grid h-5 w-5 place-items-center border-2 border-current text-xs leading-none"
-                        aria-expanded={expanded}
-                        aria-label={`${expanded ? "Hide" : "Show"} ${row.player.name}'s rounds and guesses`}
-                        onClick={() => setOpen(expanded ? null : row.player.slug)}
-                      >
-                        {expanded ? "−" : "+"}
-                      </button>
-                      <Link className="mc-link" to={routes.player(row.player.slug)}>
-                        {row.player.name}
-                      </Link>
-                    </span>
-                  </th>
-                  {GAME_SLUGS.map((game) => (
-                    <Cell key={game} cell={row.cells[game]} />
-                  ))}
-                </tr>
-                {expanded && (
-                  <tr>
-                    <td colSpan={4} className="whitespace-normal">
-                      <Details cells={row.cells} />
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
+              <StandingRow key={entry.player.slug} game={game} entry={entry} expanded={expanded}
+                onToggle={tradle ? () => setOpen(expanded ? null : entry.player.slug) : undefined} />
             );
           })}
         </tbody>
-        {/* The group's figures close the table, under every player's result (D91). */}
-        <tfoot>
-          <tr className="mc-group">
-            <th scope="row" className="mc-sticky mc-group__head">
-              <span className="mc-group__label">
-                <UsersIcon className="mc-group__icon" />
-                <span className="mc-display">
-                  <span className="mc-group__word">Group</span> <span className="mc-group__word">stats</span>
-                </span>
-              </span>
-            </th>
-            {GAME_SLUGS.map((game) => (
-              <GroupCard key={game} game={game} board={boards[game]} />
-            ))}
-          </tr>
-        </tfoot>
       </table>
+    </div>
+  );
+}
+
+function StandingRow({ game, entry, expanded, onToggle }: {
+  game: GameSlug;
+  entry: BoardEntry;
+  expanded: boolean;
+  onToggle?: () => void;
+}): JSX.Element {
+  return (
+    <>
+      <tr>
+        <td className="mc-standings__rank">#{entry.rank}</td>
+        <th scope="row" className="mc-standings__player">
+          <span className="mc-standings__who">
+            {onToggle && (
+              <button type="button" className="mc-standings__toggle" aria-expanded={expanded}
+                aria-label={`${expanded ? "Hide" : "Show"} ${entry.player.name}'s guesses`} onClick={onToggle}>
+                {expanded ? "−" : "+"}
+              </button>
+            )}
+            <Link className="mc-link" to={routes.player(entry.player.slug, game)}>
+              {entry.player.name}
+            </Link>
+          </span>
+        </th>
+        <td className="mc-standings__result">{formatResult(entry)}</td>
+      </tr>
+      {expanded && (
+        <tr className="mc-standings__details">
+          <td colSpan={3}>
+            <TradleGrid entry={entry} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+/** The group's figures for one game, at the foot of its card: the existing per-game metrics. */
+function GroupFigures({ game, board }: { game: GameSlug; board: Board }): JSX.Element {
+  const tradle = game === "tradle";
+  const figures: Array<{ label: string; value: string; title?: string }> = tradle
+    ? [
+        { label: "Solved", value: formatPercent(board.group.solveRate) },
+        { label: "Played", value: formatInteger(board.participants) },
+        ...(board.group.solvedAverage !== undefined
+          ? [{ label: "Avg guesses", value: formatDecimal(board.group.solvedAverage), title: "Average guesses of those who solved it" }]
+          : []),
+      ]
+    : [
+        { label: "Avg score", value: formatDecimal(board.group.average) },
+        { label: "Played", value: formatInteger(board.participants) },
+        ...(board.winningMargin === undefined
+          ? []
+          : board.winningMargin > 0
+            ? [{ label: "Won by", value: formatInteger(board.winningMargin), title: `Won by ${formatInteger(board.winningMargin)} points` }]
+            : [{ label: "Margin", value: "Tied", title: "Tied for first" }]),
+      ];
+  return (
+    <div className="mc-groupfig">
+      <h4 className="mc-sr-only">{GAMES[game].name} group statistics</h4>
+      <dl className="mc-groupfig__list">
+        {figures.map((f) => (
+          <div key={f.label} className="mc-groupfig__item" title={f.title}>
+            <dt className="mc-groupfig__label">{f.label}</dt>
+            <dd className="mc-groupfig__value">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/**
+ * One game's results for the day (D92): the winner showcase (the card's lead), the other players'
+ * standings in daily rank order, then the group's figures. Each player appears once: winners in
+ * the showcase (rank 1), everyone else in the standings.
+ */
+export function GameResults({ game, board }: { game: GameSlug; board: Board }): JSX.Element {
+  const summary = winnerSummary(board);
+  const featured =
+    summary.kind === "winners" ? board.entries.filter((e) => e.winner) : summary.kind === "solo" ? [summary.result] : [];
+  const others = board.entries.filter((e) => !featured.includes(e));
+  return (
+    <div className="mc-results">
+      <Showcase game={game} summary={summary} featured={featured} />
+      <Standings game={game} entries={others} />
+      <GroupFigures game={game} board={board} />
     </div>
   );
 }
