@@ -2,7 +2,7 @@
 
 The procedure for the first production release of the Memorycard work and for later releases like it. It is public: it contains no hostnames beyond the site's own, no Discord IDs, no player names and no secrets. Memorycard's private repository holds the bot's own production runbook (`docs/discord-operations.md` §9) and the owner keeps the consent register outside both repositories.
 
-Status (2026-12-06): Checkpoints A (local release candidate), B (real-data dress rehearsal, D97) and C (production-host rehearsal on the Pi, D99) are complete; Checkpoint D (the website release) waits for the owner's approval. Nothing here has been run against production yet. Every production step needs the owner's explicit approval at the time.
+Status (2026-12-06): Checkpoints A (local release candidate), B (real-data dress rehearsal, D97), C (production-host rehearsal on the Pi, D99) and D (the website and API release, D101) are complete. Production runs the release API with Memorycard's internal API enabled; the public frontend is unchanged until Checkpoint E, which waits for the owner's approval. Every production step needs the owner's explicit approval at the time.
 
 Conventions used below, on the Pi in the website checkout (`/home/<user>/app`, Compose project `app`):
 
@@ -40,7 +40,7 @@ The image that is rehearsed must be the image that is released, built from the c
 `scripts/backup-prod-db.sh --prod [--verify]` dumps the database with `pg_dump -Fc` using the postgres container's own credentials (nothing secret is read or printed), writes `pw-<database>-<UTC time>.dump` and its `.sha256` into `~/website-backups` (directory 700, files 600), and deletes only its own dumps older than 14 days, never the 3 newest good ones. A failed run changes nothing: a failed `pg_dump` or an archive that does not read back (`pg_restore --list`) leaves no file, and a dump that fails `--verify` is renamed `*.dump.unverified`, so the last good backup always keeps its place (tested by injecting each failure, 2026-12-04). `--verify` restores the new dump into a throwaway `postgres:15-alpine` container with no network and tmpfs storage, then compares `scripts/db-fingerprints.sql` (per-table counts and hashes; never rows) with the live database, bounding the append-only `page_views` at the dump's newest row. Stop Memorycard first when an exact comparison is needed, because its tables change while it runs.
 
 - **Before every release or migration:** a verified backup (`--verify`), plus copies of `.env` (`cp -p .env ~/website-backups/env-<UTC time>`, mode 600) and of `client/dist` (`tar -czf ~/website-backups/dist-<UTC time>.tgz -C client dist`).
-- **Nightly** (prepared, enabled with the owner's approval): a cron entry as in the script's header, 14-day retention, output to a private log. Off-Pi copies are deferred until after launch.
+- **Nightly** (enabled at Checkpoint D, 2026-12-06): the user's crontab runs `15 4 * * * cd /home/<user>/app && bash scripts/backup-prod-db.sh --prod >> ~/website-backups/backup.log 2>&1` (04:15 Pi time, Eastern). It does not use `--verify`: once Memorycard runs, its tables change during the comparison and every night's dump would be set aside as unverified; each dump is still read back with `pg_restore --list`. Check it with `crontab -l` and `tail ~/website-backups/backup.log`; run a `--verify` backup by hand before any release. 14-day retention applies to dumps only: the `env-*`, `config-*` and `dist-*` copies from releases are removed by hand once a release is accepted (they hold secrets or old builds). Off-Pi copies are deferred until after launch.
 - **Restoring** into production is a last resort (section 8): restore into a new database, check fingerprints, then swap names, so the failed database is kept for inspection.
 - **Dumps are private:** they hold visitor IPs and Discord user IDs. Retention is what bounds how long erased player data survives (section 10). After any restore, re-apply every recorded erasure **before** the API serves the public site or Memorycard runs (section 10).
 
@@ -55,6 +55,21 @@ Each step is approved separately; stop at any failure and use section 8.
 5. **API with the internal API still disabled:** set `IMAGE_TAG` to the new tag (one line; edit in place), leave `MEMORYCARD_INGEST_TOKEN` unset or empty, `$C pull site_api && $C up -d --no-deps --no-build site_api`. Flyway applies the pending migrations (V4–V6 for the first release). Check `/api/actuator/health`, the Flyway history (all `success`), the fingerprints of the existing tables against the backup, `SMOKE_BASE_URL=https://jakemarten.dev bash scripts/smoke-local.sh` (read-only; never `--track` against production), and the live block check again.
 6. **Token:** `bash scripts/env-set-secret.sh MEMORYCARD_INGEST_TOKEN .env <path to Memorycard's .env.prod>` (section 6), then `$C up -d --no-deps --no-build site_api`. Through Caddy and Cloudflare every internal path still answers Caddy's empty 404 (live block check); on the Docker network an unauthenticated request answers 401.
 7. **Frontend** (may wait for Checkpoint E): `bash scripts/deploy-frontend.sh --dry-run` (read-only SSH), then `--apply` with approval; check every page, `AnalyticsPing`, and the browser console.
+
+**Frontend-only releases** (no API rebuild, no migration, no restart; Caddy serves `client/dist` through a read-only bind mount, so files go live as they are written):
+
+1. On the desktop, from a clean, pushed commit: `(cd client && npm ci && npm run build && npm run lint && npm test)`, then `bash scripts/deploy-frontend.sh --dry-run` (builds, then `rsync -n`; read-only SSH; review the list).
+2. On the Pi: `cd ~/app && tar -czf ~/website-backups/dist-$(date -u +%Y%m%dT%H%M%SZ).tgz -C client dist`, and `tar -tzf` it to check it reads back.
+3. With approval: `bash scripts/deploy-frontend.sh --apply`. Hashed assets go first, `index.html` last, and nothing is deleted.
+4. Verify: `SMOKE_BASE_URL=https://jakemarten.dev bash scripts/smoke-local.sh` (never `--track`), then every page in a browser with the console open and `AnalyticsPing` firing once per navigation (a real visit; no screenshot runs against production).
+5. Rollback: the previous assets are still on the Pi (nothing is deleted), so restoring the previous `index.html` reverts the release: `tar -xzf ~/website-backups/dist-<UTC time>.tgz -C ~/app/client dist/index.html`. For an exact copy of the old tree, extract the archive into a scratch directory and `rsync -a --delete <scratch>/dist/ ~/app/client/dist/`.
+6. The Pi's checkout needs no `git pull` for a frontend-only release (the files come from the desktop build), but pull before the next backend release.
+
+**Lessons from Checkpoint D (2026-12-06):**
+- Run multi-step remote work as a script file (`scp`, then `ssh host 'bash file </dev/null'`): in a heredoc piped to `ssh … bash -s`, `docker compose exec -T` reads the rest of the script from stdin and the remaining steps silently never run.
+- An image referenced as `name:tag@sha256:…` is pulled without a plain tag: inspect it by the full reference from `$C config --images`.
+- Comparing images across hosts: compare `docker image inspect -f '{{json .RootFS.Layers}}'`, not IDs (the desktop's containerd store reports the index digest).
+- `/api/system/current` and `/api/system/history` are the metrics routes.
 
 Image refresh (Checkpoint C): `caddy:2-alpine` and `postgres:15-alpine` are unpinned tags, and the Pi's copies were 13–15 months old. Run `$C pull caddy postgres` before step 4, so the recreations below use current images. PostgreSQL 15.14 → 15.20 is a minor update on the same data directory, rehearsed with identical fingerprints. Never pull or recreate `site_api` outside step 5.
 
@@ -79,6 +94,12 @@ Loopback-only Caddy (decision D67): if the tunnel reaches Caddy over the Docker 
 ## 7. Memorycard launch (Checkpoint E)
 
 The bot's own commands are in Memorycard's private runbook. It starts only after Checkpoint D: the API image from this release (D83 or later) must be serving on the Pi before Memorycard sends anything (section 1). In outline, each step approved: a fresh verified backup; reset the Discord token; deliver the image, `compose.yaml` and `.env.prod` (recaps off, legacy channel unset); `check-access`; register the channels; grant temporary legacy access, dry run, import, `import verify` (zero differences), freeze, revoke and `check-access`; pin the notice in the scores channel (results appear publicly; ask for another name or to opt out) and record any opt-outs already known, before the bot starts; start the bot with reactions off until the scores backlog has caught up and no failures are open (this enrolls everyone with a result in the scores channel, section 9); the owner's spot check, including the enrolled names; the players who posted only in the legacy channel are made public by ID with their current Discord names (section 9); frontend release; go-live (`reactions-since` now); then recaps (Send Messages granted, `RECAPS_ENABLED=true`, `DASHBOARD_URL=https://jakemarten.dev/memorycard`, silent, 08:00 New York; D68).
+
+**Prepared at Checkpoint D (2026-12-06; nothing started, no Discord connection):**
+- The bot image `memorycard:m4-rc-08e73bf1c26e` (ARM64, the winners recap of D100) is loaded on the Pi; its layers match the desktop build.
+- `~/memorycard` (700) holds `compose.yaml` from that commit, `reports/` (700) and `.env.prod` (600): `MEMORYCARD_ENV=prod`, `MEMORYCARD_MODE=dry-run`, `RECAPS_ENABLED=false`, an empty `DASHBOARD_URL`, `API_BASE_URL=http://site-api:8080`, and the ingestion token. The Discord token and the server and channel IDs are still the template's placeholders.
+- Memorycard's `status` authenticated against the production API from a one-off container on `app_default` (0 results, 0 failures).
+- The release frontend is built and dry-run against the Pi (`deploy-frontend.sh --dry-run` at `ad763cb`); it is applied in Checkpoint E, after the import and spot check, so the public dashboard is never empty.
 
 On the Pi, owner commands run in a one-off container on the website's network (production publishes no API port): `docker compose run --rm memorycard <command>` with `MEMORYCARD_ENV_FILE=.env.prod`, `WEBSITE_NETWORK=app_default` and `MEMORYCARD_IMAGE=memorycard:<tag>`, always with `--no-build` for `up`.
 
