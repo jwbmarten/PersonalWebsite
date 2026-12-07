@@ -2,7 +2,7 @@
 
 The procedure for the first production release of the Memorycard work and for later releases like it. It is public: it contains no hostnames beyond the site's own, no Discord IDs, no player names and no secrets. Memorycard's private repository holds the bot's own production runbook (`docs/discord-operations.md` §9) and the owner keeps the consent register outside both repositories.
 
-Status (2026-12-04): Checkpoint A (local release candidate) is complete; Checkpoints B (real-data dress rehearsal) and C (production-host rehearsal) have not started. Nothing here has been run against production yet. Every production step needs the owner's explicit approval at the time.
+Status (2026-12-06): Checkpoints A (local release candidate) and B (real-data dress rehearsal, closed 2026-12-06, D97) are complete; Checkpoint C (production-host rehearsal) has not started. Nothing here has been run against production yet. Every production step needs the owner's explicit approval at the time.
 
 Conventions used below, on the Pi in the website checkout (`/home/<user>/app`, Compose project `app`):
 
@@ -15,6 +15,7 @@ Never run plain `$C config` (it prints `.env` values): use `$C config --quiet` o
 ## 1. Principles
 
 - **Website first, Memorycard later.** The website release (Checkpoint D) and the Memorycard launch (Checkpoint E) are separate approvals, possibly days apart. Production can stay indefinitely at the end of D: the only public change is empty `/api/games` endpoints.
+- **The API before the bot, always.** The bot sends each scores-channel author's Discord name (`authorName`, D83), and the internal API reads requests strictly (design §8.1: unknown properties are a 400), so an API older than D83 refuses every such message. So the API release (Checkpoint D) is live and checked before Memorycard sends anything, and the API is never rolled back past D83 while the bot runs: stop the bot first (section 8). The reverse is safe: the current API accepts an older bot, because `authorName` is optional.
 - **The internal API is blocked at Caddy before any image that contains it runs**, and stays blocked through every deployment and rollback (section 5).
 - **Only reviewed, identifiable commits are rehearsed and released** (section 2).
 - **A verified backup comes before every migration.** Reverting an image never reverses a migration; only the backup does.
@@ -75,7 +76,7 @@ Loopback-only Caddy (decision D67): if the tunnel reaches Caddy over the Docker 
 
 ## 7. Memorycard launch (Checkpoint E)
 
-The bot's own commands are in Memorycard's private runbook. In outline, each step approved: a fresh verified backup; reset the Discord token; deliver the image, `compose.yaml` and `.env.prod` (recaps off, legacy channel unset); `check-access`; register the channels; grant temporary legacy access, dry run, import, `import verify` (zero differences), freeze, revoke and `check-access`; pin the notice in the scores channel (results appear publicly; ask for another name or to opt out) and record any opt-outs already known, before the bot starts; start the bot with reactions off until the scores backlog has caught up and no failures are open (this enrolls everyone with a result in the scores channel, section 9); the owner's spot check, including the enrolled names; the players who posted only in the legacy channel are made public by ID with their current Discord names (section 9); frontend release; go-live (`reactions-since` now); then recaps (Send Messages granted, `RECAPS_ENABLED=true`, `DASHBOARD_URL=https://jakemarten.dev/memorycard`, silent, 08:00 New York; D68).
+The bot's own commands are in Memorycard's private runbook. It starts only after Checkpoint D: the API image from this release (D83 or later) must be serving on the Pi before Memorycard sends anything (section 1). In outline, each step approved: a fresh verified backup; reset the Discord token; deliver the image, `compose.yaml` and `.env.prod` (recaps off, legacy channel unset); `check-access`; register the channels; grant temporary legacy access, dry run, import, `import verify` (zero differences), freeze, revoke and `check-access`; pin the notice in the scores channel (results appear publicly; ask for another name or to opt out) and record any opt-outs already known, before the bot starts; start the bot with reactions off until the scores backlog has caught up and no failures are open (this enrolls everyone with a result in the scores channel, section 9); the owner's spot check, including the enrolled names; the players who posted only in the legacy channel are made public by ID with their current Discord names (section 9); frontend release; go-live (`reactions-since` now); then recaps (Send Messages granted, `RECAPS_ENABLED=true`, `DASHBOARD_URL=https://jakemarten.dev/memorycard`, silent, 08:00 New York; D68).
 
 On the Pi, owner commands run in a one-off container on the website's network (production publishes no API port): `docker compose run --rm memorycard <command>` with `MEMORYCARD_ENV_FILE=.env.prod`, `WEBSITE_NETWORK=app_default` and `MEMORYCARD_IMAGE=memorycard:<tag>`, always with `--no-build` for `up`.
 
@@ -84,7 +85,7 @@ On the Pi, owner commands run in a one-off container on the website's network (p
 | Failure | Action |
 | --- | --- |
 | Caddy change | Section 5. Never restore a Caddyfile without the internal block while the API has a token. |
-| New API image misbehaves, migrations succeeded | Set `IMAGE_TAG` back to the recorded tag, `$C up -d --no-deps --no-build site_api`. The previous image was rehearsed against the new schema (Flyway ignores newer applied migrations). Never prune images during a release. |
+| New API image misbehaves, migrations succeeded | If Memorycard is running and the previous image predates D83 (the first release's previous image has no Memorycard API at all), stop the bot first (`docker compose stop memorycard`) and keep it stopped until an API at D83 or later is back. Set `IMAGE_TAG` back to the recorded tag, `$C up -d --no-deps --no-build site_api`. The previous image was rehearsed against the new schema (Flyway ignores newer applied migrations). Never prune images during a release. |
 | A migration fails | PostgreSQL runs each migration in a transaction: the schema and the Flyway history are unchanged (rehearsed with a deliberately failing migration, 2026-12-04). Roll the image back as above. If a `success = false` row or a partial object ever appears: stop `site_api` and Memorycard, restore the pre-release dump into a new database, check fingerprints, rename the databases, start the previous image. Visitor rows written since the dump are lost unless copied over. |
 | Import wrong | The legacy import publishes no one (only scores-channel results enroll players). Exclude results, or restore the dump taken just before the import; Discord is the source of truth and the import is idempotent. |
 | Bot misbehaves | `docker compose stop memorycard` (the kill switch); previous image tag; `RECAPS_ENABLED=false`; remove Send Messages. |
@@ -124,6 +125,7 @@ Memorycard is a scoreboard for a small group of friends. Taking part is public b
 
 - Database dumps: 14 days (`backup-prod-db.sh`); release-time dumps, `.env` copies and `dist` archives are deleted once the release is accepted and no later than 14 days after it.
 - Memorycard dry-run reports (display names unless anonymized, parsed results, message links) and import summaries (Discord IDs) in `reports/` (directory 700, files 600, gitignored): kept until the import they describe is verified, then deleted; never copied off the machine that made them. Any that include an erased player are deleted at erasure.
+- Disposable rehearsal and drill databases hold real data: they are removed, with their storage, as soon as the rehearsal is accepted. `scripts/rehearsal-stack.sh` keeps its database in tmpfs, so `down` removes everything. Memorycard's `drill_api.sh` keeps an anonymous volume after `down` (a known limitation, D97): remove it by hand (`docker volume ls --filter dangling=true`).
 - The exceptions register: kept for as long as Memorycard runs; it holds only what section 9 lists.
 - Container logs hold IDs and codes only, never message content or tokens.
 
