@@ -153,8 +153,9 @@ export function GameCard({ board, slug, game }: { board: Leaderboard; slug: stri
  * One game's personal best, as a featured achievement card: MapTap's and GeoHistory's highest
  * score, Tradle's fewest guesses of a solve. The figure and its date come from the player's
  * all-time records (the most recent, when it was reached more than once), linked to that day's
- * Overview; how often it was reached comes from the all-time leaderboard. The figure is on the
- * compact arcade cabinet's screen (D104); the name isn't, as the page is already the player's.
+ * Overview; how often it was reached comes from the all-time leaderboard. The figure is on an
+ * arcade cabinet's screen (D104: the full cabinet from 640 px, the compact one on phones); the
+ * name isn't, as the page is already the player's.
  */
 function PersonalBestCard({ game, records, board, slug }: {
   game: GameSlug;
@@ -166,19 +167,19 @@ function PersonalBestCard({ game, records, board, slug }: {
   const label = tradle ? "Fewest guesses" : "Highest score";
   if (records.status === "error") {
     return (
-      <FeatureCard game={game} muted label={label}>
+      <FeatureCard game={game} wide="full" muted label={label}>
         <span className="mc-feat__error" role="alert">{describeError(records.error)}</span>
         <button type="button" className="mc-button mc-slant" onClick={records.retry}>Retry</button>
       </FeatureCard>
     );
   }
   if (records.status !== "success") {
-    return <FeatureCard game={game} muted label={label} screen={<ArcadeNote>Loading…</ArcadeNote>} />;
+    return <FeatureCard game={game} wide="full" muted label={label} screen={() => <ArcadeNote>Loading…</ArcadeNote>} />;
   }
   const entry = board.status === "success" ? board.data.players.find((p) => p.player.slug === slug) : undefined;
   const best = personalBest(records.data, entry);
   if (!best) {
-    return <FeatureCard game={game} muted label={label} screen={<ArcadeNote>{tradle ? "No solves yet" : "No results yet"}</ArcadeNote>} />;
+    return <FeatureCard game={game} wide="full" muted label={label} screen={() => <ArcadeNote>{tradle ? "No solves yet" : "No results yet"}</ArcadeNote>} />;
   }
   const { result, times } = best;
   const date = result.puzzleDate ? (
@@ -192,8 +193,8 @@ function PersonalBestCard({ game, records, board, slug }: {
     ? [{ text: `${formatInteger(times)} times`, strong: true }, <span key="latest" className="mc-feat__part">latest {date}</span>]
     : [date, { text: bestPlacing(result), strong: result.winner }];
   return (
-    <FeatureCard game={game} label={label} context={context}
-      screen={<ArcadeResult value={formatResult(result)} unit={resultUnit(result, true)} />} />
+    <FeatureCard game={game} wide="full" label={label} context={context}
+      screen={(variant) => <ArcadeResult value={formatResult(result)} unit={resultUnit(result, variant === "compact")} />} />
   );
 }
 

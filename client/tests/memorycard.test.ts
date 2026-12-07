@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { bestPlacing, headlineSize, personalBest, resultUnit, winnerContext } from "../src/lib/memorycard/achievements.ts";
-import { ARCADE_ART, ARCADE_CROPS, ARCADE_MIRROR_PATCH, arcadeLayout, screenNames } from "../src/lib/memorycard/arcade.ts";
+import { ARCADE_ART, ARCADE_VARIANTS, arcadeLayout, screenNames } from "../src/lib/memorycard/arcade.ts";
 import { describeEligibility, eligibilityCount, formatAttempts, formatOrdinal, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
 import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
 import { paths } from "../src/lib/memorycard/paths.ts";
@@ -677,22 +677,31 @@ describe("Memorycard boot splash", () => {
 
 describe("Memorycard arcade cabinets", () => {
   const percent = (value: string) => Number(value.replace("%", ""));
+  const size = (file: string) => {
+    const png = readFileSync(new URL(`../src/assets/memorycard/arcade/${file}`, import.meta.url));
+    assert.equal(png.toString("ascii", 12, 16), "IHDR");
+    return [png.readUInt32BE(16), png.readUInt32BE(20)];
+  };
 
   it("match the supplied artwork's size", () => {
     for (const game of GAME_SLUGS) {
-      const png = readFileSync(new URL(`../src/assets/memorycard/arcade/cabinet-${game}.png`, import.meta.url));
-      assert.equal(png.toString("ascii", 12, 16), "IHDR");
-      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [ARCADE_ART.width, ARCADE_ART.height], game);
+      assert.deepEqual(size(`cabinet-${game}.png`), [ARCADE_ART.cabinet.width, ARCADE_ART.cabinet.height], game);
     }
+    assert.deepEqual(size("screen.png"), [ARCADE_ART.screen.width, ARCADE_ART.screen.height]);
   });
 
-  it("crop within the artwork and keep the whole screen in view", () => {
-    for (const [variant, crop] of Object.entries(ARCADE_CROPS)) {
+  it("crop within their artwork and keep the whole screen in view", () => {
+    for (const [variant, { art: kind, crop }] of Object.entries(ARCADE_VARIANTS)) {
+      const art = ARCADE_ART[kind];
       assert.ok(crop.x >= 0 && crop.y >= 0, variant);
-      assert.ok(crop.x + crop.width <= ARCADE_ART.width && crop.y + crop.height <= ARCADE_ART.height, variant);
-      const s = ARCADE_ART.screen;
+      assert.ok(crop.x + crop.width <= art.width && crop.y + crop.height <= art.height, variant);
+      const s = art.screen;
       assert.ok(s.x >= crop.x && s.y >= crop.y && s.x + s.width <= crop.x + crop.width && s.y + s.height <= crop.y + crop.height, variant);
     }
+    // The desktop Daily winners use the neutral screen; the rest are the game-coloured cabinet.
+    assert.equal(ARCADE_VARIANTS.screen.art, "screen");
+    assert.equal(ARCADE_VARIANTS.full.art, "cabinet");
+    assert.equal(ARCADE_VARIANTS.compact.art, "cabinet");
   });
 
   it("place the art and the screen as percentages of the crop", () => {
@@ -703,38 +712,27 @@ describe("Memorycard arcade cabinets", () => {
     assert.equal(full["--mc-arcade-screen-x"], "14.7874%"); // 160 / 1082
     assert.equal(full["--mc-arcade-screen-h"], "54.3897%"); // 508 / 934
 
+    // The compact cabinet keeps the whole width and drops the base: the screen sits lower in
+    // proportion, at the same artwork pixels.
     const compact = arcadeLayout("compact");
-    const crop = ARCADE_CROPS.compact;
+    const crop = ARCADE_VARIANTS.compact.crop;
     assert.equal(compact["--mc-arcade-ratio"], `${crop.width} / ${crop.height}`);
-    // The art is wider than the crop and shifted up and left by the crop's offset.
-    assert.ok(Math.abs(percent(compact["--mc-arcade-art-w"]) - (100 * ARCADE_ART.width) / crop.width) < 1e-3);
-    assert.ok(Math.abs(percent(compact["--mc-arcade-art-y"]) + (100 * crop.y) / crop.height) < 1e-3);
-    // The screen lands at the same artwork pixels: crop offset + screen percentage of the crop.
-    const x = crop.x + (percent(compact["--mc-arcade-screen-x"]) * crop.width) / 100;
     const y = crop.y + (percent(compact["--mc-arcade-screen-y"]) * crop.height) / 100;
-    assert.ok(Math.abs(x - ARCADE_ART.screen.x) < 0.01 && Math.abs(y - ARCADE_ART.screen.y) < 0.01);
-  });
+    assert.ok(Math.abs(y - ARCADE_ART.cabinet.screen.y) < 0.01);
 
-  it("cover the compact crop's joystick with the mirrored art, below the screen", () => {
-    const patch = ARCADE_MIRROR_PATCH.compact!;
-    const crop = ARCADE_CROPS.compact;
-    const screen = ARCADE_ART.screen;
-    // Inside the crop's width, reaching its bottom edge, and outside the screen's middle.
-    assert.ok(patch.x >= crop.x && patch.x + patch.width <= crop.x + crop.width);
-    assert.ok(patch.y + patch.height >= crop.y + crop.height);
-    assert.ok(patch.y >= screen.y + screen.height - 8);
-    assert.equal(ARCADE_MIRROR_PATCH.full, undefined);
-    assert.equal(arcadeLayout("full")["--mc-arcade-patch"], undefined);
-    // Inset from the far side: the image is mirrored after it is clipped.
-    assert.equal(arcadeLayout("compact")["--mc-arcade-patch"], "inset(77.7302% 17.5601% 14.9893% 66.7283%)");
+    const screen = arcadeLayout("screen");
+    assert.equal(screen["--mc-arcade-ratio"], "811 / 559");
+    assert.equal(screen["--mc-arcade-screen-x"], "3.0826%"); // 25 / 811
   });
 
   it("put short names on the screen and longer ones beside it", () => {
     assert.equal(screenNames("Falcon", "full"), "l");
+    assert.equal(screenNames("Falcon", "compact"), "l");
     assert.equal(screenNames("Comet & Juniper", "full"), "m");
-    assert.equal(screenNames("Comet & Juniper", "compact"), "m");
+    assert.equal(screenNames("Comet & Juniper", "screen"), "m");
+    assert.equal(screenNames("Comet & Juniper", "compact"), undefined);
     assert.equal(screenNames("Juniper & Falcon & Otter", "full"), "m"); // 24 characters
-    assert.equal(screenNames("Comet & Falcon & Juniper", "compact"), undefined);
+    assert.equal(screenNames("Juniper & Falcon & Otter", "screen"), undefined);
     assert.equal(screenNames("Maximilian Featherstonehaugh", "full"), undefined);
   });
 

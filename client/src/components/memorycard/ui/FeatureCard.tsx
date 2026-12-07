@@ -1,12 +1,16 @@
-// A featured achievement card (D103): the Overview's Daily winners and a profile's personal
-// bests. One game per card: the game named on a slanted chip in its banner colour, the compact
-// arcade cabinet with the result (and the winners, when they fit) on its screen (D104), then a
-// label or the names that didn't fit, and a short context line. Centred in three equal columns
-// from 640 px, every cabinet directly under its chip so they line up across the row; a compact
-// row on phones (the trophy and laurel emblem, the text, the cabinet). Layout is in
-// memorycard.css (.mc-feat).
+// A featured achievement card (D103, arcade displays since D104): the Overview's Daily winners
+// and a profile's personal bests. One game per card, in two arrangements (memorycard.css,
+// .mc-feat):
+// - phones: one row, edge to edge: the trophy and laurel emblem in the game's colour, then the
+//   game's slanted chip, a label and the context, then the compact game-coloured cabinet from
+//   the card's top edge to its bottom edge;
+// - from 640 px: three centred columns: the chip, the wide display (the neutral screen for Daily
+//   winners, the full cabinet for personal bests), then the label and the context.
+// Both displays are rendered and the stylesheet shows one; their images load lazily, so the
+// hidden one isn't fetched. Names that don't fit a display's screen go beside it.
 import { Fragment, type JSX, type ReactNode } from "react";
 import type { ContextPart, HeadlineSize } from "../../../lib/memorycard/achievements";
+import type { ArcadeVariant } from "../../../lib/memorycard/arcade";
 import { GAMES } from "../../../lib/memorycard/games";
 import type { GameSlug } from "../../../lib/memorycard/types";
 import { ArcadeCabinet } from "./ArcadeCabinet";
@@ -14,12 +18,14 @@ import { GameIcon, LaurelTrophyIcon } from "./icons";
 
 interface FeatureCardProps {
   game: GameSlug;
-  /** What's on the cabinet's screen: the result, the winners, or a short note. */
-  screen?: ReactNode;
-  /** A small uppercase line under the cabinet ("Highest score"). */
+  /** The display from 640 px: the neutral screen (Daily winners) or the full cabinet (personal bests). */
+  wide: "screen" | "full";
+  /** What's on a display's screen: the result, the winners, or a short note. */
+  screen?: (variant: ArcadeVariant) => ReactNode;
+  /** A small uppercase line ("Highest score"). */
   label?: ReactNode;
-  /** Names too long for the screen, under the cabinet. */
-  headline?: ReactNode;
+  /** Names too long for a display's screen, shown beside it; undefined when they fit. */
+  headline?: (variant: ArcadeVariant) => ReactNode;
   /** A smaller headline for longer text; see headlineSize. */
   headlineSize?: HeadlineSize;
   /** The context line: plain parts joined by middots, `strong` ones emphasised. */
@@ -34,20 +40,29 @@ function isPart(part: ContextPart | ReactNode): part is ContextPart {
   return typeof part === "object" && part !== null && "text" in part && typeof (part as ContextPart).text === "string";
 }
 
-export function FeatureCard({ game, screen, label, headline, headlineSize: size = "l", context = [], muted, children }: FeatureCardProps): JSX.Element {
+export function FeatureCard({ game, wide, screen, label, headline, headlineSize: size = "l", context = [], muted, children }: FeatureCardProps): JSX.Element {
+  const sizeClass = size === "l" ? "" : ` mc-feat__headline--${size}`;
+  const phoneHeadline = headline?.("compact");
+  const wideHeadline = headline?.(wide);
   return (
-    <li className={`mc-feat mc-feat--${game}${muted ? " mc-feat--muted" : ""}`}>
+    <li className={`mc-feat mc-feat--${game} mc-feat--${wide}${muted ? " mc-feat--muted" : ""}`}>
       <div className="mc-feat__card mc-bevel">
+        <LaurelTrophyIcon className="mc-feat__emblem" />
         <span className="mc-feat__game mc-slant">
           <GameIcon game={game} className="mc-feat__game-icon" />
           {GAMES[game].name}
         </span>
-        <LaurelTrophyIcon className="mc-feat__emblem" />
-        <ArcadeCabinet game={game} variant="compact" className="mc-feat__cabinet">{screen}</ArcadeCabinet>
-        {(label || headline || children) && (
+        <ArcadeCabinet game={game} variant="compact" loading="lazy" className="mc-feat__display mc-feat__display--phone">
+          {screen?.("compact")}
+        </ArcadeCabinet>
+        <ArcadeCabinet game={game} variant={wide} loading="lazy" className={`mc-feat__display mc-feat__display--wide mc-feat__display--${wide}`}>
+          {screen?.(wide)}
+        </ArcadeCabinet>
+        {(label || phoneHeadline || wideHeadline || children) && (
           <div className="mc-feat__main">
             {label && <p className="mc-feat__label">{label}</p>}
-            {headline && <p className={`mc-feat__headline${size === "l" ? "" : ` mc-feat__headline--${size}`}`}>{headline}</p>}
+            {phoneHeadline && <p className={`mc-feat__headline mc-feat__phone-only${sizeClass}`}>{phoneHeadline}</p>}
+            {wideHeadline && <p className={`mc-feat__headline mc-feat__wide-only${sizeClass}`}>{wideHeadline}</p>}
             {children}
           </div>
         )}

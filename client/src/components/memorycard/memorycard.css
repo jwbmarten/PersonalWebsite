@@ -75,8 +75,10 @@
     --mc-winners-after: 2.75rem; /* between the Daily winners and Daily results (D103) */
     /* Arcade cabinets (D104): the full cabinet's width on the Overview's game cards. */
     --mc-arcade-full-size: clamp(12rem, 10.5rem + 3vw, 14.5rem);
-    /* ... and the compact cabinet's on the Daily winners and personal bests (smaller on phones). */
-    --mc-arcade-compact-size: min(100%, 15rem);
+    /* ... and the featured cards' displays from 640 px: the neutral screen (Daily winners) and
+       the full cabinet (personal bests); phones size the compact cabinet by the card's height. */
+    --mc-arcade-screen-size: min(100%, 15rem);
+    --mc-arcade-pb-size: min(100%, 12.5rem);
     --mc-section-gap: 2.5rem; /* between the Overview's sections (D92) */
     --mc-game-gap: 1.75rem; /* between games in Daily results */
     --mc-pair-gap: 0.85rem; /* between a game's results and its breakdown */
@@ -678,11 +680,13 @@
 
   /* --- Featured achievement cards (D103): Daily winners and personal bests ---------------------
      Three equal columns from 640px; each card centred: a slanted chip in the game's banner
-     colour, the compact arcade cabinet with the result on its screen (D104; every cabinet right
-     under its chip, so they line up across the row), then a label or the names too long for the
-     screen, then a short context line. The panel surface, a bevel, a 4px top bar in the game's
-     colour and the panels' hard offset shadow; a faint wash of the game's colour at the top is
-     the only gradient. Phones: one compact row per card, with the trophy and laurel emblem. */
+     colour, the arcade display with the result on its screen (D104: the neutral screen for Daily
+     winners, the full cabinet for personal bests; each right under its chip, so they line up
+     across the row), then a label or the names too long for the screen, then a short context
+     line. The panel surface, a bevel, a 4px top bar in the game's colour and the panels' hard
+     offset shadow; a faint wash of the game's colour at the top is the only gradient. Phones:
+     one row per card (the owner's mockup, D104): the trophy and laurel emblem, the text, and the
+     compact cabinet from the card's top edge to its bottom edge. */
   .mc-feats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -711,7 +715,7 @@
   .mc-feat__card {
     --b: var(--mc-bevel);
     display: grid;
-    grid-template-areas: "game" "cabinet" "main" "context";
+    grid-template-areas: "game" "display" "main" "context";
     grid-template-rows: auto auto auto 1fr;
     justify-items: center;
     height: 100%;
@@ -748,17 +752,27 @@
     width: 0.95rem;
     height: 0.95rem;
   }
-  /* The emblem leads the phones' rows only; from 640px the cabinet takes its place. */
+  /* The emblem leads the phones' rows only; from 640px the display takes its place. */
   .mc-feat__emblem {
     grid-area: emblem;
     display: none;
     height: auto;
     color: var(--mc-feat-line);
   }
-  .mc-feat__cabinet {
-    --mc-arcade-size: var(--mc-arcade-compact-size);
-    grid-area: cabinet;
+  /* Both displays are in the markup; each layout shows its own (and names that don't fit it). */
+  .mc-feat__display {
+    grid-area: display;
     margin-top: 0.65rem;
+  }
+  .mc-feat__display--phone,
+  .mc-feat__phone-only {
+    display: none;
+  }
+  .mc-feat__display--screen {
+    --mc-arcade-size: var(--mc-arcade-screen-size);
+  }
+  .mc-feat__display--full {
+    --mc-arcade-size: var(--mc-arcade-pb-size);
   }
   .mc-feat--muted .mc-feat__emblem {
     opacity: 0.32;
@@ -890,6 +904,13 @@
     padding: 0.32rem 1.25rem;
   }
 
+  @media (min-width: 640px) {
+    /* No label or names to show beside this layout's display: no gap for them either. */
+    .mc-feat__main:not(:has(> :not(.mc-feat__phone-only))) {
+      display: none;
+    }
+  }
+
   /* Tablets: three narrower columns. */
   @media (min-width: 640px) and (max-width: 1023px) {
     .mc-feats {
@@ -906,28 +927,33 @@
     }
   }
 
-  /* Phones: one compact row per card, all three in view: the emblem, then the game, the headline
-     and the context, with the figure on the right; the game's colour runs down the left edge. */
+  /* Phones (the owner's mockup, D104): one row per card, all three in view: the trophy and
+     laurel emblem, then the game's chip, the label or names and the context, then the compact
+     cabinet, as tall as the card (its width follows from the artwork's ratio), on the right; the
+     game's colour runs down the left edge. The text block is centred beside the cabinet. */
   @media (max-width: 639px) {
     .mc-feats {
       grid-template-columns: minmax(0, 1fr);
       gap: 0.6rem;
     }
+    .mc-feat {
+      --mc-feat-row-h: 5rem;
+    }
     .mc-feat__card {
       --b: var(--mc-bevel-sm);
       grid-template-columns: 3.1rem minmax(0, 1fr) auto;
-      /* The text block centred beside the cabinet, whatever it holds. */
-      grid-template-rows: 1fr auto auto auto 1fr;
+      grid-template-rows: minmax(0.45rem, 1fr) auto auto auto minmax(0.45rem, 1fr);
       grid-template-areas:
-        "emblem . cabinet"
-        "emblem game cabinet"
-        "emblem main cabinet"
-        "emblem context cabinet"
-        "emblem . cabinet";
+        "emblem . display"
+        "emblem game display"
+        "emblem main display"
+        "emblem context display"
+        "emblem . display";
       justify-items: start;
       align-items: center;
-      column-gap: 0.7rem;
-      padding: 0.55rem 0.8rem 0.6rem 0.95rem;
+      column-gap: 0.75rem;
+      min-height: var(--mc-feat-row-h);
+      padding: 0 1.6rem 0 0.95rem;
       text-align: left;
       background:
         linear-gradient(90deg, color-mix(in srgb, var(--mc-feat-line) 12%, transparent), transparent 45%),
@@ -935,61 +961,72 @@
       box-shadow: inset 4px 0 0 var(--mc-feat-line);
     }
     .mc-feat__game {
-      --s: 6px;
-      padding: 0.1rem 0.6rem 0.08rem;
-      font-size: 0.66rem;
+      --s: 7px;
+      gap: 0.35rem;
+      padding: 0.12rem 0.75rem 0.1rem;
+      font-size: 0.72rem;
     }
     .mc-feat__game-icon {
-      width: 0.75rem;
-      height: 0.75rem;
+      width: 0.8rem;
+      height: 0.8rem;
     }
     .mc-feat__emblem {
       display: block;
       width: 3.3rem;
-      margin: 0 0 0 -0.2rem;
+      margin-left: -0.2rem;
     }
-    .mc-feat__cabinet {
-      --mc-arcade-size: 8.75rem;
+    .mc-feat__display--wide,
+    .mc-feat__wide-only {
+      display: none;
+    }
+    .mc-feat__display--phone {
+      --mc-arcade-size: calc(var(--mc-feat-row-h) * 1082 / 884);
+      display: block;
       justify-self: end;
       margin: 0;
+    }
+    .mc-feat__phone-only {
+      display: block;
     }
     .mc-feat__main {
       align-items: flex-start;
       gap: 0;
-      margin-top: 0.2rem;
+      margin-top: 0;
+    }
+    .mc-feat__main:not(:has(> :not(.mc-feat__wide-only))) {
+      display: none;
     }
     .mc-feat__label {
+      margin-top: 0.32rem !important;
       font-size: 0.66rem;
+      line-height: 1.2;
     }
     .mc-feat__headline {
-      font-size: 0.98rem;
+      margin-top: 0.22rem !important;
+      font-size: 0.92rem;
+      line-height: 1.15;
       text-wrap: wrap;
     }
+    .mc-feat__headline--s,
     .mc-feat__headline--xs {
-      font-size: 0.9rem;
+      font-size: 0.84rem;
     }
     .mc-feat__context {
       align-self: start;
-      margin-top: 0.1rem !important;
-      font-size: 0.74rem;
+      margin-top: 0.24rem !important;
+      font-size: 0.72rem;
+      line-height: 1.3;
     }
   }
-  /* Narrow phones: the cabinet takes the emblem's place, so the text keeps its room. */
-  @media (max-width: 479px) {
+  /* The narrowest phones (under 360px): a smaller emblem and tighter gutters keep the text's room. */
+  @media (max-width: 359px) {
     .mc-feat__card {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        ". cabinet"
-        "game cabinet"
-        "main cabinet"
-        "context cabinet"
-        ". cabinet";
+      grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+      column-gap: 0.6rem;
+      padding: 0 0.9rem 0 0.8rem;
     }
     .mc-feat__emblem {
-      display: none;
-    }
-    .mc-feat__cabinet {
-      --mc-arcade-size: clamp(7rem, 34vw, 8.75rem);
+      width: 2.6rem;
     }
   }
   /* Below 1024px the date controls take their own row under the heading. */
@@ -1187,11 +1224,6 @@
     pointer-events: none;
     user-select: none;
   }
-  /* A mirrored copy of the art over part of a crop (the compact cabinet's joystick ball). */
-  .mc-arcade__patch {
-    transform: scaleX(-1);
-    clip-path: var(--mc-arcade-patch);
-  }
   .mc-arcade__glass,
   .mc-arcade__screen {
     position: absolute;
@@ -1282,6 +1314,34 @@
     line-height: 1.1;
     text-transform: uppercase;
     color: rgb(245 233 206 / 0.7);
+  }
+  /* The compact cabinet's screen is small (about 70 × 46 px on a phone): its own sizes, and a
+     larger figure when the figure is all it shows (personal bests). */
+  /* Names step down with their length (--mc-names-len, set by ArcadeNames), so the longest that
+     fit this screen (ARCADE_NAME_LIMIT) stay on one line. */
+  .mc-arcade--compact .mc-arcade__names {
+    margin-top: 0 !important;
+    font-size: clamp(0.7rem, min(36cqh, 185cqw / var(--mc-names-len, 6)), 1.25rem);
+    line-height: 0.85;
+  }
+  .mc-arcade--compact .mc-arcade__result {
+    margin-top: 1cqh !important;
+  }
+  .mc-arcade--compact .mc-arcade__value {
+    font-size: clamp(1.1rem, 50cqh, 1.75rem);
+    line-height: 0.78;
+  }
+  .mc-arcade--compact .mc-arcade__result:only-child .mc-arcade__value {
+    font-size: clamp(1.3rem, 62cqh, 2.1rem);
+  }
+  .mc-arcade--compact .mc-arcade__unit {
+    margin-top: 0.2em;
+    font-size: clamp(0.5rem, 15cqh, 0.62rem);
+    letter-spacing: 0.1em;
+    line-height: 1;
+  }
+  .mc-arcade--compact .mc-arcade__note {
+    font-size: clamp(0.72rem, 22cqh, 0.9rem);
   }
   .mc-arcade__note {
     font-family: var(--mc-font-pixel);
