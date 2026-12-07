@@ -144,6 +144,18 @@
 
     /* The results cards' group figures: a slightly darker cream than the rows above them */
     --mc-group-bg: #e6d5ab;
+    /* Inset modules on the Daily results cards (D107: the group statistics, Tradle's guesses):
+       a surface a step off the card's, a thin outline, and their own ink. Paper: cream on cream
+       with a tan outline; night (below): slate blue with a lighter slate outline. */
+    --mc-inset-bg: #f3e8cc;
+    --mc-inset-line: #b9a172;
+    --mc-inset-rule: rgb(36 35 35 / 0.2);
+    --mc-inset-ink: var(--ink);
+    --mc-inset-muted: var(--ink-muted);
+    --mc-inset-icon: var(--ink-muted);
+    --mc-inset-chart-ink: var(--ink);
+    --mc-inset-chart-axis: rgb(36 35 35 / 0.72);
+    --mc-inset-chart-grid: rgb(36 35 35 / 0.22);
 
     /* Charts on dark panels */
     --mc-chart-grid: rgb(245 233 206 / 0.14);
@@ -203,6 +215,15 @@
     --mc-gain: var(--color-leaf-300);
     --mc-trophy: var(--color-sun-300);
     --mc-group-bg: var(--surface-panel-raised);
+    --mc-inset-bg: #213e53;
+    --mc-inset-line: #587c99;
+    --mc-inset-rule: #4b6880;
+    --mc-inset-ink: var(--color-cream-50);
+    --mc-inset-muted: #c2d2df;
+    --mc-inset-icon: #a9c1d4;
+    --mc-inset-chart-ink: #f6f2e8;
+    --mc-inset-chart-axis: rgb(246 242 232 / 0.85);
+    --mc-inset-chart-grid: rgb(194 214 228 / 0.3);
     --mc-chart-grid: rgb(245 236 216 / 0.22);
     --mc-chart-axis: #c9d4db;
     --mc-nav-bg: #252d38;
@@ -1599,43 +1620,125 @@
     padding: 0.2rem 0.45rem 0.5rem 3.05rem;
   }
 
-  /* The group's figures, under the showcase (D93): three evenly spaced figures on the shaded
-     ground of the scoreboard's former group row. */
+  /* An inset module (D107; ui/Inset.tsx): the outline and the surface are two chamfered layers
+     behind the content (not a clip on the module itself, so a chart's tooltip can leave it). */
+  .mc-inset {
+    --c: 9px; /* the corner cut */
+    --w: 1.5px; /* the outline */
+    position: relative;
+    isolation: isolate;
+    color: var(--mc-inset-ink);
+  }
+  .mc-inset::before,
+  .mc-inset::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    clip-path: polygon(
+      var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)),
+      calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k)
+    );
+  }
+  .mc-inset::before {
+    --k: var(--c);
+    inset: 0;
+    background: var(--mc-inset-line);
+  }
+  .mc-inset::after {
+    --k: calc(var(--c) - var(--w) * 0.4142); /* the same line width along the cuts */
+    inset: var(--w);
+    background: var(--mc-inset-bg);
+  }
+
+  /* The group's figures, under the showcase (D93): since D107 one scoreboard panel inset on the
+     showcase's ground (night) or the card's cream (paper): each label with a small icon above a
+     large cream (paper: charcoal) figure, thin rules between them. Figures and labels step down
+     with the panel's width, so all three stay on one row on the narrowest phones. */
   .mc-groupfig {
-    padding: 0.55rem var(--mc-pad) 0.6rem;
+    container: mc-groupfig / inline-size;
+    padding: 0.45rem max(var(--mc-pad), 4.5%) 0.75rem;
     background: var(--mc-group-bg);
     border-bottom: 2px solid var(--rule-soft);
+  }
+  .mc-root[data-theme="paper"] .mc-groupfig {
+    background: transparent;
   }
   .mc-groupfig__list {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     margin: 0;
+    padding: 0.6rem 0.4rem 0.68rem;
   }
   .mc-groupfig__item {
+    position: relative;
     display: flex;
-    flex-direction: column-reverse;
+    flex-direction: column;
     align-items: center;
-    gap: 0.1rem;
+    gap: 0.22rem;
+    min-width: 0;
+    padding: 0 0.3rem;
     text-align: center;
   }
-  .mc-groupfig__item + .mc-groupfig__item {
-    border-left: 1px solid var(--rule-soft);
+  .mc-groupfig__item + .mc-groupfig__item::before {
+    content: "";
+    position: absolute;
+    top: 0.6rem;
+    bottom: 0.15rem;
+    left: 0;
+    width: 1px;
+    background: var(--mc-inset-rule);
+  }
+  .mc-groupfig__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    font-family: var(--mc-font-ui);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.15;
+    text-transform: uppercase;
+    color: var(--mc-inset-muted);
+  }
+  .mc-groupfig__icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--mc-inset-icon);
+  }
+  .mc-groupfig__icon svg {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+  .mc-groupfig__icon .mc-groupfig__trophy {
+    color: var(--mc-trophy);
   }
   .mc-groupfig__value {
     margin: 0;
-    font-size: 1.3rem;
-    font-weight: 700;
-    line-height: 1.1;
+    font-size: clamp(1.1rem, 0.5rem + 4.3cqi, 1.9rem);
+    font-weight: 800;
+    line-height: 1.05;
+    color: var(--mc-inset-ink);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
-  .mc-groupfig__label {
-    font-family: var(--mc-font-ui);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--ink-muted);
+  @container mc-groupfig (max-width: 22rem) {
+    .mc-groupfig__list {
+      padding-inline: 0.15rem;
+    }
+    .mc-groupfig__item {
+      padding: 0 0.15rem;
+    }
+    .mc-groupfig__label {
+      gap: 0.28rem;
+      font-size: 0.64rem;
+      letter-spacing: 0.04em;
+      word-spacing: 0.12em;
+    }
+    .mc-groupfig__icon svg {
+      width: 0.85rem;
+      height: 0.85rem;
+    }
   }
 
   /* The day heatmaps follow their panel's width too: in a narrow column (a phone, or a third of

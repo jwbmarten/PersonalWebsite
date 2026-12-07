@@ -14,7 +14,8 @@ import { boardsByGame, winnerSummary, type WinnerSummary } from "../../../lib/me
 import type { Board, BoardEntry, Daily, GameSlug } from "../../../lib/memorycard/types";
 import { ArcadeCabinet, ArcadeLabel, ArcadeNames, ArcadeNote, ArcadePodium, ArcadeResult } from "../ui/ArcadeCabinet";
 import { FeatureCard } from "../ui/FeatureCard";
-import { ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
+import { AttemptsIcon, BarsIcon, ChevronLeft, ChevronRight, TargetIcon, TrophyIcon, UsersIcon } from "../ui/icons";
+import { Inset } from "../ui/Inset";
 
 // --- Date stepper ---------------------------------------------------------------------------
 
@@ -293,37 +294,47 @@ function StandingRow({ game, entry, expanded, onToggle }: {
   );
 }
 
-/** The group's figures for one game, at the foot of its card: the existing per-game metrics. */
+/**
+ * The group's figures for one game, under the showcase: the existing per-game metrics as one
+ * scoreboard panel (D107), each label with a small icon above its figure.
+ */
 function GroupFigures({ game, board }: { game: GameSlug; board: Board }): JSX.Element {
   const tradle = game === "tradle";
-  const figures: Array<{ label: string; value: string; title?: string }> = tradle
+  const figures: Array<{ label: string; value: string; icon: ReactNode; title?: string }> = tradle
     ? [
-        { label: "Solved", value: formatPercent(board.group.solveRate) },
-        { label: "Played", value: formatInteger(board.participants) },
+        { label: "Solved", value: formatPercent(board.group.solveRate), icon: <TargetIcon /> },
+        { label: "Played", value: formatInteger(board.participants), icon: <UsersIcon /> },
         ...(board.group.solvedAverage !== undefined
-          ? [{ label: "Avg guesses", value: formatDecimal(board.group.solvedAverage), title: "Average guesses of those who solved it" }]
+          ? [{ label: "Avg guesses", value: formatDecimal(board.group.solvedAverage), icon: <AttemptsIcon />,
+              title: "Average guesses of those who solved it" }]
           : []),
       ]
     : [
-        { label: "Avg score", value: formatDecimal(board.group.average) },
-        { label: "Played", value: formatInteger(board.participants) },
+        { label: "Avg score", value: formatDecimal(board.group.average), icon: <BarsIcon /> },
+        { label: "Played", value: formatInteger(board.participants), icon: <UsersIcon /> },
         ...(board.winningMargin === undefined
           ? []
           : board.winningMargin > 0
-            ? [{ label: "Won by", value: formatInteger(board.winningMargin), title: `Won by ${formatInteger(board.winningMargin)} points` }]
-            : [{ label: "Margin", value: "Tied", title: "Tied for first" }]),
+            ? [{ label: "Won by", value: formatInteger(board.winningMargin), icon: <TrophyIcon className="mc-groupfig__trophy" />,
+                title: `Won by ${formatInteger(board.winningMargin)} points` }]
+            : [{ label: "Margin", value: "Tied", icon: <TrophyIcon className="mc-groupfig__trophy" />, title: "Tied for first" }]),
       ];
   return (
     <div className="mc-groupfig">
       <h4 className="mc-sr-only">{GAMES[game].name} group statistics</h4>
-      <dl className="mc-groupfig__list">
-        {figures.map((f) => (
-          <div key={f.label} className="mc-groupfig__item" title={f.title}>
-            <dt className="mc-groupfig__label">{f.label}</dt>
-            <dd className="mc-groupfig__value">{f.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <Inset className="mc-groupfig__panel">
+        <dl className="mc-groupfig__list">
+          {figures.map((f) => (
+            <div key={f.label} className="mc-groupfig__item" title={f.title}>
+              <dt className="mc-groupfig__label">
+                <span className="mc-groupfig__icon">{f.icon}</span>
+                {f.label}
+              </dt>
+              <dd className="mc-groupfig__value">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Inset>
     </div>
   );
 }
