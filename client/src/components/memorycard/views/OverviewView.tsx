@@ -38,6 +38,7 @@ import { LeaderboardSnapshot, StreakList } from "../panels/LeaderboardPanels";
 import { GeoSymbol } from "../ui/GeoSymbol";
 import { Heatmap } from "../ui/Heatmap";
 import { ChartIcon, FlameIcon, GameIcon, StarIcon } from "../ui/icons";
+import { Inset } from "../ui/Inset";
 import { Panel } from "../ui/Panel";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Empty, ErrorState, Loading, Query } from "../ui/StatusState";
@@ -138,7 +139,7 @@ export function OverviewView(): JSX.Element {
    * players' standings), then the day's breakdown under a small label, with the date once, in the
    * footer.
    */
-  const gameCard = (game: GameSlug, detail: { label: string; body: () => ReactNode; footer?: ReactNode }) => (
+  const gameCard = (game: GameSlug, detail: { label?: string; body: () => ReactNode; footer?: ReactNode }) => (
     <Panel title={GAMES[game].name} icon={<GameIcon game={game} />} tone="light" game={game} flush headingLevel={3}
       period={dayPeriod} footer={detail.footer} className="mc-panel--daily mc-gamecard">
       <Query query={daily} rows={6} isEmpty={(d) => !boardsByGame(d)[game]}
@@ -147,7 +148,7 @@ export function OverviewView(): JSX.Element {
           <div className="mc-gamecard__body">
             <GameResults game={game} board={boards[game]!} standings={game === "tradle"} />
             <div className="mc-gamecard__detail">
-              <h4 className="mc-gamecard__label">{detail.label}</h4>
+              {detail.label && <h4 className="mc-gamecard__label">{detail.label}</h4>}
               {detail.body()}
             </div>
           </div>
@@ -155,6 +156,8 @@ export function OverviewView(): JSX.Element {
       </Query>
     </Panel>
   );
+
+  const guessesTitle = <h4 className="mc-chartpanel__title">Guesses</h4>;
 
   // Leaderboard and streaks: beside or under Recent performance from 768 px, before it on phones.
   const side = (
@@ -214,13 +217,15 @@ export function OverviewView(): JSX.Element {
               </div>
             ),
           })}
+          {/* Tradle's guesses chart is an inset panel with its heading inside (D107); the
+              data-table toggle stays under it. */}
           {gameCard("tradle", {
-            label: "Guesses",
             footer: tradle.status === "success" && tradle.data.results > 0 ? plural(tradle.data.results, "player") : undefined,
             body: () => (
               <div className="mc-gamecard__chart">
-                <Query query={tradle} rows={4} isEmpty={(b) => !b.attempts || b.results === 0} empty="No guesses recorded for this day.">
-                  {(b) => <TradleDistribution attempts={b.attempts!} height={190} counts strip={false} />}
+                <Query query={tradle} rows={4} isEmpty={(b) => !b.attempts || b.results === 0}
+                  empty={<Inset className="mc-chartpanel">{guessesTitle}<p className="mc-chartpanel__empty">No guesses recorded for this day.</p></Inset>}>
+                  {(b) => <TradleDistribution attempts={b.attempts!} height={null} counts strip={false} inset={guessesTitle} />}
                 </Query>
               </div>
             ),

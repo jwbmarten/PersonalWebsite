@@ -1227,6 +1227,31 @@
   .mc-gamecard__chart {
     padding: 0 var(--mc-pad) 0.25rem;
   }
+  /* Tradle's guesses (D107): the heading and the plot in an inset panel, the data-table toggle
+     under it. Beside the results (a wide card) the panel fills the column's height. */
+  .mc-chartpanel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.8rem 0.85rem 0.65rem 0.55rem;
+  }
+  .mc-chartpanel__title {
+    margin: 0 0 0.15rem 0.3rem;
+    font-family: var(--mc-font-ui);
+    font-size: 0.98rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    color: var(--mc-inset-ink);
+  }
+  .mc-chartpanel__plot {
+    height: 200px;
+  }
+  .mc-chartpanel__empty {
+    margin: 0.3rem 0.3rem 0.4rem;
+    color: var(--mc-inset-muted);
+  }
   @container mc-game (min-width: 44rem) {
     .mc-gamecard__body {
       display: grid;
@@ -1236,6 +1261,23 @@
     .mc-gamecard__detail {
       padding-bottom: 0.5rem;
       border-left: 2px solid var(--rule-soft);
+    }
+    .mc-gamecard__chart,
+    .mc-gamecard__chart > *,
+    .mc-chartframe--inset,
+    .mc-chartframe--inset > .mc-chartpanel {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .mc-gamecard__chart {
+      padding-top: 0.2rem;
+    }
+    .mc-chartpanel__plot {
+      flex: 1 1 auto;
+      height: auto;
+      min-height: 215px;
     }
   }
 

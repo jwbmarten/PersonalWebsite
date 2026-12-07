@@ -1,6 +1,6 @@
 // Charts and distributions shared by the views. Each game is drawn on its own scale: scores out
 // of 1,000 (rounds out of 100), Tradle in guesses with fewer better. Nothing mixes games.
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import {
   Bar,
   BarChart,
@@ -525,11 +525,15 @@ function percentLabel(share: number, count: number): string {
  */
 /** Tradle's guess distribution. `strip` adds the solve rate, average and first-guess solves under
  * the plot; the Overview's game card leaves it out, as the card's own figures already give them. */
-export function TradleDistribution({ attempts, height = 210, counts = false, strip = true }: {
+export function TradleDistribution({ attempts, height = 210, counts = false, strip = true, inset }: {
   attempts: AttemptsStats;
-  height?: number;
+  /** The plot's height; null leaves it to the stylesheet (the Overview's inset panel fills its column). */
+  height?: number | null;
   counts?: boolean;
   strip?: boolean;
+  /** A heading that puts the chart in an inset panel (the Overview's Tradle card, D107), drawn with
+   *  bolder, brighter axes and labels for that panel's surface. */
+  inset?: ReactNode;
 }): JSX.Element {
   const rows = shares(attempts.distribution).map((r) => ({
     ...r,
@@ -545,11 +549,18 @@ export function TradleDistribution({ attempts, height = 210, counts = false, str
   }
   const top = ticks[ticks.length - 1];
   const players = (n: number) => `${formatInteger(n)} ${n === 1 ? "player" : "players"}`;
-  const axisTitle = { fill: "var(--mc-chart-axis)", fontSize: 12, fontWeight: 600, fontFamily: "var(--mc-font-ui)" };
+  // In the inset panel (D107) the axes, ticks and bar values are bolder and in the panel's ink.
+  const ink = inset ? "var(--mc-inset-chart-ink)" : "var(--mc-chart-axis)";
+  const axisTitle = { fill: ink, fontSize: inset ? 13.5 : 12, fontWeight: inset ? 700 : 600, fontFamily: "var(--mc-font-ui)" };
+  const yTick = inset ? { ...chart.axisTick, fill: ink, fontSize: 14, fontWeight: 700 } : chart.axisTick;
+  const xTick = { ...chart.axisTick, ...(inset ? { fill: ink, fontSize: 15 } : {}), fontWeight: 700 };
+  const axisLine = inset ? { stroke: "var(--mc-inset-chart-axis)", strokeWidth: 2 } : chart.axisLine;
+  const grid = inset ? { ...chart.grid, stroke: "var(--mc-inset-chart-grid)" } : chart.grid;
   return (
     <div className="flex flex-col gap-2">
       <ChartFrame
         height={height}
+        inset={inset}
         below={strip && (
           <StatStrip
             stats={[
@@ -587,13 +598,13 @@ export function TradleDistribution({ attempts, height = 210, counts = false, str
         }
       >
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ top: 20, right: 8, bottom: counts ? 14 : 0, left: counts ? 8 : 0 }}>
-            <CartesianGrid {...chart.grid} vertical={false} />
-            <XAxis dataKey="key" tick={{ ...chart.axisTick, fontSize: 13, fontWeight: 700 }} axisLine={chart.axisLine} tickLine={false}
-              label={counts ? { value: "Number of guesses", position: "insideBottom", offset: -12, style: axisTitle } : undefined} />
+          <BarChart data={rows} margin={{ top: 20, right: 8, bottom: counts ? (inset ? 18 : 14) : 0, left: counts ? 8 : 0 }}>
+            <CartesianGrid {...grid} vertical={false} />
+            <XAxis dataKey="key" tick={inset ? xTick : { ...chart.axisTick, fontSize: 13, fontWeight: 700 }} axisLine={axisLine} tickLine={false}
+              label={counts ? { value: "Number of guesses", position: "insideBottom", offset: inset ? -15 : -12, style: axisTitle } : undefined} />
             <YAxis domain={[0, top]} ticks={ticks} allowDecimals={false}
-              tickFormatter={(v: number) => (counts ? formatInteger(v) : `${v}%`)} tick={chart.axisTick}
-              axisLine={false} tickLine={false} width={counts ? 30 : 38}
+              tickFormatter={(v: number) => (counts ? formatInteger(v) : `${v}%`)} tick={yTick}
+              axisLine={inset ? axisLine : false} tickLine={false} width={counts ? (inset ? 34 : 30) : 38}
               label={counts ? { value: "Number of players", angle: -90, position: "insideLeft", offset: -2, style: { ...axisTitle, textAnchor: "middle" } } : undefined} />
             <Tooltip {...chart.tooltip}
               formatter={(v, _name, item) => counts
@@ -604,7 +615,7 @@ export function TradleDistribution({ attempts, height = 210, counts = false, str
               {rows.map((r) => (
                 <Cell key={r.key} fill={r.key === "X" ? "var(--mc-failed)" : "var(--mc-solved)"} />
               ))}
-              <LabelList dataKey="label" position="top" fill="var(--mc-chart-label)" fontSize={12} fontWeight={700} />
+              <LabelList dataKey="label" position="top" fill={inset ? ink : "var(--mc-chart-label)"} fontSize={inset ? 14.5 : 12} fontWeight={700} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>

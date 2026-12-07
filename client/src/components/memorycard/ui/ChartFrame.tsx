@@ -1,4 +1,5 @@
 import { useId, useState, type JSX, type ReactNode } from "react";
+import { Inset } from "./Inset";
 
 interface ChartFrameProps {
   /** A one-sentence description of what the chart shows, read in place of the graphic. */
@@ -11,6 +12,9 @@ interface ChartFrameProps {
   header?: ReactNode;
   /** Shown under the plot and above the data-table toggle, e.g. a StatStrip. */
   below?: ReactNode;
+  /** A heading that puts the chart in an inset panel with it (D107, the Overview's Tradle
+   *  guesses); the data-table toggle and the table stay outside, under the panel. */
+  inset?: ReactNode;
   children: ReactNode;
 }
 
@@ -18,16 +22,27 @@ interface ChartFrameProps {
  * Wraps a chart: the graphic is described for screen readers by `summary`, and a toggle reveals
  * the underlying data table for everyone.
  */
-export function ChartFrame({ summary, table, height = 220, header, below, children }: ChartFrameProps): JSX.Element {
+export function ChartFrame({ summary, table, height = 220, header, below, inset, children }: ChartFrameProps): JSX.Element {
   const [showTable, setShowTable] = useState(false);
   const id = useId();
-  return (
-    <figure className="m-0 flex flex-col gap-2">
+  const graphic = (
+    <>
       {header && <div className="flex flex-col gap-1.5">{header}</div>}
-      <div role="img" aria-label={summary} style={height === null ? undefined : { height: `calc(${height}px * var(--mc-chart-scale, 1))` }} className="w-full min-w-0">
+      <div role="img" aria-label={summary} style={height === null ? undefined : { height: `calc(${height}px * var(--mc-chart-scale, 1))` }}
+        className={`w-full min-w-0${inset ? " mc-chartpanel__plot" : ""}`}>
         {children}
       </div>
       {below}
+    </>
+  );
+  return (
+    <figure className={`m-0 flex flex-col gap-2${inset ? " mc-chartframe--inset" : ""}`}>
+      {inset ? (
+        <Inset className="mc-chartpanel">
+          {inset}
+          {graphic}
+        </Inset>
+      ) : graphic}
       <figcaption className="flex justify-end">
         <button
           type="button"
