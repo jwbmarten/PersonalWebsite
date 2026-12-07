@@ -2,7 +2,7 @@
 
 Living roadmap for Memorycard and its `/memorycard` page on this site. (It originally also covered a site redesign, which is now deferred: see [Scope revision](#scope-revision-2026-12-03).) Read this, [`decisions.md`](decisions.md) and [`memorycard-design.md`](memorycard-design.md) at the start of every session, work only on the **current phase**, and stop at its review checkpoint. Nothing is committed, pushed, published, or deployed without the owner's explicit approval.
 
-**Current phase: Milestone 4 (Phase 7, production preparation), Checkpoint A (the local release candidate) is approved, and the hardening requested with it is complete (2026-12-04, D73); Checkpoint B (real-data dress rehearsal) is complete: the owner approved the dashboard and the rehearsal was closed and cleaned up on 2026-12-06 (D97; avatars and further visual refinement wait until after launch); Checkpoint C (production-host rehearsal) has not started; Milestone 5 (Phase 8, launch) follows C's go/no-go.** Milestone 3 (Phase 5, the `/memorycard` dashboard) was approved on 2026-12-04. Local commits only, on `memorycard-m4-release-prep` here (stacked on `memorycard-m3-dashboard`, `memorycard-m2-stats-recaps` and `memorycard-m1-ingestion`) and `m4-release-prep` in Memorycard (stacked on `m2-import-recaps` and `m1-live-bot`); nothing pushed, merged or deployed. V6 (erasure) is applied to the local pwDEV (after a verified backup and an isolated rehearsal); pwDEV holds no Memorycard data. The release procedure is [`release-runbook.md`](release-runbook.md).
+**Current phase: Milestone 4 (Phase 7, production preparation), Checkpoint A (the local release candidate) is approved, and the hardening requested with it is complete (2026-12-04, D73); Checkpoint B (real-data dress rehearsal) is complete: the owner approved the dashboard and the rehearsal was closed and cleaned up on 2026-12-06 (D97; avatars and further visual refinement wait until after launch); Checkpoint C (production-host rehearsal on the Pi) is complete (2026-12-06, D99), with a go recommendation for Checkpoint D once the owner approves publishing; Milestone 5 (Phase 8, launch) follows C's go/no-go.** Milestone 3 (Phase 5, the `/memorycard` dashboard) was approved on 2026-12-04. Local commits only, on `memorycard-m4-release-prep` here (stacked on `memorycard-m3-dashboard`, `memorycard-m2-stats-recaps` and `memorycard-m1-ingestion`) and `m4-release-prep` in Memorycard (stacked on `m2-import-recaps` and `m1-live-bot`); nothing pushed, merged or deployed. V6 (erasure) is applied to the local pwDEV (after a verified backup and an isolated rehearsal); pwDEV holds no Memorycard data. The release procedure is [`release-runbook.md`](release-runbook.md).
 - **Phase 0:** complete and merged into `trunk` on 2026-12-02.
 - **Phase 1:** approved with amendments on 2026-12-02; its documentation is final.
 - **Phases 2, 3a and 3b:** complete on 2026-12-02, in the private Memorycard repository. The parsers needed no change after the real-history dry run (summary under Phase 3 below; details in [`decisions.md`](decisions.md)).
@@ -26,7 +26,7 @@ Living roadmap for Memorycard and its `/memorycard` page on this site. (It origi
 | 4b Statistics API and daily recaps | **Complete** 2026-12-03: recap drills passed on the test server, the owner's statistics spot check passed, eligibility set (D39), V5 applied to pwDEV |
 | 5 `/memorycard` dashboard (within the existing site) | **Complete** 2026-12-04 (Milestone 3): designs approved, final verification passed (D64); not deployed |
 | 6 Site redesign | **Deferred** indefinitely; not a Memorycard dependency |
-| 7 Full local system test and release prep (Milestone 4) | **Checkpoint A approved** 2026-12-04, hardening done (D65–D73); **Checkpoint B closed** 2026-12-06 (D97); C not started |
+| 7 Full local system test and release prep (Milestone 4) | **Checkpoint A approved** 2026-12-04, hardening done (D65–D73); **Checkpoint B closed** 2026-12-06 (D97); **Checkpoint C complete** 2026-12-06 (D98, D99) |
 | 8 Production deployment | Not started (explicit approval per step) |
 
 ## Goals
@@ -450,6 +450,24 @@ Three checkpoints, each stopping for the owner's review: **A**, the local releas
   - Confirm the order: the API (D83 or later) live and checked before the bot sends anything (runbook §1).
   - The automatic enrollment and exceptions-register workflow (D83) needs nothing on the Pi beyond the private register.
   - It ends in the go/no-go for Milestone 5. `trunk` is fast-forwarded to the rehearsed commit afterwards (runbook §2).
+- **Checkpoint C as run (2026-12-06, D99; on the Pi over SSH from the desktop; nothing in production changed):**
+  - **Inventory (read-only):**
+    - Raspberry Pi 5, 4 GB RAM (about 3 GB available), 200 MB swap, 4 cores, and 101 GB free on the SD card. Docker 28.5.1 and Compose 2.40.1. The memory cgroup is disabled, so containers have no memory limits (tech-debt).
+    - Production runs project `app` (Caddy, `site_api` `V742026`, postgres 15.14, cloudflared 2026.6.1), up 84 days. The checkout is at `9b0f0b5`, 7 commits behind `origin/trunk`, so it fast-forwards to the release. The database is V1–V3 with 957 page views.
+    - The tunnel reaches `http://caddy:80` over the Docker network, and Caddy publishes 8088 on all interfaces. The internal path reaches the old API, which has no such route (404).
+    - There were no backups and no cron. GHCR pulls are anonymous, and `.env` was mode 644.
+  - **Backup:** `backup-prod-db.sh --prod --verify` gave a verified dump with matching fingerprints.
+  - **Isolated rehearsal**, on networks `m4r-int` (internal) and `m4r-edge`, volume `m4r-pgdata`, containers `m4r-*`, with CPU limits and a 512 MB JVM heap cap; production's containers, volumes and network were never attached:
+    - Restored copy: fingerprints identical to the backup.
+    - Release API (ARM64 candidate): V4–V6 in 0.25 s, existing tables unchanged; serving after 15 s, 260–290 MB RSS; an unauthenticated internal request answered 401.
+    - Release Caddyfile and frontend on Pi loopback, through an SSH tunnel: smoke test (53 checks), live block check, every page with `AnalyticsPing` and no console errors, and a synthetic contract message enrolling 2 players with no IDs in public responses.
+    - Rollback: the production image ran against V6 and migrated nothing; its endpoints answered 200.
+    - Roll-forward: a no-op.
+    - postgres 15.20 on the same volume (identical fingerprints) and Caddy 2.11.9 also rehearsed.
+    - Memorycard ran on the Pi in dry-run mode against the rehearsal API, directly and through `compose.yaml`; about 50 MB RSS with discord.py loaded.
+  - **Found and fixed:** Tomcat refused the bot's `http://site_api:8080` with 400 (an underscore in the Host header). The API now has the alias `site-api` (D98).
+  - **Resources:** projected production use is the current about 430 MB of containers, plus about 0–30 MB for the new API and 50–100 MB for the bot, against about 3 GB available. Disk grows by about 450 MB of images, and the database stays in megabytes.
+  - **Afterwards:** every rehearsal container, network, volume, image and file was removed. Production's start times, image IDs, checkout, web root and `.env` were unchanged, and the live site answered 200 throughout (polled from outside every 30 s).
 
 ### Phase 8: Production deployment (explicit approval at every step)
 The detailed order is [`release-runbook.md`](release-runbook.md). The API (steps 1–4, Checkpoint D) is live and checked before the bot sends anything: an API older than D83 refuses the bot's `authorName` field (runbook §1).

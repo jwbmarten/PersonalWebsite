@@ -2,7 +2,7 @@
 
 The procedure for the first production release of the Memorycard work and for later releases like it. It is public: it contains no hostnames beyond the site's own, no Discord IDs, no player names and no secrets. Memorycard's private repository holds the bot's own production runbook (`docs/discord-operations.md` §9) and the owner keeps the consent register outside both repositories.
 
-Status (2026-12-06): Checkpoints A (local release candidate) and B (real-data dress rehearsal, closed 2026-12-06, D97) are complete; Checkpoint C (production-host rehearsal) has not started. Nothing here has been run against production yet. Every production step needs the owner's explicit approval at the time.
+Status (2026-12-06): Checkpoints A (local release candidate), B (real-data dress rehearsal, D97) and C (production-host rehearsal on the Pi, D99) are complete; Checkpoint D (the website release) waits for the owner's approval. Nothing here has been run against production yet. Every production step needs the owner's explicit approval at the time.
 
 Conventions used below, on the Pi in the website checkout (`/home/<user>/app`, Compose project `app`):
 
@@ -48,13 +48,15 @@ The image that is rehearsed must be the image that is released, built from the c
 
 Each step is approved separately; stop at any failure and use section 8.
 
-1. **Read-only pre-checks:** `$C ps`; record the running `IMAGE_TAG` (`grep -c '^IMAGE_TAG=' .env` must be 1); `df -h`, `free -m`; the cloudflared version (`$C exec cloudflared cloudflared --version`); `systemctl is-enabled docker`.
-2. **Backups** as in section 3.
+1. **Read-only pre-checks:** `chmod 600 .env` first (it was 644 at Checkpoint C; the only change in this step); `$C ps`; record the running `IMAGE_TAG` (`grep -c '^IMAGE_TAG=' .env` must be 1); `df -h`, `free -m`; the cloudflared version (`$C exec cloudflared cloudflared --version`); `systemctl is-enabled docker`.
+2. **Backups** as in section 3. Until this release the Pi's checkout has no `backup-prod-db.sh`: run it from a `git archive` of the release commit with `COMPOSE_PROJECT_NAME=app` and a symlink to `~/app/.env`, as rehearsed in Checkpoint C. After step 3 it runs from `~/app` as written.
 3. **Source:** `git fetch && git pull --ff-only`; check the commit (section 2). Nothing restarts yet.
 4. **Caddy:** recreate it explicitly, because the Caddyfile is a single-file bind mount and a running container keeps the old file: `$C up -d --no-deps --no-build caddy`. Confirm the block is loaded (`$C exec caddy cat /etc/caddy/Caddyfile | grep -c 'handle /api/internal'` is 1), copy the loaded file out and run `CADDYFILE=<copy> bash scripts/check-caddy-internal-block.sh`, then `bash scripts/check-internal-block-live.sh http://127.0.0.1:<port>` on the Pi and `bash scripts/check-internal-block-live.sh https://jakemarten.dev` from outside.
 5. **API with the internal API still disabled:** set `IMAGE_TAG` to the new tag (one line; edit in place), leave `MEMORYCARD_INGEST_TOKEN` unset or empty, `$C pull site_api && $C up -d --no-deps --no-build site_api`. Flyway applies the pending migrations (V4–V6 for the first release). Check `/api/actuator/health`, the Flyway history (all `success`), the fingerprints of the existing tables against the backup, `SMOKE_BASE_URL=https://jakemarten.dev bash scripts/smoke-local.sh` (read-only; never `--track` against production), and the live block check again.
 6. **Token:** `bash scripts/env-set-secret.sh MEMORYCARD_INGEST_TOKEN .env <path to Memorycard's .env.prod>` (section 6), then `$C up -d --no-deps --no-build site_api`. Through Caddy and Cloudflare every internal path still answers Caddy's empty 404 (live block check); on the Docker network an unauthenticated request answers 401.
 7. **Frontend** (may wait for Checkpoint E): `bash scripts/deploy-frontend.sh --dry-run` (read-only SSH), then `--apply` with approval; check every page, `AnalyticsPing`, and the browser console.
+
+Image refresh (Checkpoint C): `caddy:2-alpine` and `postgres:15-alpine` are unpinned tags, and the Pi's copies were 13–15 months old. Run `$C pull caddy postgres` before step 4, so the recreations below use current images. PostgreSQL 15.14 → 15.20 is a minor update on the same data directory, rehearsed with identical fingerprints. Never pull or recreate `site_api` outside step 5.
 
 Log rotation (D73): every service's Compose definition bounds its log to 3 json-file files of 10 MB. A running container keeps the settings it was created with, so the limits apply only once each container is recreated: Caddy and `site_api` are recreated in steps 4–6; recreate `postgres` (a brief database restart; the data is in its volume) and `cloudflared` (after it is pinned, Checkpoint C; a brief tunnel interruption) in the same window with `$C up -d --no-deps --no-build <service>`. Check with `docker inspect -f '{{.HostConfig.LogConfig}}' <container>`. The Docker daemon's own configuration is not changed.
 
@@ -132,4 +134,5 @@ Memorycard is a scoreboard for a small group of friends. Taking part is public b
 ## 12. Cloudflare
 
 - `/api/games*` is served with `Cache-Control: no-store`; `check-internal-block-live.sh` fails if Cloudflare reports `HIT`, `STALE`, `UPDATING` or `REVALIDATED` for it. Confirm no Cache Rule overrides origin headers for `/api/*` (Checkpoint C), so a withdrawn player cannot be served from a cache.
-- Pin `cloudflared` to the version found running on the Pi (Checkpoint C) in a reviewed change to `docker-compose.prod.yml`.
+- `cloudflared` is pinned to `2026.6.1` by tag and digest in `docker-compose.prod.yml`: the version and image the Pi ran at Checkpoint C (D99). It takes effect when `cloudflared` is recreated in Checkpoint D. Upgrading (2026.12.0 was current) is a separate one-line change, with the previous pin as its rollback.
+- No Cache Rule overrides the origin for `/api/*`: at Checkpoint C every `/api/*` response, repeated, was `cf-cache-status: DYNAMIC`.
