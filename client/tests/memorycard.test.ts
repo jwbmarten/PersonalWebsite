@@ -732,7 +732,8 @@ describe("Memorycard arcade cabinets", () => {
 
   it("put short names on the screen and longer ones beside it", () => {
     assert.equal(screenNames("Falcon", "full"), "l");
-    assert.equal(screenNames("Falcon", "compact"), "l");
+    assert.equal(screenNames("Falcon", "compact"), undefined); // never on the compact cabinet (D108)
+    assert.equal(screenNames("Al", "compact"), undefined);
     assert.equal(screenNames("Comet & Juniper", "full"), "m");
     assert.equal(screenNames("Comet & Juniper", "screen"), "m");
     assert.equal(screenNames("Comet & Juniper", "compact"), undefined);

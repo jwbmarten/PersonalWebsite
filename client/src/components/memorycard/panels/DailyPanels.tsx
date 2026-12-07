@@ -90,9 +90,9 @@ export function SectionHead({ id, icon, title, controls }: {
 /**
  * One game's featured winner card (D103): the winning result on an arcade display's screen
  * (D104; the neutral screen from 640 px, the compact cabinet on phones), with the winner(s),
- * linked to their profiles, on the screen when they fit and beside it when they don't; then the
- * margin or tie with the player count. Solo puzzles, days without a winner and games nobody
- * played say so.
+ * linked to their profiles, on the screen when they fit and beside it when they don't (on phones
+ * always under the chip, D108); then the margin or tie with the player count. Solo puzzles, days
+ * without a winner and games nobody played say so.
  */
 function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | undefined; summary: WinnerSummary | undefined }): JSX.Element {
   if (!summary) return <FeatureCard game={game} wide="screen" trophy muted screen={() => <ArcadeNote>Loading…</ArcadeNote>} />;
