@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import { bestPlacing, headlineSize, personalBest, winnerContext } from "../src/lib/memorycard/achievements.ts";
 import { describeEligibility, eligibilityCount, formatAttempts, formatOrdinal, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
 import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
 import { paths } from "../src/lib/memorycard/paths.ts";
@@ -44,7 +45,7 @@ import {
   winnerSummary,
   boardsByGame,
 } from "../src/lib/memorycard/transform.ts";
-import type { Board, Breakdown, Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory, PuzzleList } from "../src/lib/memorycard/types.ts";
+import type { Board, Breakdown, Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory, PuzzleList, Records } from "../src/lib/memorycard/types.ts";
 import { gameSortParam, parseDate, parseGame, parseGameSort, parseRange, parseSort, periodLabel, withParams } from "../src/lib/memorycard/urlState.ts";
 
 // The synthetic preview fixtures, recorded from the real API (MemorycardPreviewFixturesTest).
@@ -531,6 +532,78 @@ describe("Memorycard transforms", () => {
   it("computes shares for drawing only", () => {
     assert.deepEqual(shares([{ key: "a", count: 1 }, { key: "b", count: 3 }]).map((s) => s.share), [25, 75]);
     assert.deepEqual(shares([{ key: "a", count: 0 }]).map((s) => s.share), [0]);
+  });
+});
+
+describe("Memorycard featured achievements", () => {
+  const day = (date: string) => boardsByGame(fixture<Daily>(paths.daily(date)));
+  const context = (board: Board | undefined) => winnerContext(board, winnerSummary(board)).map((p) => p.text).join(" · ");
+
+  it("give each daily winner's margin, tie or solo play with the player count", () => {
+    assert.equal(context(day("2026-12-03").maptap), "Won by 74 points · 3 players");
+    // Tradle's margin is in guesses, as the API gives it.
+    assert.equal(context(day("2026-11-20").tradle), "Won by 1 guess · 4 players");
+    assert.equal(context(day("2026-11-20").maptap), "Tied · 4 players");
+    assert.equal(context(day("2026-10-26").tradle), "Tied · 4 players");
+    assert.equal(context(day("2026-10-22").tradle), "Only player");
+    // Nobody won: the reason is the headline, so the context is only the count.
+    assert.equal(context(day("2026-11-14").tradle), "3 players");
+    assert.equal(context(day("2026-11-28").tradle), "");
+    assert.deepEqual(winnerContext(undefined, { kind: "no-results" }), []);
+    // The outcome is emphasised; the count is not.
+    assert.deepEqual(winnerContext(day("2026-12-03").maptap, winnerSummary(day("2026-12-03").maptap)).map((p) => Boolean(p.strong)), [true, false]);
+  });
+
+  it("step headlines down for long names and joint winners", () => {
+    assert.equal(headlineSize("Falcon"), "l");
+    assert.equal(headlineSize("Falcon & Otter"), "l");
+    assert.equal(headlineSize("Juniper Wolfeschlegelstein"), "s");
+    assert.equal(headlineSize("Comet & Falcon & Juniper"), "m");
+    assert.equal(headlineSize("x".repeat(43)), "xs");
+    // Counted in characters, not UTF-16 units.
+    assert.equal(headlineSize("🦊".repeat(14)), "l");
+  });
+
+  it("take each personal best from the records, with the leaderboard's count when they agree", () => {
+    const directory = fixture<PlayerDirectory>(paths.players());
+    for (const game of GAME_SLUGS) {
+      const board = fixture<Leaderboard>(paths.leaderboard(game, ALL_TIME));
+      for (const { player } of directory.players) {
+        const records = fixture<Records>(paths.records(game, ALL_TIME, player.slug));
+        const entry = board.players.find((p) => p.player.slug === player.slug);
+        const best = personalBest(records, entry);
+        if (!best) {
+          assert.equal(records.topResults.length, 0);
+          continue;
+        }
+        assert.equal(best.result, records.topResults[0]);
+        const value = best.result.score ?? best.result.attempts;
+        assert.equal(entry?.best?.value, value, `${game} ${player.slug}: records and leaderboard agree`);
+        assert.equal(best.times, entry?.best?.count);
+        // Ties for the best are dated by the latest of them.
+        const equal = records.topResults.filter((r) => (r.score ?? r.attempts) === value);
+        assert.ok(equal.every((r) => (r.puzzleDate ?? "") <= (best.result.puzzleDate ?? "")));
+      }
+    }
+    const falcon = personalBest(fixture<Records>(paths.records("tradle", ALL_TIME, "falcon")),
+      fixture<Leaderboard>(paths.leaderboard("tradle", ALL_TIME)).players.find((p) => p.player.slug === "falcon"));
+    assert.equal(falcon?.result.attempts, 1);
+    assert.equal(falcon?.times, 7);
+    // Without the leaderboard (or when it disagrees), no count is claimed.
+    const records = fixture<Records>(paths.records("maptap", ALL_TIME, "falcon"));
+    assert.equal(personalBest(records, undefined)?.times, undefined);
+    const other = { ...fixture<Leaderboard>(paths.leaderboard("maptap", ALL_TIME)).players[0], best: { value: 1, count: 9 } };
+    assert.equal(personalBest(records, other)?.times, undefined);
+    assert.equal(personalBest({ ...records, topResults: [] }, undefined), undefined);
+  });
+
+  it("place a best result on its day", () => {
+    const records = fixture<Records>(paths.records("maptap", ALL_TIME, "pixel"));
+    const won = records.topResults.find((r) => r.winner);
+    const lost = records.topResults.find((r) => !r.winner)!;
+    if (won) assert.equal(bestPlacing(won), "Won");
+    assert.equal(bestPlacing(lost), `${formatOrdinal(lost.rank)} of ${lost.participants}`);
+    assert.equal(bestPlacing({ ...lost, winner: false, rank: 2, participants: 4 }), "2nd of 4");
   });
 });
 

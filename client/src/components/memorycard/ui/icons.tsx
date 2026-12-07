@@ -78,6 +78,64 @@ export function TrophyIcon(props: IconProps): JSX.Element {
   );
 }
 
+/**
+ * The featured achievement emblem (D103): the trophy between two laurel sprigs of angular,
+ * rhombus-shaped leaves (the panels' bevelled language rather than soft botanical leaves). The
+ * trophy takes `currentColor`; the laurels the same colour, fainter. Drawn once, at module load.
+ */
+const LAUREL = (() => {
+  const leaves: string[] = [];
+  // The sprig follows an ellipse around the trophy, from under its foot to beside its rim.
+  const [cx, cy, rx, ry] = [40, 22, 26, 22];
+  const [from, to] = [102, 212];
+  const at = (deg: number) => {
+    const t = (deg * Math.PI) / 180;
+    return { x: cx + rx * Math.cos(t), y: cy + ry * Math.sin(t), dx: -rx * Math.sin(t), dy: ry * Math.cos(t) };
+  };
+  const pt = (x: number, y: number) => `${x.toFixed(1)},${y.toFixed(1)}`;
+  const leaf = (bx: number, by: number, ux: number, uy: number, length: number, width: number) => {
+    const [mx, my] = [bx + ux * length * 0.45, by + uy * length * 0.45];
+    return [pt(bx, by), pt(mx - uy * width, my + ux * width), pt(bx + ux * length, by + uy * length), pt(mx + uy * width, my - ux * width)].join(" ");
+  };
+  const stations = 6;
+  for (let i = 0; i < stations; i++) {
+    const p = at(from + (i * (to - from)) / (stations - 1));
+    const along = Math.hypot(p.dx, p.dy);
+    const [dx, dy] = [p.dx / along, p.dy / along]; // towards the sprig's tip
+    const [nx, ny] = [(p.x - cx) / rx, (p.y - cy) / ry]; // away from the trophy
+    const norm = (a: number, b: number) => [a / Math.hypot(a, b), b / Math.hypot(a, b)] as const;
+    const grow = 0.8 + (0.2 * i) / (stations - 1);
+    const [ox, oy] = norm(dx + nx * 0.8, dy + ny * 0.8);
+    leaves.push(leaf(p.x, p.y, ox, oy, 9.4 * grow, 2.8 * grow));
+    if (i > 0 && i < stations - 1) {
+      const [ix, iy] = norm(dx - nx * 0.6, dy - ny * 0.6);
+      leaves.push(leaf(p.x, p.y, ix, iy, 7 * grow, 2.2 * grow));
+    }
+  }
+  const [a, b] = [at(from), at(to)];
+  const stem = `M${pt(a.x, a.y).replace(",", " ")}A${rx} ${ry} 0 0 1 ${pt(b.x, b.y).replace(",", " ")}`;
+  return { leaves, stem };
+})();
+
+export function LaurelTrophyIcon(props: IconProps): JSX.Element {
+  const sprig = (
+    <>
+      <path d={LAUREL.stem} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
+      {LAUREL.leaves.map((points) => <polygon key={points} points={points} />)}
+    </>
+  );
+  return (
+    <svg viewBox="0 0 80 48" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
+      <g className="mc-laurel" opacity="0.55">
+        {sprig}
+        <g transform="matrix(-1 0 0 1 80 0)">{sprig}</g>
+      </g>
+      <path transform="translate(20.2 2.4) scale(1.65)"
+        d="M7 3h10v2h4v3a5 5 0 0 1-4.6 5A5 5 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A5 5 0 0 1 7.6 13 5 5 0 0 1 3 8V5h4V3Zm0 4H5v1a3 3 0 0 0 2 2.8V7Zm10 0v3.8A3 3 0 0 0 19 8V7h-2Z" />
+    </svg>
+  );
+}
+
 export function FlameIcon(props: IconProps): JSX.Element {
   return (
     <Svg {...props}>

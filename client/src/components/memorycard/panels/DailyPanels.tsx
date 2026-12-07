@@ -1,5 +1,5 @@
-// The Overview's day-specific pieces: the date stepper, the section headings, the compact winners
-// strip (narrower screens) and one results card per game (D92): the winner showcase, the other
+// The Overview's day-specific pieces: the date stepper, the section headings, the Daily winners
+// (featured achievement cards, D103) and one results card per game (D92): the winner showcase, the other
 // players' standings and the group's figures. Games are never totalled or ranked against each other.
 import { useId, useState, type JSX, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -7,9 +7,11 @@ import { addDays } from "../../../lib/memorycard/ranges";
 import { formatDecimal, formatInteger, formatLongDate, formatPercent, formatResult } from "../../../lib/memorycard/format";
 import { GAME_SLUGS, GAMES } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
+import { headlineSize, winnerContext } from "../../../lib/memorycard/achievements";
 import { boardsByGame, winnerSummary, type WinnerSummary } from "../../../lib/memorycard/transform";
 import type { Board, BoardEntry, Daily, GameSlug } from "../../../lib/memorycard/types";
-import { ChevronLeft, ChevronRight, GameIcon, TrophyIcon } from "../ui/icons";
+import { FeatureCard } from "../ui/FeatureCard";
+import { ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
 
 // --- Date stepper ---------------------------------------------------------------------------
 
@@ -33,7 +35,7 @@ export function DateStepper({ date, max, onChange }: DateStepperProps): JSX.Elem
         <label htmlFor={inputId} className="mc-sr-only">
           Choose a puzzle date
         </label>
-        <span className="mc-display whitespace-nowrap text-lg tracking-[0.1em] sm:text-[length:var(--mc-date-size)]" aria-live="polite">
+        <span className="mc-display whitespace-nowrap tracking-[0.1em] text-[length:var(--mc-date-size-phone)] sm:text-[length:var(--mc-date-size)]" aria-live="polite">
           {formatLongDate(date)}
         </span>
         <input
@@ -79,54 +81,48 @@ export function SectionHead({ id, icon, title, controls }: {
   );
 }
 
-// --- Daily winners (compact) ----------------------------------------------------------------
+// --- Daily winners ----------------------------------------------------------------------------
 
-/** One game's winner(s) and the winning result; ties, solo days and no-winner days say so. */
-function WinnerCard({ game, summary }: { game: GameSlug; summary: WinnerSummary | undefined }): JSX.Element {
-  const unit = game === "tradle" ? "guesses" : "points";
-  let body: JSX.Element;
-  if (!summary) {
-    body = <span className="mc-winners__none">…</span>;
-  } else if (summary.kind === "winners" || summary.kind === "solo") {
-    const names = summary.kind === "winners" ? summary.players.map((p) => p.name) : [summary.player.name];
-    const tied = names.length > 1;
-    body = (
-      <>
-        <span className="mc-winners__name">{names.join(" & ")}</span>
-        <span className="mc-winners__result">
-          <strong>{formatResult(summary.result)}</strong> {unit}
-          {tied && <span className="mc-winners__note mc-winners__note--tied"> · tied</span>}
-          {summary.kind === "solo" && <span className="mc-winners__note"> · only player</span>}
-        </span>
-      </>
+/**
+ * One game's featured winner card (D103): the winner(s), linked to their profiles, the winning
+ * result large with a small unit, and the margin or tie with the player count. Solo puzzles,
+ * days without a winner and games nobody played say so.
+ */
+function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | undefined; summary: WinnerSummary | undefined }): JSX.Element {
+  const unit = game === "tradle" ? "guesses" : "pts";
+  if (!summary) return <FeatureCard game={game} muted headline={<span className="mc-feat__pending">Loading…</span>} />;
+  if (summary.kind === "winners" || summary.kind === "solo") {
+    const players = summary.kind === "winners" ? summary.players : [summary.player];
+    return (
+      <FeatureCard game={game} value={formatResult(summary.result)} unit={unit} context={winnerContext(board, summary)}
+        headlineSize={headlineSize(players.map((p) => p.name).join(" & "))}
+        headline={players.map((player, i) => (
+          <span key={player.slug} className="mc-feat__who">
+            {i > 0 && <span className="mc-feat__amp"> &amp; </span>}
+            <Link className="mc-feat__name" to={routes.player(player.slug, game)}>{player.name}</Link>
+          </span>
+        ))} />
     );
-  } else {
-    body = <span className="mc-winners__none">{summary.kind === "no-winner" ? summary.reason : "No results"}</span>;
   }
   return (
-    <li className={`mc-winners__card mc-winners__card--${game}`}>
-      <span className="mc-winners__game">
-        <GameIcon game={game} className="h-3.5 w-3.5 flex-none" />
-        {GAMES[game].name}
-      </span>
-      <span className="mc-winners__body">{body}</span>
-    </li>
+    <FeatureCard game={game} muted context={winnerContext(board, summary)}
+      headline={<span className="mc-feat__none">{summary.kind === "no-winner" ? summary.reason : "No results"}</span>} />
   );
 }
 
 /**
- * The compact Daily winners strip (D88; since D92 only where the three results cards aren't side
- * by side): a heading with the date controls, then one small card per game with the winner and
- * the winning result, so all three winners show before the game-by-game results.
+ * The Daily winners (D88; featured achievement cards since D103): the Overview's lead, a heading
+ * with the date controls, then one card per game with the winner and the winning result, so all
+ * three winners show before the game-by-game results.
  */
 export function WinnersStrip({ daily, controls }: { daily: Daily | undefined; controls: ReactNode }): JSX.Element {
   const boards = daily ? boardsByGame(daily) : {};
   return (
     <section className="mc-section mc-winners" aria-labelledby="mc-winners-title">
       <SectionHead id="mc-winners-title" icon={<TrophyIcon className="mc-section__icon" />} title="Daily winners" controls={controls} />
-      <ul className="mc-winners__list">
+      <ul className="mc-feats">
         {GAME_SLUGS.map((game) => (
-          <WinnerCard key={game} game={game} summary={daily ? winnerSummary(boards[game]) : undefined} />
+          <WinnerCard key={game} game={game} board={boards[game]} summary={daily ? winnerSummary(boards[game]) : undefined} />
         ))}
       </ul>
     </section>
