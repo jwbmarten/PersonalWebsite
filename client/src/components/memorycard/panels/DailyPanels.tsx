@@ -193,7 +193,8 @@ function Showcase({ game, summary, featured }: { game: GameSlug; summary: Winner
   }
   const tied = featured.length > 1;
   const players = featured.map((e) => e.player);
-  const label = summary.kind === "solo" ? "Only player" : tied ? (featured.length > 2 ? `${featured.length}-way tie` : "Joint winners") : "Daily winner";
+  // "High score" only for a won day: a solo puzzle isn't a win (and may be an unsolved Tradle).
+  const label = summary.kind === "solo" ? "Only player" : tied ? (featured.length > 2 ? `${featured.length}-way tie` : "Tied high score") : "High score";
   const size = screenNames(players.map((p) => p.name).join(" & "), "full");
   return (
     <div className="mc-showcase">
