@@ -33,6 +33,14 @@
   font-style: italic;
   font-display: swap;
 }
+/* Jersey 10 (SIL OFL, already in the repo): the pixel face on the arcade cabinets' screens. */
+@font-face {
+  font-family: "MC Pixel";
+  src: url("../../assets/Jersey_10/Jersey10-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
 /* Component rules sit in Tailwind's components layer, so utility classes in the markup
    (whitespace-normal, padding, colours) can override them. */
@@ -45,6 +53,8 @@
     --mc-font-display: "MC Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
     --mc-font-ui: "MC Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
     --mc-font-data: "Roboto", system-ui, "Segoe UI", sans-serif;
+    /* Pixel: the arcade cabinets' screens only (D104). */
+    --mc-font-pixel: "MC Pixel", "MC Condensed", "Roboto Condensed", monospace;
 
     /* Border treatments */
     --mc-border: 3px;
@@ -63,6 +73,8 @@
        margins make up the difference from the masthead's margin and the page's gap. */
     --mc-winners-space: 2.25rem; /* phones: about as before */
     --mc-winners-after: 2.75rem; /* between the Daily winners and Daily results (D103) */
+    /* Arcade cabinets (D104): the full cabinet's width on the Overview's game cards. */
+    --mc-arcade-full-size: clamp(12rem, 10.5rem + 3vw, 14.5rem);
     --mc-section-gap: 2.5rem; /* between the Overview's sections (D92) */
     --mc-game-gap: 1.75rem; /* between games in Daily results */
     --mc-pair-gap: 0.85rem; /* between a game's results and its breakdown */
@@ -1185,22 +1197,151 @@
     }
   }
 
+  /* --- Arcade cabinet (D104) ----------------------------------------------------------------
+     The supplied cabinet artwork with live HTML on its screen (ui/ArcadeCabinet.tsx). The box
+     takes the crop's aspect ratio and is sized by its width (--mc-arcade-size); the art, the
+     glass and the screen are placed by the percentages lib/memorycard/arcade.ts computes, so
+     they stay aligned at any size. The screen is a size container: its type scales with it
+     (cqh), within rem limits that keep it legible. The glass stays dark in both themes. */
+  .mc-arcade {
+    --mc-arcade-tint: var(--mc-maptap-line);
+    position: relative;
+    flex: none;
+    width: var(--mc-arcade-size, 14rem);
+    max-width: 100%;
+    aspect-ratio: var(--mc-arcade-ratio);
+    overflow: hidden;
+  }
+  .mc-arcade--geohistory {
+    --mc-arcade-tint: var(--mc-geohistory-line);
+  }
+  .mc-arcade--tradle {
+    --mc-arcade-tint: var(--mc-tradle-line);
+  }
+  .mc-arcade__art {
+    position: absolute;
+    left: var(--mc-arcade-art-x);
+    top: var(--mc-arcade-art-y);
+    width: var(--mc-arcade-art-w);
+    max-width: none;
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+  }
+  .mc-arcade__glass,
+  .mc-arcade__screen {
+    position: absolute;
+    left: var(--mc-arcade-screen-x);
+    top: var(--mc-arcade-screen-y);
+    width: var(--mc-arcade-screen-w);
+    height: var(--mc-arcade-screen-h);
+  }
+  /* A dark CRT, a touch lighter at the centre; slightly larger than the opening (the overlap
+     sits under the bezel) so no page colour shows at its edges. */
+  .mc-arcade__glass {
+    transform: scale(1.012);
+    background: radial-gradient(ellipse 80% 75% at 50% 45%, #13232e 0%, #0b151e 60%, #060b11 100%);
+  }
+  .mc-arcade__screen {
+    z-index: 1;
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2% 4%;
+    text-align: center;
+    color: var(--color-cream-50);
+  }
+  .mc-arcade__screen p {
+    margin: 0;
+    max-width: 100%;
+  }
+  .mc-arcade__label {
+    font-family: var(--mc-font-ui);
+    font-size: clamp(0.62rem, 10cqh, 0.8rem);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    color: var(--mc-arcade-tint);
+  }
+  .mc-arcade__names {
+    margin-top: 1cqh !important;
+    font-family: var(--mc-font-pixel);
+    font-size: clamp(1.05rem, 25cqh, 2rem);
+    line-height: 0.92;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .mc-arcade__names--m {
+    font-size: clamp(0.95rem, 19cqh, 1.6rem);
+  }
+  .mc-arcade__names--s,
+  .mc-arcade__names--xs {
+    font-size: clamp(0.85rem, 15cqh, 1.3rem);
+  }
+  .mc-arcade__name {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: rgb(245 233 206 / 0.3);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.12em;
+  }
+  .mc-arcade__name:hover {
+    text-decoration-color: var(--accent);
+  }
+  .mc-arcade__amp {
+    color: rgb(245 233 206 / 0.6);
+  }
+  .mc-arcade__result {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 2cqh !important;
+    font-family: var(--mc-font-pixel);
+    line-height: 0.8;
+  }
+  .mc-arcade__value {
+    font-size: clamp(1.7rem, 46cqh, 3.8rem);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+  .mc-arcade__unit {
+    margin-top: 0.35em;
+    font-family: var(--mc-font-ui);
+    font-size: clamp(0.6rem, 9.5cqh, 0.78rem);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1.1;
+    text-transform: uppercase;
+    color: rgb(245 233 206 / 0.7);
+  }
+  .mc-arcade__note {
+    font-family: var(--mc-font-pixel);
+    font-size: clamp(0.95rem, 20cqh, 1.5rem);
+    line-height: 1;
+    color: rgb(245 233 206 / 0.62);
+    text-wrap: balance;
+  }
+
   /* A game's results: the showcase, the group's figures, then the standings. */
   .mc-results {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
-  /* The showcase: the card's strongest element. A dark band in both themes (a step darker than
-     the night card), everything centred: a trophy in the game's colour, a small yellow label, the
-     winner(s) large (linked to their profiles), the result large in yellow over its unit. */
+  /* The showcase: the card's strongest element, on the full arcade cabinet since D104. A dark
+     band in both themes (a step darker than the night card) with the cabinet centred; names too
+     long for its screen go underneath, then Tradle's guesses toggle. */
   .mc-showcase {
-    --mc-showcase-accent: var(--color-leaf-300);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.15rem;
-    padding: 0.95rem var(--mc-pad) 1.05rem;
+    gap: 0.3rem;
+    padding: 0.65rem var(--mc-pad) 0.7rem;
     text-align: center;
     background: var(--color-slate-800);
     color: var(--ink-on-panel);
@@ -1208,37 +1349,17 @@
   .mc-root[data-theme="night"] .mc-showcase {
     background: var(--surface-panel-raised);
   }
-  .mc-panel[data-game="geohistory"] .mc-showcase {
-    --mc-showcase-accent: var(--mc-geohistory-line);
-  }
-  .mc-panel[data-game="tradle"] .mc-showcase {
-    --mc-showcase-accent: var(--color-vermilion-400);
-  }
   .mc-showcase p {
     margin: 0;
   }
-  .mc-showcase__cup {
-    width: 2.3rem;
-    height: 2.3rem;
-    margin-bottom: 0.25rem;
-    color: var(--mc-showcase-accent);
-  }
-  .mc-showcase--none .mc-showcase__cup {
-    opacity: 0.3;
-  }
-  .mc-showcase__label {
-    font-family: var(--mc-font-ui);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--accent);
+  .mc-showcase__cabinet {
+    --mc-arcade-size: var(--mc-arcade-full-size);
   }
   .mc-showcase__names {
-    font-size: clamp(1.45rem, 1.05rem + 0.75vw, 1.95rem);
+    max-width: 100%;
+    font-size: 1.05rem;
     font-weight: 800;
-    line-height: 1.12;
-    letter-spacing: -0.01em;
+    line-height: 1.2;
     overflow-wrap: anywhere;
   }
   .mc-showcase__name {
@@ -1254,32 +1375,6 @@
   .mc-showcase__amp {
     color: var(--ink-on-panel-muted);
     font-weight: 600;
-  }
-  .mc-showcase__result {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-top: 0.15rem !important;
-    line-height: 1.15;
-  }
-  .mc-showcase__score {
-    font-size: 1.85rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    color: var(--accent);
-  }
-  .mc-showcase__unit {
-    font-size: 0.85rem;
-    color: var(--ink-on-panel-muted);
-  }
-  .mc-showcase__tied {
-    font-weight: 700;
-    color: var(--accent);
-  }
-  .mc-showcase__none {
-    font-size: 1rem;
-    font-style: italic;
-    color: var(--ink-on-panel-muted);
   }
   .mc-showcase__toggle {
     margin-top: 0.4rem;

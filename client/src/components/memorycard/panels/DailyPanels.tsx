@@ -1,15 +1,18 @@
 // The Overview's day-specific pieces: the date stepper, the section headings, the Daily winners
-// (featured achievement cards, D103) and one results card per game (D92): the winner showcase, the other
-// players' standings and the group's figures. Games are never totalled or ranked against each other.
+// (featured achievement cards, D103) and one results card per game (D92): the winner showcase (on
+// the full arcade cabinet since D104), the other players' standings and the group's figures.
+// Games are never totalled or ranked against each other.
 import { useId, useState, type JSX, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { addDays } from "../../../lib/memorycard/ranges";
 import { formatDecimal, formatInteger, formatLongDate, formatPercent, formatResult } from "../../../lib/memorycard/format";
 import { GAME_SLUGS, GAMES } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
-import { headlineSize, winnerContext } from "../../../lib/memorycard/achievements";
+import { headlineSize, resultUnit, winnerContext } from "../../../lib/memorycard/achievements";
+import { screenNames } from "../../../lib/memorycard/arcade";
 import { boardsByGame, winnerSummary, type WinnerSummary } from "../../../lib/memorycard/transform";
 import type { Board, BoardEntry, Daily, GameSlug } from "../../../lib/memorycard/types";
+import { ArcadeCabinet, ArcadeLabel, ArcadeNames, ArcadeNote, ArcadeResult } from "../ui/ArcadeCabinet";
 import { FeatureCard } from "../ui/FeatureCard";
 import { ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
 
@@ -165,39 +168,44 @@ function GridToggle({ entries, label }: { entries: BoardEntry[]; label: string }
   );
 }
 
-/** The day's winner(s) of one game, large and centred (linked to their profiles), or why nobody won. */
+/**
+ * The day's winner(s) of one game on the full arcade cabinet (D104): a small label, the names
+ * (linked to their profiles) and the result over its unit on the screen, or why nobody won.
+ * Names too long for the screen (long names, three or more joint winners) go under the cabinet.
+ */
 function Showcase({ game, summary, featured }: { game: GameSlug; summary: WinnerSummary; featured: BoardEntry[] }): JSX.Element {
   if (featured.length === 0) {
     return (
       <div className="mc-showcase mc-showcase--none">
-        <TrophyIcon className="mc-showcase__cup" />
-        <p className="mc-showcase__none">{summary.kind === "no-winner" ? summary.reason : "No results"}</p>
+        <ArcadeCabinet game={game} className="mc-showcase__cabinet">
+          <ArcadeNote>{summary.kind === "no-winner" ? summary.reason : "No results"}</ArcadeNote>
+        </ArcadeCabinet>
       </div>
     );
   }
   const tied = featured.length > 1;
-  const label = summary.kind === "solo" ? "Only player" : tied ? "Joint winners" : "Daily winner";
+  const players = featured.map((e) => e.player);
+  const label = summary.kind === "solo" ? "Only player" : tied ? (featured.length > 2 ? `${featured.length}-way tie` : "Joint winners") : "Daily winner";
+  const size = screenNames(players.map((p) => p.name).join(" & "), "full");
   return (
     <div className="mc-showcase">
-      <TrophyIcon className="mc-showcase__cup" />
-      <p className="mc-showcase__label">{label}</p>
-      <p className="mc-showcase__names">
-        {featured.map((entry, i) => (
-          <span key={entry.player.slug}>
-            {i > 0 && <span className="mc-showcase__amp"> &amp; </span>}
-            <Link className="mc-showcase__name" to={routes.player(entry.player.slug, game)}>
-              {entry.player.name}
-            </Link>
-          </span>
-        ))}
-      </p>
-      <p className="mc-showcase__result">
-        <strong className="mc-showcase__score">{formatResult(featured[0])}</strong>
-        <span className="mc-showcase__unit">
-          {game === "tradle" ? "guesses" : "points"}
-          {tied && <span className="mc-showcase__tied"> · tied</span>}
-        </span>
-      </p>
+      <ArcadeCabinet game={game} className="mc-showcase__cabinet">
+        <ArcadeLabel>{label}</ArcadeLabel>
+        {size && <ArcadeNames game={game} players={players} size={size} />}
+        <ArcadeResult value={formatResult(featured[0])} unit={resultUnit(featured[0])} />
+      </ArcadeCabinet>
+      {!size && (
+        <p className="mc-showcase__names">
+          {players.map((player, i) => (
+            <span key={player.slug}>
+              {i > 0 && <span className="mc-showcase__amp"> &amp; </span>}
+              <Link className="mc-showcase__name" to={routes.player(player.slug, game)}>
+                {player.name}
+              </Link>
+            </span>
+          ))}
+        </p>
+      )}
       {game === "tradle" && <GridToggle entries={featured} label={tied ? "their guesses" : "guesses"} />}
     </div>
   );

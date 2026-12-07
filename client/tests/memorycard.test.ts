@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { bestPlacing, headlineSize, personalBest, winnerContext } from "../src/lib/memorycard/achievements.ts";
+import { bestPlacing, headlineSize, personalBest, resultUnit, winnerContext } from "../src/lib/memorycard/achievements.ts";
+import { ARCADE_ART, ARCADE_CROPS, arcadeLayout, screenNames } from "../src/lib/memorycard/arcade.ts";
 import { describeEligibility, eligibilityCount, formatAttempts, formatOrdinal, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
 import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
 import { paths } from "../src/lib/memorycard/paths.ts";
@@ -671,5 +672,62 @@ describe("Memorycard boot splash", () => {
   it("uses the same session key as index.html's boot script", () => {
     const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
     assert.ok(html.includes(`sessionStorage.getItem("${SPLASH_SESSION_KEY}")`));
+  });
+});
+
+describe("Memorycard arcade cabinets", () => {
+  const percent = (value: string) => Number(value.replace("%", ""));
+
+  it("match the supplied artwork's size", () => {
+    for (const game of GAME_SLUGS) {
+      const png = readFileSync(new URL(`../src/assets/memorycard/arcade/cabinet-${game}.png`, import.meta.url));
+      assert.equal(png.toString("ascii", 12, 16), "IHDR");
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [ARCADE_ART.width, ARCADE_ART.height], game);
+    }
+  });
+
+  it("crop within the artwork and keep the whole screen in view", () => {
+    for (const [variant, crop] of Object.entries(ARCADE_CROPS)) {
+      assert.ok(crop.x >= 0 && crop.y >= 0, variant);
+      assert.ok(crop.x + crop.width <= ARCADE_ART.width && crop.y + crop.height <= ARCADE_ART.height, variant);
+      const s = ARCADE_ART.screen;
+      assert.ok(s.x >= crop.x && s.y >= crop.y && s.x + s.width <= crop.x + crop.width && s.y + s.height <= crop.y + crop.height, variant);
+    }
+  });
+
+  it("place the art and the screen as percentages of the crop", () => {
+    const full = arcadeLayout("full");
+    assert.equal(full["--mc-arcade-ratio"], "1082 / 934");
+    assert.equal(full["--mc-arcade-art-w"], "100%");
+    assert.equal(full["--mc-arcade-art-x"], "0%");
+    assert.equal(full["--mc-arcade-screen-x"], "14.7874%"); // 160 / 1082
+    assert.equal(full["--mc-arcade-screen-h"], "54.3897%"); // 508 / 934
+
+    const compact = arcadeLayout("compact");
+    const crop = ARCADE_CROPS.compact;
+    assert.equal(compact["--mc-arcade-ratio"], `${crop.width} / ${crop.height}`);
+    // The art is wider than the crop and shifted up and left by the crop's offset.
+    assert.ok(Math.abs(percent(compact["--mc-arcade-art-w"]) - (100 * ARCADE_ART.width) / crop.width) < 1e-3);
+    assert.ok(Math.abs(percent(compact["--mc-arcade-art-y"]) + (100 * crop.y) / crop.height) < 1e-3);
+    // The screen lands at the same artwork pixels: crop offset + screen percentage of the crop.
+    const x = crop.x + (percent(compact["--mc-arcade-screen-x"]) * crop.width) / 100;
+    const y = crop.y + (percent(compact["--mc-arcade-screen-y"]) * crop.height) / 100;
+    assert.ok(Math.abs(x - ARCADE_ART.screen.x) < 0.01 && Math.abs(y - ARCADE_ART.screen.y) < 0.01);
+  });
+
+  it("put short names on the screen and longer ones beside it", () => {
+    assert.equal(screenNames("Falcon", "full"), "l");
+    assert.equal(screenNames("Comet & Juniper", "full"), "m");
+    assert.equal(screenNames("Comet & Juniper", "compact"), "m");
+    assert.equal(screenNames("Juniper & Falcon & Otter", "full"), "m"); // 24 characters
+    assert.equal(screenNames("Comet & Falcon & Juniper", "compact"), undefined);
+    assert.equal(screenNames("Maximilian Featherstonehaugh", "full"), undefined);
+  });
+
+  it("give each result its unit, and say when a Tradle wasn't solved", () => {
+    assert.equal(resultUnit({ score: 854 }), "points");
+    assert.equal(resultUnit({ score: 854 }, true), "pts");
+    assert.equal(resultUnit({ solved: true, attempts: 3 }), "guesses");
+    assert.equal(resultUnit({ solved: false }), "not solved");
   });
 });

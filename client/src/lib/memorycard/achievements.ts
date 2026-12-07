@@ -69,3 +69,12 @@ export function bestPlacing(result: RecordResult): string {
   if (result.winner) return "Won";
   return `${formatOrdinal(result.rank)} of ${formatInteger(result.participants)}`;
 }
+
+/**
+ * A result's unit, under the figure (D104): points (short "pts" on the small cards), or Tradle
+ * guesses; a Tradle result that wasn't solved ("X/6") says so instead.
+ */
+export function resultUnit(result: { score?: number; solved?: boolean }, short = false): string {
+  if (result.score !== undefined) return short ? "pts" : "points";
+  return result.solved === false ? "not solved" : "guesses";
+}
