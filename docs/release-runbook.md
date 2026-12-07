@@ -2,7 +2,7 @@
 
 The procedure for the first production release of the Memorycard work and for later releases like it. It is public: it contains no hostnames beyond the site's own, no Discord IDs, no player names and no secrets. Memorycard's private repository holds the bot's own production runbook (`docs/discord-operations.md` §9) and the owner keeps the consent register outside both repositories.
 
-Status (2026-12-06): Checkpoints A (local release candidate), B (real-data dress rehearsal, D97), C (production-host rehearsal on the Pi, D99) and D (the website and API release, D101) are complete. Production runs the release API with Memorycard's internal API enabled; the public frontend is unchanged until Checkpoint E, which waits for the owner's approval. Every production step needs the owner's explicit approval at the time.
+Status (2026-12-06): Checkpoints A (local release candidate), B (real-data dress rehearsal, D97), C (production-host rehearsal on the Pi, D99) D (the website and API release, D101) and E (the Memorycard launch and frontend release, D102) are complete. Memorycard is live: the bot runs on the Pi, `/memorycard` is public, reactions apply to new posts and the silent daily recap is scheduled for 08:00 New York. Every production step needs the owner's explicit approval at the time.
 
 Conventions used below, on the Pi in the website checkout (`/home/<user>/app`, Compose project `app`):
 
@@ -100,6 +100,8 @@ The bot's own commands are in Memorycard's private runbook. It starts only after
 - `~/memorycard` (700) holds `compose.yaml` from that commit, `reports/` (700) and `.env.prod` (600): `MEMORYCARD_ENV=prod`, `MEMORYCARD_MODE=dry-run`, `RECAPS_ENABLED=false`, an empty `DASHBOARD_URL`, `API_BASE_URL=http://site-api:8080`, and the ingestion token. The Discord token and the server and channel IDs are still the template's placeholders.
 - Memorycard's `status` authenticated against the production API from a one-off container on `app_default` (0 results, 0 failures).
 - The release frontend is built and dry-run against the Pi (`deploy-frontend.sh --dry-run` at `ad763cb`); it is applied in Checkpoint E, after the import and spot check, so the public dashboard is never empty.
+
+**Done at Checkpoint E (2026-12-06, D102):** in the order above, except that the owner chose not to wait for the pinned notice (no known opt-outs or name overrides). Legacy import verified with zero differences, frozen, and legacy access revoked and checked; the bot started with reactions off and caught up the scores backlog without reactions; all 7 players public; frontend released (`dist` backup kept); `reactions-since` set to the exact time of go-live, not a date; recaps enabled. Posts made after Add Reactions was granted but before `reactions-since` was set got no reaction. That is by design, so set it promptly once the permission is granted. Details in Memorycard's private runbook.
 
 On the Pi, owner commands run in a one-off container on the website's network (production publishes no API port): `docker compose run --rm memorycard <command>` with `MEMORYCARD_ENV_FILE=.env.prod`, `WEBSITE_NETWORK=app_default` and `MEMORYCARD_IMAGE=memorycard:<tag>`, always with `--no-build` for `up`.
 
