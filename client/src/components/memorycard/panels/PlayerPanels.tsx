@@ -1,4 +1,4 @@
-// A player's pages: per-game all-time cards, personal records and GitHub-style calendars.
+// A player's pages: personal bests, per-game all-time cards, records and GitHub-style calendars.
 import { useLayoutEffect, useRef, type CSSProperties, type JSX } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -15,11 +15,15 @@ import {
   plural,
 } from "../../../lib/memorycard/format";
 import { formatCalendarDate } from "../../../lib/dates";
-import { GAMES, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
+import { bestPlacing, personalBest, type ContextPart } from "../../../lib/memorycard/achievements";
+import { describeError } from "../../../lib/memorycard/errors";
+import { GAME_SLUGS, GAMES, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
 import { calendarMonths, calendarWeeks, performanceLevel, type CalendarCell } from "../../../lib/memorycard/transform";
 import type { GameSlug, History, Leaderboard, LeaderboardEntry, Player, Records } from "../../../lib/memorycard/types";
+import { FeatureCard } from "../ui/FeatureCard";
 import { FlameIcon, TrophyIcon } from "../ui/icons";
+import type { QueryState } from "../useGamesQuery";
 import { RankMark } from "./LeaderboardPanels";
 
 /** "+3.6 vs all-time": recent form against the player's all-time average, to one decimal. */
@@ -47,17 +51,19 @@ function CardStat({ label, value, note, title, icon }: {
 }
 
 /**
- * A player's all-time card for one game (D86, compacted in D87): the average and the rank side
- * by side; one row of best, wins and recent form (Tradle: fewest guesses, wins, solve rate);
- * participation against the ranking threshold in a shaded box; then streaks. Every figure is the
- * all-time leaderboard's, so the rank here is the one on the Leaderboards and Overview, under
- * the same eligibility rule; the tooltips state each figure's definition and denominator.
+ * A player's all-time card for one game (D86, compacted in D87; horizontal since D103): the
+ * average and the rank, then wins and recent form (Tradle: wins and solve rate), the streaks,
+ * and participation against the ranking threshold. Where the card is at least 42 rem wide
+ * (container query), the average and rank sit on the left and the rest in one compact band on
+ * the right; narrower (phones), the figures stack as before. The personal best is in the
+ * Personal bests cards above, so it isn't repeated here. Every figure is the all-time
+ * leaderboard's, so the rank here is the one on the Leaderboards and Overview, under the same
+ * eligibility rule; the tooltips state each figure's definition and denominator.
  */
 export function GameCard({ board, slug, game }: { board: Leaderboard; slug: string; game: GameSlug }): JSX.Element {
   const entry = board.players.find((p) => p.player.slug === slug);
   if (!entry) return <p className="m-0 text-sm">No public {GAMES[game].name} results yet.</p>;
   const tradle = game === "tradle";
-  const unit = tradle ? "guesses" : "points";
   const ranked = board.players.filter((p) => p.eligible).length;
   const share = board.available === 0 ? 0 : (entry.played * 100) / board.available;
   const threshold = board.available === 0 ? 0 : Math.min(100, (board.minPlayed * 100) / board.available);
@@ -72,7 +78,7 @@ export function GameCard({ board, slug, game }: { board: Leaderboard; slug: stri
         <dl className="mc-gcard__primary">
           <dt className="mc-gcard__label">{tradle ? "Average guesses" : "Average score"}</dt>
           <dd className="mc-gcard__lead">{formatDecimal(entry.average)}</dd>
-          <dd className="mc-gcard__note">{tradle ? `Fewer is better · ${TRADLE_X_SHORT}` : "Out of 1,000 points"}</dd>
+          <dd className="mc-gcard__note">{tradle ? <>Fewer is better · <span className="whitespace-nowrap">{TRADLE_X_SHORT}</span></> : "Out of 1,000 points"}</dd>
         </dl>
         <dl className="mc-gcard__rank" title={`All-time rank by average; ${criterion}`}>
           <dt className="mc-gcard__label">Rank</dt>
@@ -92,51 +98,112 @@ export function GameCard({ board, slug, game }: { board: Leaderboard; slug: stri
         </dl>
       </div>
 
-      <dl className="mc-gcard__row">
-        <CardStat label={tradle ? "Fewest guesses" : "Best"} value={entry.best ? formatInteger(entry.best.value) : DASH}
-          note={entry.best ? `${unit}${entry.best.count > 1 ? ` · ${entry.best.count} times` : ""}` : undefined} />
-        <CardStat label="Wins" value={formatInteger(entry.wins)}
-          note={entry.winPercent === undefined ? "No contested puzzles" : `${formatPercent(entry.winPercent)} win rate`}
-          title={entry.winPercent === undefined
-            ? "No puzzles played with at least one other player and a winner yet"
-            : `Win rate: ${formatInteger(entry.wins)} wins of ${plural(entry.competitivePlayed, "contested puzzle")} (played with at least one other player and a winner); a missed puzzle never counts`} />
-        {tradle ? (
-          <CardStat label="Solve rate" value={formatPercent(entry.attempts?.solveRate)}
-            note={entry.attempts ? `${formatInteger(entry.attempts.solved)} of ${formatInteger(entry.played)} solved` : undefined} />
-        ) : (
-          <CardStat label="Recent form" value={formatDecimal(entry.form.recent)}
-            note={`Last ${plural(entry.form.results, "result")}`}
-            title={`Average of the last ${plural(entry.form.results, "result")}: ${formDelta(entry.form)} (${formatDecimal(entry.form.overall)})`} />
-        )}
-      </dl>
+      <div className="mc-gcard__stats">
+        <dl className="mc-gcard__row">
+          <CardStat label="Wins" value={formatInteger(entry.wins)}
+            note={entry.winPercent === undefined ? "No contested puzzles" : `${formatPercent(entry.winPercent)} win rate`}
+            title={entry.winPercent === undefined
+              ? "No puzzles played with at least one other player and a winner yet"
+              : `Win rate: ${formatInteger(entry.wins)} wins of ${plural(entry.competitivePlayed, "contested puzzle")} (played with at least one other player and a winner); a missed puzzle never counts`} />
+          {tradle ? (
+            <CardStat label="Solve rate" value={formatPercent(entry.attempts?.solveRate)}
+              note={entry.attempts ? `${formatInteger(entry.attempts.solved)} of ${formatInteger(entry.played)} solved` : undefined} />
+          ) : (
+            <CardStat label="Recent form" value={formatDecimal(entry.form.recent)}
+              note={`Last ${plural(entry.form.results, "result")}`}
+              title={`Average of the last ${plural(entry.form.results, "result")}: ${formDelta(entry.form)} (${formatDecimal(entry.form.overall)})`} />
+          )}
+        </dl>
 
-      <div className="mc-gcard__part" title={`Puzzles played of those available all time; ${criterion}`}>
-        <div className="mc-gcard__part-head">
-          <span className="mc-gcard__label">Participation</span>
-          <span className="mc-gcard__part-figures">
-            {formatInteger(entry.played)} / {formatInteger(board.available)} · {formatPercent(share)}
-            <span className="mc-sr-only"> ({formatInteger(entry.played)} of {plural(board.available, "puzzle")} played)</span>
-          </span>
+        <div className="mc-gcard__part" title={`Puzzles played of those available all time; ${criterion}`}>
+          <div className="mc-gcard__part-head">
+            <span className="mc-gcard__label">Participation</span>
+            <span className="mc-gcard__part-figures">
+              {formatInteger(entry.played)} / {formatInteger(board.available)} · {formatPercent(share)}
+              <span className="mc-sr-only"> ({formatInteger(entry.played)} of {plural(board.available, "puzzle")} played)</span>
+            </span>
+          </div>
+          <div className="mc-gcard__bar" aria-hidden="true">
+            <span className="mc-gcard__fill" style={{ width: `${Math.min(100, share)}%` }} />
+            <span className="mc-gcard__mark" style={{ left: `${threshold}%` }} />
+          </div>
+          <p className="mc-gcard__note">{rule} minimum to qualify</p>
         </div>
-        <div className="mc-gcard__bar" aria-hidden="true">
-          <span className="mc-gcard__fill" style={{ width: `${Math.min(100, share)}%` }} />
-          <span className="mc-gcard__mark" style={{ left: `${threshold}%` }} />
-        </div>
-        <p className="mc-gcard__note">{rule} minimum to qualify</p>
+
+        <dl className={`mc-gcard__streaks${tradle ? " mc-gcard__streaks--3" : ""}`}>
+          <CardStat label="Current streak" value={current === undefined ? DASH : plural(current, "day")}
+            icon={current ? <FlameIcon className="mc-gcard__flame" /> : undefined}
+            title="Consecutive puzzles played, as of today; it continues while the last one played is today's or yesterday's" />
+          <CardStat label="Longest streak" value={plural(entry.streak.longest, "day")} title="Most consecutive puzzles played, all time" />
+          {tradle && (
+            <CardStat label="Solve streak" value={formatInteger(solveStreak?.current ?? 0)}
+              note={`Longest ${formatInteger(solveStreak?.longest ?? 0)}`}
+              title="Consecutive Tradle puzzles solved; a missed puzzle or a failure ends it" />
+          )}
+        </dl>
       </div>
-
-      <dl className={`mc-gcard__streaks${tradle ? " mc-gcard__streaks--3" : ""}`}>
-        <CardStat label="Current streak" value={current === undefined ? DASH : plural(current, "day")}
-          icon={current ? <FlameIcon className="mc-gcard__flame" /> : undefined}
-          title="Consecutive puzzles played, as of today; it continues while the last one played is today's or yesterday's" />
-        <CardStat label="Longest streak" value={plural(entry.streak.longest, "day")} title="Most consecutive puzzles played, all time" />
-        {tradle && (
-          <CardStat label="Solve streak" value={formatInteger(solveStreak?.current ?? 0)}
-            note={`Longest ${formatInteger(solveStreak?.longest ?? 0)}`}
-            title="Consecutive Tradle puzzles solved; a missed puzzle or a failure ends it" />
-        )}
-      </dl>
     </div>
+  );
+}
+
+// --- Personal bests (D103) ----------------------------------------------------------------
+
+/**
+ * One game's personal best, as a featured achievement card: MapTap's and GeoHistory's highest
+ * score, Tradle's fewest guesses of a solve. The figure and its date come from the player's
+ * all-time records (the most recent, when it was reached more than once), linked to that day's
+ * Overview; how often it was reached comes from the all-time leaderboard.
+ */
+function PersonalBestCard({ game, records, board, slug }: {
+  game: GameSlug;
+  records: QueryState<Records>;
+  board: QueryState<Leaderboard>;
+  slug: string;
+}): JSX.Element {
+  const tradle = game === "tradle";
+  const label = tradle ? "Fewest guesses" : "Highest score";
+  if (records.status === "error") {
+    return (
+      <FeatureCard game={game} muted label={label}>
+        <span className="mc-feat__error" role="alert">{describeError(records.error)}</span>
+        <button type="button" className="mc-button mc-slant" onClick={records.retry}>Retry</button>
+      </FeatureCard>
+    );
+  }
+  if (records.status !== "success") {
+    return <FeatureCard game={game} muted label={label} headline={<span className="mc-feat__pending">Loading…</span>} />;
+  }
+  const entry = board.status === "success" ? board.data.players.find((p) => p.player.slug === slug) : undefined;
+  const best = personalBest(records.data, entry);
+  if (!best) {
+    return <FeatureCard game={game} muted label={label} headline={<span className="mc-feat__none">{tradle ? "No solves yet" : "No results yet"}</span>} />;
+  }
+  const { result, times } = best;
+  const date = result.puzzleDate ? (
+    <Link className="mc-feat__part" to={routes.overview(result.puzzleDate)} title={`${formatMediumDate(result.puzzleDate)}: that day's results`}>
+      {formatMediumDate(result.puzzleDate)}
+    </Link>
+  ) : (
+    <span className="mc-feat__part">#{result.puzzleKey}</span>
+  );
+  const context: Array<ContextPart | JSX.Element> = times && times > 1
+    ? [{ text: `${formatInteger(times)} times`, strong: true }, <span key="latest" className="mc-feat__part">latest {date}</span>]
+    : [date, { text: bestPlacing(result), strong: result.winner }];
+  return <FeatureCard game={game} label={label} value={formatResult(result)} unit={tradle ? "guesses" : "pts"} context={context} />;
+}
+
+/** The three personal bests, side by side from 640 px and as compact rows on phones. */
+export function PersonalBests({ slug, records, boards }: {
+  slug: string;
+  records: Record<GameSlug, QueryState<Records>>;
+  boards: Record<GameSlug, QueryState<Leaderboard>>;
+}): JSX.Element {
+  return (
+    <ul className="mc-feats mc-feats--bests">
+      {GAME_SLUGS.map((g) => (
+        <PersonalBestCard key={g} game={g} records={records[g]} board={boards[g]} slug={slug} />
+      ))}
+    </ul>
   );
 }
 
@@ -234,8 +301,8 @@ function RecordGroup({ title, items, unit, game, margin, empty }: {
 }
 
 /**
- * Best results and biggest winning margins (Analysis, with players) or a player's personal bests
- * and biggest wins (Players), side by side when each has room and stacked otherwise.
+ * Best results and biggest winning margins (Analysis, with players) or a player's top results
+ * and biggest wins (Players; the single best is also in the profile's Personal bests, D103), side by side when each has room and stacked otherwise.
  */
 export function RecordsList({ records, game, showPlayer, limit }: {
   records: Records;
@@ -255,7 +322,7 @@ export function RecordsList({ records, game, showPlayer, limit }: {
   }));
   return (
     <div className={`mc-recs${showPlayer ? " mc-recs--players" : ""}`}>
-      <RecordGroup title={showPlayer ? "Best results" : "Personal bests"} items={best} unit={unit} game={game} margin={false}
+      <RecordGroup title={showPlayer ? "Best results" : "Top results"} items={best} unit={unit} game={game} margin={false}
         empty={game === "tradle" ? "No solves yet." : "No results yet."} />
       <RecordGroup title={showPlayer ? "Biggest winning margins" : "Biggest wins"} items={margins} unit={unit} game={game} margin
         empty="No outright wins yet." />

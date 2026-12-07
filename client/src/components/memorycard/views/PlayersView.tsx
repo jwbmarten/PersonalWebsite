@@ -1,9 +1,10 @@
 // Players (/memorycard/players and /memorycard/players/:slug?game=): public players only.
 //
 // The directory is a grid of player cards (a whole card links to the profile). A profile shows
-// the player's three all-time game cards (static summaries), then a "Game breakdown" bar, the
-// only control that picks the game for everything below it (the choice is ?game=), then that
-// game's history, records, calendars and round statistics. Panels name their period in a footer.
+// the player's personal bests (D103), the three all-time game cards (static summaries, stacked
+// full width), then a "Game breakdown" bar, the only control that picks the game for everything
+// below it (the choice is ?game=), then that game's history, records, calendars and round
+// statistics. Panels name their period in a footer.
 import type { JSX } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { formatInteger, formatMediumDate, formatRange } from "../../../lib/memorycard/format";
@@ -16,7 +17,7 @@ import type { Breakdown, History, Leaderboard, PlayerDirectory, PlayerGame, Reco
 import { parseGame } from "../../../lib/memorycard/urlState";
 import { useDashboard } from "../context";
 import { HistoryChart, TradleDistribution } from "../panels/Charts";
-import { GameCard, PlayerCalendar, RecordsList } from "../panels/PlayerPanels";
+import { GameCard, PersonalBests, PlayerCalendar, RecordsList } from "../panels/PlayerPanels";
 import { PlayerGeoRoundsTable, PlayerRoundsTable } from "../panels/RoundsTables";
 import { ChartIcon, GameIcon, StarIcon } from "../ui/icons";
 import { Panel } from "../ui/Panel";
@@ -103,7 +104,13 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
     tradle: useGamesQuery<Leaderboard>(paths.leaderboard("tradle", ALL_TIME)),
   };
   const history = useGamesQuery<History>(paths.history(game, slug, span));
-  const records = useGamesQuery<Records>(paths.records(game, ALL_TIME, slug));
+  // Every game's all-time records: the personal bests use all three, the Records panel the chosen game's.
+  const allRecords = {
+    maptap: useGamesQuery<Records>(paths.records("maptap", ALL_TIME, slug)),
+    geohistory: useGamesQuery<Records>(paths.records("geohistory", ALL_TIME, slug)),
+    tradle: useGamesQuery<Records>(paths.records("tradle", ALL_TIME, slug)),
+  };
+  const records = allRecords[game];
   const rounds = useGamesQuery<Breakdown>(game === "tradle" ? null : paths.rounds(game, ALL_TIME, slug));
 
   const known = directory?.players.find((p) => p.player.slug === slug);
@@ -144,11 +151,17 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
         </div>
       </div>
 
+      <section className="flex flex-col gap-3" aria-labelledby="mc-bests-title">
+        <h3 className="mc-subhead mc-display" id="mc-bests-title">Personal bests</h3>
+        <PersonalBests slug={slug} records={allRecords} boards={boards} />
+      </section>
+
       <section className="flex flex-col gap-3" aria-labelledby="mc-summary-title">
         <h3 className="mc-subhead mc-display" id="mc-summary-title">All-time summary</h3>
-        <div className="grid gap-[var(--mc-gap)] lg:grid-cols-3">
+        {/* One full-width card per game, one under another (D103), as the Overview's Daily results. */}
+        <div className="mc-summary">
           {GAME_SLUGS.map((g) => (
-            <Panel key={g} title={GAMES[g].name} icon={<GameIcon game={g} />} game={g} headingLevel={3}>
+            <Panel key={g} title={GAMES[g].name} icon={<GameIcon game={g} />} game={g} headingLevel={3} className="mc-panel--summary">
               <Query query={boards[g]} rows={4}>
                 {(b) => <GameCard board={b} slug={slug} game={g} />}
               </Query>

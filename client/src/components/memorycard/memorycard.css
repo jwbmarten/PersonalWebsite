@@ -3528,11 +3528,18 @@
     color: var(--ink-on-panel-muted);
   }
 
-  /* One row of three figures, and the streaks row: plain columns, no dividers. */
+  /* The figures under the average: a row of two (wins and recent form or solve rate),
+     participation, then the streaks; plain columns, no dividers. */
+  .mc-gcard__stats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+  }
   .mc-gcard__row,
   .mc-gcard__streaks {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 0.75rem;
   }
   .mc-gcard__streaks {
@@ -3595,6 +3602,58 @@
     margin-left: -1.5px;
     border-radius: 1px;
     background: var(--color-cream-100);
+  }
+
+  /* The profile's All-time summary (D103): one full-width card per game, one under another, as
+     the Overview's Daily results. A card at least 42rem wide (container query) is horizontal:
+     the average and rank on the left, behind a hairline, and the other figures in one band on
+     the right (wins, form or solve rate, streaks, then participation, which wraps to its own
+     line when the band is short of room). Narrower cards keep the stacked layout above. */
+  .mc-summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mc-gap);
+  }
+  .mc-panel--summary .mc-panel__content {
+    container-type: inline-size;
+  }
+  @container (min-width: 42rem) {
+    .mc-gcard {
+      display: grid;
+      grid-template-columns: minmax(18.5rem, 0.85fr) minmax(0, 2.65fr);
+      align-items: center;
+      gap: 0 1.75rem;
+    }
+    .mc-gcard__top {
+      align-self: stretch;
+      gap: 1.25rem;
+      padding: 0.15rem 1.75rem 0.15rem 0.25rem;
+      border-bottom: 0;
+      border-right: 1px solid var(--mc-gcard-rule);
+    }
+    .mc-gcard__stats {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 0.75rem 1.6rem;
+    }
+    .mc-gcard__row,
+    .mc-gcard__streaks,
+    .mc-gcard__streaks--3 {
+      flex: none;
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(5.5rem, auto);
+      column-gap: 1.3rem;
+    }
+    .mc-gcard__streaks {
+      order: 2;
+    }
+    .mc-gcard__part {
+      order: 3;
+      flex: 1 1 16rem;
+      min-width: 15rem;
+    }
   }
 
   /* Phones: the lead figure a step smaller. */
