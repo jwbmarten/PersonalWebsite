@@ -15,12 +15,13 @@ import {
   plural,
 } from "../../../lib/memorycard/format";
 import { formatCalendarDate } from "../../../lib/dates";
-import { bestPlacing, personalBest, type ContextPart } from "../../../lib/memorycard/achievements";
+import { bestPlacing, personalBest, resultUnit, type ContextPart } from "../../../lib/memorycard/achievements";
 import { describeError } from "../../../lib/memorycard/errors";
 import { GAME_SLUGS, GAMES, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
 import { calendarMonths, calendarWeeks, performanceLevel, type CalendarCell } from "../../../lib/memorycard/transform";
 import type { GameSlug, History, Leaderboard, LeaderboardEntry, Player, Records } from "../../../lib/memorycard/types";
+import { ArcadeNote, ArcadeResult } from "../ui/ArcadeCabinet";
 import { FeatureCard } from "../ui/FeatureCard";
 import { FlameIcon, TrophyIcon } from "../ui/icons";
 import type { QueryState } from "../useGamesQuery";
@@ -152,7 +153,8 @@ export function GameCard({ board, slug, game }: { board: Leaderboard; slug: stri
  * One game's personal best, as a featured achievement card: MapTap's and GeoHistory's highest
  * score, Tradle's fewest guesses of a solve. The figure and its date come from the player's
  * all-time records (the most recent, when it was reached more than once), linked to that day's
- * Overview; how often it was reached comes from the all-time leaderboard.
+ * Overview; how often it was reached comes from the all-time leaderboard. The figure is on the
+ * compact arcade cabinet's screen (D104); the name isn't, as the page is already the player's.
  */
 function PersonalBestCard({ game, records, board, slug }: {
   game: GameSlug;
@@ -171,12 +173,12 @@ function PersonalBestCard({ game, records, board, slug }: {
     );
   }
   if (records.status !== "success") {
-    return <FeatureCard game={game} muted label={label} headline={<span className="mc-feat__pending">Loading…</span>} />;
+    return <FeatureCard game={game} muted label={label} screen={<ArcadeNote>Loading…</ArcadeNote>} />;
   }
   const entry = board.status === "success" ? board.data.players.find((p) => p.player.slug === slug) : undefined;
   const best = personalBest(records.data, entry);
   if (!best) {
-    return <FeatureCard game={game} muted label={label} headline={<span className="mc-feat__none">{tradle ? "No solves yet" : "No results yet"}</span>} />;
+    return <FeatureCard game={game} muted label={label} screen={<ArcadeNote>{tradle ? "No solves yet" : "No results yet"}</ArcadeNote>} />;
   }
   const { result, times } = best;
   const date = result.puzzleDate ? (
@@ -189,7 +191,10 @@ function PersonalBestCard({ game, records, board, slug }: {
   const context: Array<ContextPart | JSX.Element> = times && times > 1
     ? [{ text: `${formatInteger(times)} times`, strong: true }, <span key="latest" className="mc-feat__part">latest {date}</span>]
     : [date, { text: bestPlacing(result), strong: result.winner }];
-  return <FeatureCard game={game} label={label} value={formatResult(result)} unit={tradle ? "guesses" : "pts"} context={context} />;
+  return (
+    <FeatureCard game={game} label={label} context={context}
+      screen={<ArcadeResult value={formatResult(result)} unit={resultUnit(result, true)} />} />
+  );
 }
 
 /** The three personal bests, side by side from 640 px and as compact rows on phones. */

@@ -87,19 +87,27 @@ export function SectionHead({ id, icon, title, controls }: {
 // --- Daily winners ----------------------------------------------------------------------------
 
 /**
- * One game's featured winner card (D103): the winner(s), linked to their profiles, the winning
- * result large with a small unit, and the margin or tie with the player count. Solo puzzles,
- * days without a winner and games nobody played say so.
+ * One game's featured winner card (D103): the winning result on the compact arcade cabinet's
+ * screen (D104), with the winner(s), linked to their profiles, above it when they fit and under
+ * the cabinet when they don't; then the margin or tie with the player count. Solo puzzles, days
+ * without a winner and games nobody played say so.
  */
 function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | undefined; summary: WinnerSummary | undefined }): JSX.Element {
-  const unit = game === "tradle" ? "guesses" : "pts";
-  if (!summary) return <FeatureCard game={game} muted headline={<span className="mc-feat__pending">Loading…</span>} />;
+  if (!summary) return <FeatureCard game={game} muted screen={<ArcadeNote>Loading…</ArcadeNote>} />;
   if (summary.kind === "winners" || summary.kind === "solo") {
     const players = summary.kind === "winners" ? summary.players : [summary.player];
+    const names = players.map((p) => p.name).join(" & ");
+    const onScreen = screenNames(names, "compact");
     return (
-      <FeatureCard game={game} value={formatResult(summary.result)} unit={unit} context={winnerContext(board, summary)}
-        headlineSize={headlineSize(players.map((p) => p.name).join(" & "))}
-        headline={players.map((player, i) => (
+      <FeatureCard game={game} context={winnerContext(board, summary)}
+        screen={
+          <>
+            {onScreen && <ArcadeNames game={game} players={players} size={onScreen} />}
+            <ArcadeResult value={formatResult(summary.result)} unit={resultUnit(summary.result, true)} />
+          </>
+        }
+        headlineSize={headlineSize(names)}
+        headline={onScreen ? undefined : players.map((player, i) => (
           <span key={player.slug} className="mc-feat__who">
             {i > 0 && <span className="mc-feat__amp"> &amp; </span>}
             <Link className="mc-feat__name" to={routes.player(player.slug, game)}>{player.name}</Link>
@@ -109,7 +117,7 @@ function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | u
   }
   return (
     <FeatureCard game={game} muted context={winnerContext(board, summary)}
-      headline={<span className="mc-feat__none">{summary.kind === "no-winner" ? summary.reason : "No results"}</span>} />
+      screen={<ArcadeNote>{summary.kind === "no-winner" ? summary.reason : "No results"}</ArcadeNote>} />
   );
 }
 

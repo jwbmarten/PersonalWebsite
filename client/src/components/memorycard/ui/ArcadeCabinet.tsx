@@ -2,7 +2,8 @@
 // on its screen. Three layers in one box with the crop's aspect ratio: a dark CRT glass behind
 // the transparent screen opening, the artwork (its own faint scanlines included), and the screen
 // content on top, so text stays crisp and links stay clickable. Full: the whole cabinet (the
-// Overview's Daily results). Compact: the screen in its frame (Daily winners, personal bests).
+// Overview's Daily results). Compact: the screen in its frame (Daily winners, personal bests),
+// with a mirrored copy of the art over the joystick's ball (ARCADE_MIRROR_PATCH).
 // The geometry is in lib/memorycard/arcade.ts and the sizes and type in memorycard.css
 // (.mc-arcade).
 import { Fragment, type CSSProperties, type JSX, type ReactNode } from "react";
@@ -10,7 +11,7 @@ import { Link } from "react-router-dom";
 import geohistoryArt from "../../../assets/memorycard/arcade/cabinet-geohistory.png";
 import maptapArt from "../../../assets/memorycard/arcade/cabinet-maptap.png";
 import tradleArt from "../../../assets/memorycard/arcade/cabinet-tradle.png";
-import { ARCADE_ART, arcadeLayout, type ArcadeVariant } from "../../../lib/memorycard/arcade";
+import { ARCADE_ART, ARCADE_MIRROR_PATCH, arcadeLayout, type ArcadeVariant } from "../../../lib/memorycard/arcade";
 import type { HeadlineSize } from "../../../lib/memorycard/achievements";
 import { routes } from "../../../lib/memorycard/routes";
 import type { GameSlug, Player } from "../../../lib/memorycard/types";
@@ -30,6 +31,10 @@ export function ArcadeCabinet({ game, variant = "full", className, children }: {
       <span className="mc-arcade__glass" aria-hidden="true" />
       <img className="mc-arcade__art" src={ART[game]} alt="" width={ARCADE_ART.width} height={ARCADE_ART.height}
         decoding="async" draggable={false} />
+      {ARCADE_MIRROR_PATCH[variant] && (
+        <img className="mc-arcade__art mc-arcade__patch" src={ART[game]} alt="" width={ARCADE_ART.width}
+          height={ARCADE_ART.height} decoding="async" draggable={false} />
+      )}
       <div className="mc-arcade__screen">{children}</div>
     </div>
   );

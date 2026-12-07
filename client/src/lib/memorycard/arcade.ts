@@ -33,6 +33,16 @@ export const ARCADE_CROPS: Record<ArcadeVariant, ArcadeRect> = {
 };
 
 /**
+ * Parts of a crop covered with the artwork's mirror image, where the cabinet is symmetrical:
+ * the compact crop's bottom edge runs through the joystick's ball, which overlaps the bezel
+ * under the screen, so the bezel and panel trim from the right-hand side cover it. The files
+ * are never changed.
+ */
+export const ARCADE_MIRROR_PATCH: Partial<Record<ArcadeVariant, ArcadeRect>> = {
+  compact: { x: 190, y: 726, width: 170, height: 68 },
+};
+
+/**
  * The longest names (joined with " & ", in characters) shown on each variant's screen; longer
  * ones (long names, three or more joint winners) are shown beside the cabinet instead, and the
  * screen keeps the result.
@@ -44,11 +54,13 @@ const pct = (n: number): string => `${Math.round(n * 1e6) / 1e4}%`;
 /**
  * The CSS custom properties that place the artwork and the screen inside a variant's crop:
  * the crop's aspect ratio, the image's width and offset, and the screen's box, as percentages
- * of the cropped frame.
+ * of the cropped frame; and, where there is one, the mirror patch's clip on the image.
  */
 export function arcadeLayout(variant: ArcadeVariant): Record<string, string> {
   const crop = ARCADE_CROPS[variant];
-  const screen = ARCADE_ART.screen;
+  const art = ARCADE_ART;
+  const screen = art.screen;
+  const patch = ARCADE_MIRROR_PATCH[variant];
   return {
     "--mc-arcade-ratio": `${crop.width} / ${crop.height}`,
     "--mc-arcade-art-w": pct(ARCADE_ART.width / crop.width),
@@ -58,6 +70,12 @@ export function arcadeLayout(variant: ArcadeVariant): Record<string, string> {
     "--mc-arcade-screen-y": pct((screen.y - crop.y) / crop.height),
     "--mc-arcade-screen-w": pct(screen.width / crop.width),
     "--mc-arcade-screen-h": pct(screen.height / crop.height),
+    ...(patch && {
+      // clip-path applies before the mirroring transform, so the inset names the other side.
+      "--mc-arcade-patch": `inset(${pct(patch.y / art.height)} ${pct(patch.x / art.width)} ${pct(
+        (art.height - patch.y - patch.height) / art.height,
+      )} ${pct((art.width - patch.x - patch.width) / art.width)})`,
+    }),
   };
 }
 

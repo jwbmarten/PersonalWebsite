@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { bestPlacing, headlineSize, personalBest, resultUnit, winnerContext } from "../src/lib/memorycard/achievements.ts";
-import { ARCADE_ART, ARCADE_CROPS, arcadeLayout, screenNames } from "../src/lib/memorycard/arcade.ts";
+import { ARCADE_ART, ARCADE_CROPS, ARCADE_MIRROR_PATCH, arcadeLayout, screenNames } from "../src/lib/memorycard/arcade.ts";
 import { describeEligibility, eligibilityCount, formatAttempts, formatOrdinal, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
 import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
 import { paths } from "../src/lib/memorycard/paths.ts";
@@ -713,6 +713,20 @@ describe("Memorycard arcade cabinets", () => {
     const x = crop.x + (percent(compact["--mc-arcade-screen-x"]) * crop.width) / 100;
     const y = crop.y + (percent(compact["--mc-arcade-screen-y"]) * crop.height) / 100;
     assert.ok(Math.abs(x - ARCADE_ART.screen.x) < 0.01 && Math.abs(y - ARCADE_ART.screen.y) < 0.01);
+  });
+
+  it("cover the compact crop's joystick with the mirrored art, below the screen", () => {
+    const patch = ARCADE_MIRROR_PATCH.compact!;
+    const crop = ARCADE_CROPS.compact;
+    const screen = ARCADE_ART.screen;
+    // Inside the crop's width, reaching its bottom edge, and outside the screen's middle.
+    assert.ok(patch.x >= crop.x && patch.x + patch.width <= crop.x + crop.width);
+    assert.ok(patch.y + patch.height >= crop.y + crop.height);
+    assert.ok(patch.y >= screen.y + screen.height - 8);
+    assert.equal(ARCADE_MIRROR_PATCH.full, undefined);
+    assert.equal(arcadeLayout("full")["--mc-arcade-patch"], undefined);
+    // Inset from the far side: the image is mirrored after it is clipped.
+    assert.equal(arcadeLayout("compact")["--mc-arcade-patch"], "inset(77.7302% 17.5601% 14.9893% 66.7283%)");
   });
 
   it("put short names on the screen and longer ones beside it", () => {

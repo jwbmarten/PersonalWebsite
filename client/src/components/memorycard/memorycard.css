@@ -75,6 +75,8 @@
     --mc-winners-after: 2.75rem; /* between the Daily winners and Daily results (D103) */
     /* Arcade cabinets (D104): the full cabinet's width on the Overview's game cards. */
     --mc-arcade-full-size: clamp(12rem, 10.5rem + 3vw, 14.5rem);
+    /* ... and the compact cabinet's on the Daily winners and personal bests (smaller on phones). */
+    --mc-arcade-compact-size: min(100%, 15rem);
     --mc-section-gap: 2.5rem; /* between the Overview's sections (D92) */
     --mc-game-gap: 1.75rem; /* between games in Daily results */
     --mc-pair-gap: 0.85rem; /* between a game's results and its breakdown */
@@ -676,10 +678,11 @@
 
   /* --- Featured achievement cards (D103): Daily winners and personal bests ---------------------
      Three equal columns from 640px; each card centred: a slanted chip in the game's banner
-     colour, the trophy and laurel emblem in the game's colour, the headline (names) or a label,
-     the figure large with a small unit, then a short context line. The panel surface, a bevel, a
-     4px top bar in the game's colour and the panels' hard offset shadow; a faint wash of the
-     game's colour at the top is the only gradient. Phones: one compact row per card. */
+     colour, the compact arcade cabinet with the result on its screen (D104; every cabinet right
+     under its chip, so they line up across the row), then a label or the names too long for the
+     screen, then a short context line. The panel surface, a bevel, a 4px top bar in the game's
+     colour and the panels' hard offset shadow; a faint wash of the game's colour at the top is
+     the only gradient. Phones: one compact row per card, with the trophy and laurel emblem. */
   .mc-feats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -708,8 +711,8 @@
   .mc-feat__card {
     --b: var(--mc-bevel);
     display: grid;
-    grid-template-areas: "game" "emblem" "main" "result" "context";
-    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-areas: "game" "cabinet" "main" "context";
+    grid-template-rows: auto auto auto 1fr;
     justify-items: center;
     height: 100%;
     padding: 0.85rem 1rem 0.95rem;
@@ -745,12 +748,17 @@
     width: 0.95rem;
     height: 0.95rem;
   }
+  /* The emblem leads the phones' rows only; from 640px the cabinet takes its place. */
   .mc-feat__emblem {
     grid-area: emblem;
-    width: 5.6rem;
+    display: none;
     height: auto;
-    margin: 0.4rem 0 0.15rem;
     color: var(--mc-feat-line);
+  }
+  .mc-feat__cabinet {
+    --mc-arcade-size: var(--mc-arcade-compact-size);
+    grid-area: cabinet;
+    margin-top: 0.65rem;
   }
   .mc-feat--muted .mc-feat__emblem {
     opacity: 0.32;
@@ -763,6 +771,7 @@
     gap: 0.15rem;
     min-width: 0;
     max-width: 100%;
+    margin-top: 0.5rem;
   }
   .mc-feat__label {
     font-family: var(--mc-font-ui);
@@ -772,27 +781,19 @@
     text-transform: uppercase;
     color: var(--ink-on-panel-muted);
   }
-  /* The winners' names: the card's lead. */
+  /* Winners' names too long for the screen (D104), under the cabinet. */
   .mc-feat__headline {
-    font-size: clamp(1.55rem, 0.95rem + 1.15vw, 2.3rem);
+    font-size: 1.15rem;
     font-weight: 800;
-    line-height: 1.08;
+    line-height: 1.15;
     letter-spacing: -0.01em;
     color: var(--color-cream-50);
     overflow-wrap: anywhere;
     text-wrap: balance;
   }
-  /* Longer headlines (long names, joint winners) step down, so a tie never towers over the
-     other cards and long names rarely need to break. */
-  .mc-feat__headline--m {
-    font-size: clamp(1.4rem, 0.95rem + 0.8vw, 1.9rem);
-  }
-  .mc-feat__headline--s {
-    font-size: clamp(1.2rem, 0.9rem + 0.5vw, 1.5rem);
-    line-height: 1.15;
-  }
+  /* The longest (several long names) step down, so a tie never towers over the other cards. */
   .mc-feat__headline--xs {
-    font-size: clamp(1.05rem, 0.85rem + 0.3vw, 1.22rem);
+    font-size: 1rem;
     line-height: 1.2;
   }
   .mc-feat__name {
@@ -809,45 +810,12 @@
     font-weight: 600;
     color: var(--ink-on-panel-muted);
   }
-  .mc-feat__none,
-  .mc-feat__pending {
-    display: block;
-    padding: 0.2rem 0;
-    font-size: 1.1rem;
-    font-weight: 600;
-    font-style: italic;
-    color: var(--ink-on-panel-muted);
-  }
   .mc-feat__error {
     display: block;
     margin-top: 0.3rem;
     font-size: 0.85rem;
     line-height: 1.35;
     color: var(--ink-on-panel);
-  }
-  .mc-feat__result {
-    grid-area: result;
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    gap: 0.4rem;
-    margin-top: 0.2rem !important;
-    line-height: 1;
-  }
-  .mc-feat__value {
-    font-size: clamp(2rem, 1.35rem + 1.2vw, 2.7rem);
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
-    color: var(--accent);
-  }
-  .mc-feat__unit {
-    font-family: var(--mc-font-ui);
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--ink-on-panel-muted);
   }
   .mc-feat__context {
     grid-area: context;
@@ -930,23 +898,11 @@
     .mc-feat__card {
       padding: 0.75rem 0.7rem 0.8rem;
     }
-    .mc-feat__emblem {
-      width: 4.6rem;
-    }
     .mc-feat__headline {
-      font-size: clamp(1.3rem, 0.7rem + 1.5vw, 1.7rem);
-    }
-    .mc-feat__headline--m {
-      font-size: clamp(1.15rem, 0.65rem + 1.1vw, 1.45rem);
-    }
-    .mc-feat__headline--s {
-      font-size: clamp(1rem, 0.65rem + 0.7vw, 1.2rem);
+      font-size: 1rem;
     }
     .mc-feat__headline--xs {
-      font-size: 0.98rem;
-    }
-    .mc-feat__value {
-      font-size: clamp(1.75rem, 1.1rem + 1.6vw, 2.2rem);
+      font-size: 0.92rem;
     }
   }
 
@@ -960,11 +916,14 @@
     .mc-feat__card {
       --b: var(--mc-bevel-sm);
       grid-template-columns: 3.1rem minmax(0, 1fr) auto;
-      grid-template-rows: auto auto auto;
+      /* The text block centred beside the cabinet, whatever it holds. */
+      grid-template-rows: 1fr auto auto auto 1fr;
       grid-template-areas:
-        "emblem game result"
-        "emblem main result"
-        "emblem context result";
+        "emblem . cabinet"
+        "emblem game cabinet"
+        "emblem main cabinet"
+        "emblem context cabinet"
+        "emblem . cabinet";
       justify-items: start;
       align-items: center;
       column-gap: 0.7rem;
@@ -985,8 +944,14 @@
       height: 0.75rem;
     }
     .mc-feat__emblem {
+      display: block;
       width: 3.3rem;
       margin: 0 0 0 -0.2rem;
+    }
+    .mc-feat__cabinet {
+      --mc-arcade-size: 8.75rem;
+      justify-self: end;
+      margin: 0;
     }
     .mc-feat__main {
       align-items: flex-start;
@@ -997,40 +962,34 @@
       font-size: 0.66rem;
     }
     .mc-feat__headline {
-      font-size: 1.28rem;
+      font-size: 0.98rem;
       text-wrap: wrap;
     }
-    .mc-feat__headline--m {
-      font-size: 1.15rem;
-    }
-    .mc-feat__headline--s {
-      font-size: 1.02rem;
-    }
     .mc-feat__headline--xs {
-      font-size: 0.95rem;
-    }
-    .mc-feat__none,
-    .mc-feat__pending {
-      padding: 0;
-      font-size: 1rem;
-    }
-    .mc-feat__result {
-      flex-direction: column;
-      align-items: flex-end;
-      justify-self: end;
-      gap: 0.15rem;
-      margin: 0 !important;
-    }
-    .mc-feat__value {
-      font-size: 1.7rem;
-    }
-    .mc-feat__unit {
-      font-size: 0.66rem;
+      font-size: 0.9rem;
     }
     .mc-feat__context {
       align-self: start;
       margin-top: 0.1rem !important;
       font-size: 0.74rem;
+    }
+  }
+  /* Narrow phones: the cabinet takes the emblem's place, so the text keeps its room. */
+  @media (max-width: 479px) {
+    .mc-feat__card {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        ". cabinet"
+        "game cabinet"
+        "main cabinet"
+        "context cabinet"
+        ". cabinet";
+    }
+    .mc-feat__emblem {
+      display: none;
+    }
+    .mc-feat__cabinet {
+      --mc-arcade-size: clamp(7rem, 34vw, 8.75rem);
     }
   }
   /* Below 1024px the date controls take their own row under the heading. */
@@ -1227,6 +1186,11 @@
     height: auto;
     pointer-events: none;
     user-select: none;
+  }
+  /* A mirrored copy of the art over part of a crop (the compact cabinet's joystick ball). */
+  .mc-arcade__patch {
+    transform: scaleX(-1);
+    clip-path: var(--mc-arcade-patch);
   }
   .mc-arcade__glass,
   .mc-arcade__screen {
