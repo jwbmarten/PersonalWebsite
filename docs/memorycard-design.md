@@ -561,16 +561,15 @@ The bot never gets Manage Messages (removing its own reactions doesn't need it),
   4. Otherwise it posts plain text with `allowed_mentions` set to none. Names are `<@user>` mentions, which render as the server nickname without a ping. Links are wrapped in `<…>` to suppress previews.
   5. It records `posted` with the Discord message ID.
 - **Offline at 08:00:** Memorycard posts late if it is back before 12:00, and records `missed` otherwise.
-- **Content of each game's section:**
-  - the game's emoji and name;
-  - the participant count;
-  - the average (MapTap and GeoHistory) or the solve rate (Tradle);
-  - competition ranks, with ties shown as 1, 1, 3;
-  - Tradle failures listed after the solvers as `X/6`;
-  - absent players are not listed;
-  - a link to `/memorycard` once the dashboard exists.
+- **Content (since D100, a winners announcement):**
+  - a "Yesterday's Winners" title and the date;
+  - for each game with results, its icon and name, then only its winner(s) and the winning result (`966 points`, `1 guess`). Ties list every winner and say *Tied winners*; a single participant is shown as *Only player*; a game nobody solved says *Nobody solved it*;
+  - a call to action and the dashboard link for that date (`/memorycard?date=…`, no preview);
+  - the marker line last;
+  - at most 2,000 characters (a long tie is cut to its first players with "& N more").
+  - Before D100 each game listed its full standings, the participant count and the average or solve rate.
 - **Snapshot:** recaps are never edited after late submissions. The dashboard is live. Editing recaps is **deferred**.
-- Recaps include **all** participants, regardless of public visibility.
+- Recaps draw on **all** participants, regardless of public visibility.
 
 ### 11.1 As built (Milestone 2, 2026-12-03)
 

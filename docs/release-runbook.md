@@ -134,5 +134,5 @@ Memorycard is a scoreboard for a small group of friends. Taking part is public b
 ## 12. Cloudflare
 
 - `/api/games*` is served with `Cache-Control: no-store`; `check-internal-block-live.sh` fails if Cloudflare reports `HIT`, `STALE`, `UPDATING` or `REVALIDATED` for it. Confirm no Cache Rule overrides origin headers for `/api/*` (Checkpoint C), so a withdrawn player cannot be served from a cache.
-- `cloudflared` is pinned to `2026.6.1` by tag and digest in `docker-compose.prod.yml`: the version and image the Pi ran at Checkpoint C (D99). It takes effect when `cloudflared` is recreated in Checkpoint D. Upgrading (2026.12.0 was current) is a separate one-line change, with the previous pin as its rollback.
+- `cloudflared` is pinned by tag and digest in `docker-compose.prod.yml`. Checkpoint C pinned the running `2026.6.1` (D99). Checkpoint D upgrades it to the rehearsed `2026.12.0` (D101), after checking provenance (Docker Hub digest, Cloudflare's GitHub release) and its scan. The previous pin, kept in the file's comment, is the rollback. A later upgrade is the same one-line change, checked the same way.
 - No Cache Rule overrides the origin for `/api/*`: at Checkpoint C every `/api/*` response, repeated, was `cf-cache-status: DYNAMIC`.
