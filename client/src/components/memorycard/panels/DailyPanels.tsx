@@ -12,7 +12,7 @@ import { headlineSize, resultUnit, winnerContext } from "../../../lib/memorycard
 import { screenNames } from "../../../lib/memorycard/arcade";
 import { boardsByGame, winnerSummary, type WinnerSummary } from "../../../lib/memorycard/transform";
 import type { Board, BoardEntry, Daily, GameSlug } from "../../../lib/memorycard/types";
-import { ArcadeCabinet, ArcadeLabel, ArcadeNames, ArcadeNote, ArcadeResult } from "../ui/ArcadeCabinet";
+import { ArcadeCabinet, ArcadeLabel, ArcadeNames, ArcadeNote, ArcadePodium, ArcadeResult } from "../ui/ArcadeCabinet";
 import { FeatureCard } from "../ui/FeatureCard";
 import { ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
 
@@ -94,19 +94,21 @@ export function SectionHead({ id, icon, title, controls }: {
  * played say so.
  */
 function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | undefined; summary: WinnerSummary | undefined }): JSX.Element {
-  if (!summary) return <FeatureCard game={game} wide="screen" muted screen={() => <ArcadeNote>Loading…</ArcadeNote>} />;
+  if (!summary) return <FeatureCard game={game} wide="screen" trophy muted screen={() => <ArcadeNote>Loading…</ArcadeNote>} />;
   if (summary.kind === "winners" || summary.kind === "solo") {
     const players = summary.kind === "winners" ? summary.players : [summary.player];
     const names = players.map((p) => p.name).join(" & ");
     const result = summary.result;
     return (
-      <FeatureCard game={game} wide="screen" context={winnerContext(board, summary)}
+      <FeatureCard game={game} wide="screen" trophy context={winnerContext(board, summary)}
         screen={(variant) => {
           const size = screenNames(names, variant);
+          const figure = <ArcadeResult value={formatResult(result)} unit={resultUnit(result, variant === "compact")} />;
+          // From 640 px a win puts the trophy beside the result, inside the screen (D106).
           return (
             <>
               {size && <ArcadeNames game={game} players={players} size={size} />}
-              <ArcadeResult value={formatResult(result)} unit={resultUnit(result, variant === "compact")} />
+              {variant === "screen" && summary.kind === "winners" ? <ArcadePodium>{figure}</ArcadePodium> : figure}
             </>
           );
         }}
@@ -120,7 +122,7 @@ function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | u
     );
   }
   return (
-    <FeatureCard game={game} wide="screen" muted context={winnerContext(board, summary)}
+    <FeatureCard game={game} wide="screen" trophy muted context={winnerContext(board, summary)}
       screen={() => <ArcadeNote>{summary.kind === "no-winner" ? summary.reason : "No results"}</ArcadeNote>} />
   );
 }

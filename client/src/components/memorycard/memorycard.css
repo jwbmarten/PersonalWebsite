@@ -777,6 +777,14 @@
   .mc-feat--muted .mc-feat__emblem {
     opacity: 0.32;
   }
+  /* The owner's trophy (D106; ui/PixelTrophy.tsx): 52 × 55 px pixel art, gold in every game,
+     with hard pixel edges at any size. */
+  .mc-pixel-trophy {
+    max-width: none;
+    height: auto;
+    image-rendering: pixelated;
+    user-select: none;
+  }
   .mc-feat__main {
     grid-area: main;
     display: flex;
@@ -982,6 +990,12 @@
       width: 3.3rem;
       margin-left: -0.2rem;
     }
+    /* The trophy at its own size, centred in the emblem's column. */
+    .mc-feat__emblem.mc-pixel-trophy {
+      width: 52px;
+      justify-self: center;
+      margin-left: 0;
+    }
     .mc-feat__display--wide,
     .mc-feat__wide-only {
       display: none;
@@ -1034,6 +1048,9 @@
     }
     .mc-feat__emblem {
       width: 2.6rem;
+    }
+    .mc-feat__emblem.mc-pixel-trophy {
+      width: 39px;
     }
   }
   /* Below 1024px the date controls take their own row under the heading. */
@@ -1376,6 +1393,50 @@
   }
   .mc-arcade--compact .mc-arcade__note {
     font-size: clamp(0.72rem, 22cqh, 0.9rem);
+  }
+  /* The Daily winners screen from 640px (D106, the owner's mockup): the names centred at the top
+     over a thin divider their own width, then the trophy on the left and the result on the right,
+     the unit centred under it, the two balanced in the lower part of the screen. The names step
+     down with their length (--mc-names-len) so the longest that fit stay on one line. */
+  .mc-arcade--screen .mc-arcade__names {
+    width: fit-content;
+    margin-top: 0 !important;
+    padding: 0 0.1em 0.5cqh;
+    border-bottom: 1px solid rgb(245 233 206 / 0.55);
+    font-size: clamp(0.8rem, min(22cqh, 235cqw / var(--mc-names-len, 6)), 2.1rem);
+    line-height: 0.92;
+  }
+  .mc-arcade--screen .mc-arcade__name {
+    text-decoration-color: transparent;
+  }
+  .mc-arcade--screen .mc-arcade__name:hover {
+    text-decoration-color: var(--accent);
+  }
+  .mc-arcade__podium {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    justify-items: center;
+    width: 88%;
+    margin: 9cqh 0 6cqh;
+  }
+  .mc-arcade__trophy {
+    width: auto;
+    height: max(55px, 49cqh);
+  }
+  .mc-arcade--screen .mc-arcade__result {
+    margin-top: 0 !important;
+  }
+  /* A solo result (no trophy) sits under the divider on its own. */
+  .mc-arcade--screen .mc-arcade__names + .mc-arcade__result {
+    margin-top: 7cqh !important;
+  }
+  .mc-arcade--screen .mc-arcade__value {
+    font-size: clamp(1.5rem, 40cqh, 3.6rem);
+  }
+  .mc-arcade--screen .mc-arcade__unit {
+    margin-top: 2.5cqh;
+    font-size: clamp(0.6rem, 10cqh, 0.88rem);
   }
   .mc-arcade__note {
     font-family: var(--mc-font-pixel);

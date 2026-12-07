@@ -8,6 +8,8 @@
 //   winners, the full cabinet for personal bests), then the label and the context. A titled card
 //   (personal bests, D105) names the game and the record on the cabinet's screen instead, so its
 //   chip and label show on phones only.
+// A trophy card (Daily winners, D106) leads its phone row with the owner's gold pixel-art trophy
+// in place of the laurel emblem; from 640 px the trophy is part of the screen's content.
 // Both displays are rendered and the stylesheet shows one; their images load lazily, so the
 // hidden one isn't fetched. Names that don't fit a display's screen go beside it.
 import { Fragment, type JSX, type ReactNode } from "react";
@@ -17,6 +19,7 @@ import { GAMES } from "../../../lib/memorycard/games";
 import type { GameSlug } from "../../../lib/memorycard/types";
 import { ArcadeCabinet } from "./ArcadeCabinet";
 import { GameIcon, LaurelTrophyIcon } from "./icons";
+import { PixelTrophy } from "./PixelTrophy";
 
 interface FeatureCardProps {
   game: GameSlug;
@@ -35,6 +38,8 @@ interface FeatureCardProps {
   /** The wide display's screen names the game and the record (D105): the chip and the label
    *  are for phones only. */
   titled?: boolean;
+  /** The pixel-art trophy (Daily winners, D106) instead of the laurel emblem on phones. */
+  trophy?: boolean;
   /** Nothing won or nothing yet: the emblem dims. */
   muted?: boolean;
   /** Anything else under the label (an error and a retry button). */
@@ -45,14 +50,14 @@ function isPart(part: ContextPart | ReactNode): part is ContextPart {
   return typeof part === "object" && part !== null && "text" in part && typeof (part as ContextPart).text === "string";
 }
 
-export function FeatureCard({ game, wide, screen, label, headline, headlineSize: size = "l", context = [], titled, muted, children }: FeatureCardProps): JSX.Element {
+export function FeatureCard({ game, wide, screen, label, headline, headlineSize: size = "l", context = [], titled, trophy, muted, children }: FeatureCardProps): JSX.Element {
   const sizeClass = size === "l" ? "" : ` mc-feat__headline--${size}`;
   const phoneHeadline = headline?.("compact");
   const wideHeadline = headline?.(wide);
   return (
     <li className={`mc-feat mc-feat--${game} mc-feat--${wide}${titled ? " mc-feat--titled" : ""}${muted ? " mc-feat--muted" : ""}`}>
       <div className="mc-feat__card mc-bevel">
-        <LaurelTrophyIcon className="mc-feat__emblem" />
+        {trophy ? <PixelTrophy className="mc-feat__emblem" /> : <LaurelTrophyIcon className="mc-feat__emblem" />}
         <span className="mc-feat__game mc-slant">
           <GameIcon game={game} className="mc-feat__game-icon" />
           {GAMES[game].name}

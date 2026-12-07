@@ -689,6 +689,8 @@ describe("Memorycard arcade cabinets", () => {
       assert.deepEqual(size(`cabinet-${game}-tall.png`), [ARCADE_ART.cabinetTall.width, ARCADE_ART.cabinetTall.height], game);
     }
     assert.deepEqual(size("screen.png"), [ARCADE_ART.screen.width, ARCADE_ART.screen.height]);
+    // The Daily winners' trophy (D106): ui/PixelTrophy.tsx gives it these dimensions.
+    assert.deepEqual(size("../trophy.png"), [52, 55]);
   });
 
   it("crop within their artwork and keep the whole screen in view", () => {

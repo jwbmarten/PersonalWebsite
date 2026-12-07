@@ -17,6 +17,7 @@ import { ARCADE_ART, ARCADE_VARIANTS, arcadeLayout, type ArcadeArtKind, type Arc
 import type { HeadlineSize } from "../../../lib/memorycard/achievements";
 import { routes } from "../../../lib/memorycard/routes";
 import type { GameSlug, Player } from "../../../lib/memorycard/types";
+import { PixelTrophy } from "./PixelTrophy";
 
 const CABINETS: Record<GameSlug, string> = { maptap: maptapArt, geohistory: geohistoryArt, tradle: tradleArt };
 const TALL_CABINETS: Record<GameSlug, string> = { maptap: maptapTallArt, geohistory: geohistoryTallArt, tradle: tradleTallArt };
@@ -78,6 +79,18 @@ export function ArcadeResult({ value, unit }: { value: ReactNode; unit?: ReactNo
       <strong className="mc-arcade__value">{value}</strong>
       {unit && <span className="mc-arcade__unit">{unit}</span>}
     </p>
+  );
+}
+
+/** The lower half of a Daily winners screen (D106, the owner's mockup): the gold trophy on the
+ *  left and the result (ArcadeResult) on the right, under the names and their divider. Only for
+ *  a win: solo, unsolved and empty results don't get a trophy. */
+export function ArcadePodium({ children }: { children: ReactNode }): JSX.Element {
+  return (
+    <div className="mc-arcade__podium">
+      <PixelTrophy className="mc-arcade__trophy" />
+      {children}
+    </div>
   );
 }
 
