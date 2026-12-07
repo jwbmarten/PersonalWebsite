@@ -42,6 +42,13 @@ services:
       - GAMES_LEADERBOARD_MIN_PERCENT=${GAMES_LEADERBOARD_MIN_PERCENT:-}
     depends_on:
       - postgres
+    # Memorycard reaches the API as http://site-api:8080. Tomcat refuses a Host header with an
+    # underscore ("site_api") with 400, so other containers need this hyphenated alias. Caddy can
+    # keep proxying to site_api:8080 because it forwards the visitor's Host header (D98).
+    networks:
+      default:
+        aliases:
+          - site-api
     restart: unless-stopped
     logging: *default-logging
 

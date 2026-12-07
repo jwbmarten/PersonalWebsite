@@ -66,7 +66,7 @@ Discord scores channel ─▶ Memorycard (Python, uv, discord.py) ──HTTP + b
   - A token filter guards `/internal/**`, using a constant-time compare. The endpoints are disabled when no token is configured.
   - Caddy additionally answers `/api/internal/*` with 404, because Caddy otherwise proxies every `/api/*` path publicly.
   - No spring-security.
-- **Networking:** Memorycard's own Compose file joins the website's default network as an external network (`app_default` on the Pi, `personalwebsite_default` locally) and calls `http://site_api:8080/internal/...`.
+- **Networking:** Memorycard's own Compose file joins the website's default network as an external network (`app_default` on the Pi, `personalwebsite_default` locally) and calls `http://site-api:8080/internal/...`, the API's hyphenated network alias (D98: Tomcat refuses `site_api` in a Host header).
 - **Data handling:**
   - Message bodies and unrelated conversation are never stored.
   - Public API responses never contain Discord IDs or source metadata.

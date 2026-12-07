@@ -275,7 +275,7 @@ An X/6 failure is a valid result and is confirmed.
 - Spring compares SHA-256 digests in constant time.
 - With no token configured, the endpoints answer 404. A bad or missing token gets 401 with no detail.
 - **Caddy** answers `handle /api/internal* { respond 404 }` before `handle_path /api/*`. Phase 4a verifies this through Caddy, including path variants.
-- The bot reaches the API over the Docker network only (`http://site_api:8080`).
+- The bot reaches the API over the Docker network only (`http://site-api:8080`, the API service's network alias; Tomcat answers 400 to the service name `site_api`, whose underscore is not valid in a Host header, D98).
 
 **Conventions:**
 - Instants are UTC `…Z` with milliseconds.
