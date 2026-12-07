@@ -156,6 +156,33 @@ export function OverviewView(): JSX.Element {
     </Panel>
   );
 
+  // Leaderboard and streaks: beside or under Recent performance from 768 px, before it on phones.
+  const side = (
+    <div key="side" className="mc-hstats__side">
+      <Panel title="Leaderboard" icon={<StarIcon />} period={presetLabel(period, today)} headingLevel={3}
+        className="mc-panel--history"
+        actions={
+          <>
+            <SegmentedControl label="Game" options={gameOptions(snapshotGame)} className="mc-seg--games" value={snapshotGame} onChange={setSnapshotGame} />
+            <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} className="mc-seg--period" />
+          </>
+        }>
+        <Query query={snapshot} rows={5} isEmpty={(b) => b.players.length === 0}
+          empty="No public results in this period.">
+          {(b) => <LeaderboardSnapshot board={b} game={snapshotGame} />}
+        </Query>
+      </Panel>
+      <Panel title="Streaks" icon={<FlameIcon />} period={`As of today · ${formatShortDate(today)}`} headingLevel={3}
+        className="mc-panel--history"
+        footer="Best is the longest ever."
+        actions={<SegmentedControl label="Game" options={gameOptions(streakGame)} className="mc-seg--games" value={streakGame} onChange={setStreakGame} />}>
+        <Query query={streaks} rows={5} isEmpty={(b) => b.players.length === 0} empty="No streaks yet.">
+          {(b) => <StreakList board={b} game={streakGame} />}
+        </Query>
+      </Panel>
+    </div>
+  );
+
   return (
     <div className="flex flex-col">
       {/* The compact winners strip leads at every width and carries the date controls (D96). */}
@@ -203,10 +230,13 @@ export function OverviewView(): JSX.Element {
 
       <section className="mc-section mc-section--history" aria-labelledby="mc-history-title">
         <SectionHead id="mc-history-title" icon={<ChartIcon className="mc-section__icon" />} title="Historical stats" />
-        {/* Recent performance leads (the wide card on the left from 1,280 px), with the leaderboard
-            and streaks stacked beside it (D93). */}
+        {/* Recent performance leads from 768 px (the wide card on the left from 1,280 px), with the
+            leaderboard and streaks beside or under it (D93); on phones it comes last, after them
+            (D105). The panels are reordered, not just restyled, so reading and focus order follow
+            what is shown. */}
         <div className="mc-hstats">
-          <Panel title="Recent Performance" icon={<ChartIcon />} period={windowPeriod} headingLevel={3}
+          {!wide && side}
+          <Panel key="performance" title="Recent Performance" icon={<ChartIcon />} period={windowPeriod} headingLevel={3}
             className="mc-panel--history mc-hstats__performance"
             actions={
               <>
@@ -218,29 +248,7 @@ export function OverviewView(): JSX.Element {
             footer="Group average per day">
             <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} days={windowDays} />
           </Panel>
-          <div className="mc-hstats__side">
-            <Panel title="Leaderboard" icon={<StarIcon />} period={presetLabel(period, today)} headingLevel={3}
-              className="mc-panel--history"
-              actions={
-                <>
-                  <SegmentedControl label="Game" options={gameOptions(snapshotGame)} className="mc-seg--games" value={snapshotGame} onChange={setSnapshotGame} />
-                  <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} className="mc-seg--period" />
-                </>
-              }>
-              <Query query={snapshot} rows={5} isEmpty={(b) => b.players.length === 0}
-                empty="No public results in this period.">
-                {(b) => <LeaderboardSnapshot board={b} game={snapshotGame} />}
-              </Query>
-            </Panel>
-            <Panel title="Streaks" icon={<FlameIcon />} period={`As of today · ${formatShortDate(today)}`} headingLevel={3}
-              className="mc-panel--history"
-              footer="Best is the longest ever."
-              actions={<SegmentedControl label="Game" options={gameOptions(streakGame)} className="mc-seg--games" value={streakGame} onChange={setStreakGame} />}>
-              <Query query={streaks} rows={5} isEmpty={(b) => b.players.length === 0} empty="No streaks yet.">
-                {(b) => <StreakList board={b} game={streakGame} />}
-              </Query>
-            </Panel>
-          </div>
+          {wide && side}
         </div>
       </section>
 

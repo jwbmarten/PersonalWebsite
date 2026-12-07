@@ -1,5 +1,5 @@
 // A player's pages: personal bests, per-game all-time cards, records and GitHub-style calendars.
-import { useLayoutEffect, useRef, type CSSProperties, type JSX } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type JSX, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   DASH,
@@ -16,12 +16,13 @@ import {
 } from "../../../lib/memorycard/format";
 import { formatCalendarDate } from "../../../lib/dates";
 import { bestPlacing, personalBest, resultUnit, type ContextPart } from "../../../lib/memorycard/achievements";
+import type { ArcadeVariant } from "../../../lib/memorycard/arcade";
 import { describeError } from "../../../lib/memorycard/errors";
 import { GAME_SLUGS, GAMES, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
 import { calendarMonths, calendarWeeks, performanceLevel, type CalendarCell } from "../../../lib/memorycard/transform";
 import type { GameSlug, History, Leaderboard, LeaderboardEntry, Player, Records } from "../../../lib/memorycard/types";
-import { ArcadeNote, ArcadeResult } from "../ui/ArcadeCabinet";
+import { ArcadeLabel, ArcadeNote, ArcadeResult, ArcadeTitle } from "../ui/ArcadeCabinet";
 import { FeatureCard } from "../ui/FeatureCard";
 import { FlameIcon, TrophyIcon } from "../ui/icons";
 import type { QueryState } from "../useGamesQuery";
@@ -155,7 +156,9 @@ export function GameCard({ board, slug, game }: { board: Leaderboard; slug: stri
  * all-time records (the most recent, when it was reached more than once), linked to that day's
  * Overview; how often it was reached comes from the all-time leaderboard. The figure is on an
  * arcade cabinet's screen (D104: the full cabinet from 640 px, the compact one on phones); the
- * name isn't, as the page is already the player's.
+ * name isn't, as the page is already the player's. From 640 px the screen reads like an arcade
+ * high-score table (D105): the game, "High score" ("Best solve" for Tradle, where fewer is
+ * better), the figure and its unit, with no chip above or label below.
  */
 function PersonalBestCard({ game, records, board, slug }: {
   game: GameSlug;
@@ -165,21 +168,33 @@ function PersonalBestCard({ game, records, board, slug }: {
 }): JSX.Element {
   const tradle = game === "tradle";
   const label = tradle ? "Fewest guesses" : "Highest score";
+  // The full cabinet's screen leads with the game and the record's name; the compact one shows
+  // only what follows (the chip and label beside it name them).
+  const screen = (variant: ArcadeVariant, body?: ReactNode): ReactNode => variant === "full" ? (
+    <>
+      <ArcadeTitle>{GAMES[game].name}</ArcadeTitle>
+      <ArcadeLabel>{tradle ? "Best solve" : "High score"}</ArcadeLabel>
+      {body}
+    </>
+  ) : body;
   if (records.status === "error") {
     return (
-      <FeatureCard game={game} wide="full" muted label={label}>
+      <FeatureCard game={game} wide="full" titled muted label={label} screen={(variant) => screen(variant)}>
         <span className="mc-feat__error" role="alert">{describeError(records.error)}</span>
         <button type="button" className="mc-button mc-slant" onClick={records.retry}>Retry</button>
       </FeatureCard>
     );
   }
   if (records.status !== "success") {
-    return <FeatureCard game={game} wide="full" muted label={label} screen={() => <ArcadeNote>Loading…</ArcadeNote>} />;
+    return <FeatureCard game={game} wide="full" titled muted label={label} screen={(variant) => screen(variant, <ArcadeNote>Loading…</ArcadeNote>)} />;
   }
   const entry = board.status === "success" ? board.data.players.find((p) => p.player.slug === slug) : undefined;
   const best = personalBest(records.data, entry);
   if (!best) {
-    return <FeatureCard game={game} wide="full" muted label={label} screen={() => <ArcadeNote>{tradle ? "No solves yet" : "No results yet"}</ArcadeNote>} />;
+    return (
+      <FeatureCard game={game} wide="full" titled muted label={label}
+        screen={(variant) => screen(variant, <ArcadeNote>{tradle ? "No solves yet" : "No results yet"}</ArcadeNote>)} />
+    );
   }
   const { result, times } = best;
   const date = result.puzzleDate ? (
@@ -193,8 +208,8 @@ function PersonalBestCard({ game, records, board, slug }: {
     ? [{ text: `${formatInteger(times)} times`, strong: true }, <span key="latest" className="mc-feat__part">latest {date}</span>]
     : [date, { text: bestPlacing(result), strong: result.winner }];
   return (
-    <FeatureCard game={game} wide="full" label={label} context={context}
-      screen={(variant) => <ArcadeResult value={formatResult(result)} unit={resultUnit(result, variant === "compact")} />} />
+    <FeatureCard game={game} wide="full" titled label={label} context={context}
+      screen={(variant) => screen(variant, <ArcadeResult value={formatResult(result)} unit={resultUnit(result, variant === "compact")} />)} />
   );
 }
 

@@ -5,7 +5,9 @@
 //   game's slanted chip, a label and the context, then the compact game-coloured cabinet from
 //   the card's top edge to its bottom edge;
 // - from 640 px: three centred columns: the chip, the wide display (the neutral screen for Daily
-//   winners, the full cabinet for personal bests), then the label and the context.
+//   winners, the full cabinet for personal bests), then the label and the context. A titled card
+//   (personal bests, D105) names the game and the record on the cabinet's screen instead, so its
+//   chip and label show on phones only.
 // Both displays are rendered and the stylesheet shows one; their images load lazily, so the
 // hidden one isn't fetched. Names that don't fit a display's screen go beside it.
 import { Fragment, type JSX, type ReactNode } from "react";
@@ -30,6 +32,9 @@ interface FeatureCardProps {
   headlineSize?: HeadlineSize;
   /** The context line: plain parts joined by middots, `strong` ones emphasised. */
   context?: Array<ContextPart | ReactNode>;
+  /** The wide display's screen names the game and the record (D105): the chip and the label
+   *  are for phones only. */
+  titled?: boolean;
   /** Nothing won or nothing yet: the emblem dims. */
   muted?: boolean;
   /** Anything else under the label (an error and a retry button). */
@@ -40,12 +45,12 @@ function isPart(part: ContextPart | ReactNode): part is ContextPart {
   return typeof part === "object" && part !== null && "text" in part && typeof (part as ContextPart).text === "string";
 }
 
-export function FeatureCard({ game, wide, screen, label, headline, headlineSize: size = "l", context = [], muted, children }: FeatureCardProps): JSX.Element {
+export function FeatureCard({ game, wide, screen, label, headline, headlineSize: size = "l", context = [], titled, muted, children }: FeatureCardProps): JSX.Element {
   const sizeClass = size === "l" ? "" : ` mc-feat__headline--${size}`;
   const phoneHeadline = headline?.("compact");
   const wideHeadline = headline?.(wide);
   return (
-    <li className={`mc-feat mc-feat--${game} mc-feat--${wide}${muted ? " mc-feat--muted" : ""}`}>
+    <li className={`mc-feat mc-feat--${game} mc-feat--${wide}${titled ? " mc-feat--titled" : ""}${muted ? " mc-feat--muted" : ""}`}>
       <div className="mc-feat__card mc-bevel">
         <LaurelTrophyIcon className="mc-feat__emblem" />
         <span className="mc-feat__game mc-slant">
@@ -60,7 +65,7 @@ export function FeatureCard({ game, wide, screen, label, headline, headlineSize:
         </ArcadeCabinet>
         {(label || phoneHeadline || wideHeadline || children) && (
           <div className="mc-feat__main">
-            {label && <p className="mc-feat__label">{label}</p>}
+            {label && <p className={`mc-feat__label${titled ? " mc-feat__phone-only" : ""}`}>{label}</p>}
             {phoneHeadline && <p className={`mc-feat__headline mc-feat__phone-only${sizeClass}`}>{phoneHeadline}</p>}
             {wideHeadline && <p className={`mc-feat__headline mc-feat__wide-only${sizeClass}`}>{wideHeadline}</p>}
             {children}

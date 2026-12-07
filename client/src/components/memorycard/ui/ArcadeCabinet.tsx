@@ -45,6 +45,12 @@ export function ArcadeCabinet({ game, variant = "full", className, loading, chil
   );
 }
 
+/** The game's name heading a high-score screen (personal bests from 640 px, D105), in the pixel
+ *  face and the game's colour; the label, the figure and its unit follow. */
+export function ArcadeTitle({ children }: { children: ReactNode }): JSX.Element {
+  return <p className="mc-arcade__title">{children}</p>;
+}
+
 /** A small line on the screen ("Daily winner", "Joint winners"), in the game's colour. */
 export function ArcadeLabel({ children }: { children: ReactNode }): JSX.Element {
   return <p className="mc-arcade__label">{children}</p>;

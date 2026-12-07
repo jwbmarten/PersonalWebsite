@@ -78,7 +78,7 @@
     /* ... and the featured cards' displays from 640 px: the neutral screen (Daily winners) and
        the full cabinet (personal bests); phones size the compact cabinet by the card's height. */
     --mc-arcade-screen-size: min(100%, 15rem);
-    --mc-arcade-pb-size: min(100%, 12.5rem);
+    --mc-arcade-pb-size: min(100%, 14.5rem);
     --mc-section-gap: 2.5rem; /* between the Overview's sections (D92) */
     --mc-game-gap: 1.75rem; /* between games in Daily results */
     --mc-pair-gap: 0.85rem; /* between a game's results and its breakdown */
@@ -909,6 +909,13 @@
     .mc-feat__main:not(:has(> :not(.mc-feat__phone-only))) {
       display: none;
     }
+    /* A titled card's screen names the game (D105): no chip above it, so the cabinet leads. */
+    .mc-feat--titled .mc-feat__game {
+      display: none;
+    }
+    .mc-feat--titled .mc-feat__display {
+      margin-top: 0.35rem;
+    }
   }
 
   /* Tablets: three narrower columns. */
@@ -1063,7 +1070,8 @@
 
   /* Historical stats (D93): Recent performance is the main card. From 1,280px it takes the left
      two-thirds, with the leaderboard and streaks stacked in the right third; on tablets it runs
-     full width with the two side by side beneath; on phones all three stack in that order.
+     full width with the two side by side beneath; on phones all three stack, the leaderboard and
+     streaks first and Recent performance last (D105; OverviewView renders them in that order).
      Panels keep their own heights (top-aligned), so a short list is never stretched into an
      empty box. (Not .mc-history: that is the Analysis view's game history table.) */
   .mc-hstats,
@@ -1261,6 +1269,32 @@
     line-height: 1.2;
     text-transform: uppercase;
     color: var(--mc-arcade-tint);
+  }
+  /* A high-score screen (personal bests from 640 px, D105): the game's name in the pixel face and
+     its colour, then the label in cream, the figure in gold and its unit, sized to share the
+     screen's height. */
+  .mc-arcade__title {
+    font-family: var(--mc-font-pixel);
+    font-size: clamp(0.95rem, 19cqh, 1.45rem);
+    line-height: 0.9;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mc-arcade-tint);
+  }
+  .mc-arcade__title ~ .mc-arcade__label {
+    margin-top: 3cqh !important;
+    font-size: clamp(0.6rem, 9.5cqh, 0.76rem);
+    color: rgb(245 233 206 / 0.86);
+  }
+  .mc-arcade__title ~ .mc-arcade__result {
+    margin-top: 5cqh !important;
+  }
+  .mc-arcade__title ~ .mc-arcade__result .mc-arcade__value {
+    font-size: clamp(1.55rem, 40cqh, 3.2rem);
+  }
+  .mc-arcade__title ~ .mc-arcade__note {
+    margin-top: 6cqh !important;
+    font-size: clamp(0.85rem, 15cqh, 1.2rem);
   }
   .mc-arcade__names {
     margin-top: 1cqh !important;
