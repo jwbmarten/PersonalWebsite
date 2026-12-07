@@ -686,6 +686,7 @@ describe("Memorycard arcade cabinets", () => {
   it("match the supplied artwork's size", () => {
     for (const game of GAME_SLUGS) {
       assert.deepEqual(size(`cabinet-${game}.png`), [ARCADE_ART.cabinet.width, ARCADE_ART.cabinet.height], game);
+      assert.deepEqual(size(`cabinet-${game}-tall.png`), [ARCADE_ART.cabinetTall.width, ARCADE_ART.cabinetTall.height], game);
     }
     assert.deepEqual(size("screen.png"), [ARCADE_ART.screen.width, ARCADE_ART.screen.height]);
   });
@@ -698,19 +699,21 @@ describe("Memorycard arcade cabinets", () => {
       const s = art.screen;
       assert.ok(s.x >= crop.x && s.y >= crop.y && s.x + s.width <= crop.x + crop.width && s.y + s.height <= crop.y + crop.height, variant);
     }
-    // The desktop Daily winners use the neutral screen; the rest are the game-coloured cabinet.
+    // The desktop Daily winners use the neutral screen; the rest are the game-coloured cabinet,
+    // the full one being the tall artwork shown whole, base included.
     assert.equal(ARCADE_VARIANTS.screen.art, "screen");
-    assert.equal(ARCADE_VARIANTS.full.art, "cabinet");
+    assert.equal(ARCADE_VARIANTS.full.art, "cabinetTall");
+    assert.deepEqual(ARCADE_VARIANTS.full.crop, { x: 0, y: 0, width: 1082, height: 1054 });
     assert.equal(ARCADE_VARIANTS.compact.art, "cabinet");
   });
 
   it("place the art and the screen as percentages of the crop", () => {
     const full = arcadeLayout("full");
-    assert.equal(full["--mc-arcade-ratio"], "1082 / 934");
+    assert.equal(full["--mc-arcade-ratio"], "1082 / 1054");
     assert.equal(full["--mc-arcade-art-w"], "100%");
     assert.equal(full["--mc-arcade-art-x"], "0%");
     assert.equal(full["--mc-arcade-screen-x"], "14.7874%"); // 160 / 1082
-    assert.equal(full["--mc-arcade-screen-h"], "54.3897%"); // 508 / 934
+    assert.equal(full["--mc-arcade-screen-h"], "48.1973%"); // 508 / 1054
 
     // The compact cabinet keeps the whole width and drops the base: the screen sits lower in
     // proportion, at the same artwork pixels.

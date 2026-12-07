@@ -74,7 +74,7 @@
     --mc-winners-space: 2.25rem; /* phones: about as before */
     --mc-winners-after: 2.75rem; /* between the Daily winners and Daily results (D103) */
     /* Arcade cabinets (D104): the full cabinet's width on the Overview's game cards. */
-    --mc-arcade-full-size: clamp(12rem, 10.5rem + 3vw, 14.5rem);
+    --mc-arcade-full-size: clamp(12.5rem, 11rem + 3vw, 15rem);
     /* ... and the featured cards' displays from 640 px: the neutral screen (Daily winners) and
        the full cabinet (personal bests); phones size the compact cabinet by the card's height. */
     --mc-arcade-screen-size: min(100%, 15rem);

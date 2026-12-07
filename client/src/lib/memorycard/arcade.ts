@@ -23,11 +23,13 @@ export interface ArcadeArt {
 
 /**
  * The supplied artwork. Cabinet: one transparent PNG per game in its colour, all with the same
- * geometry (marquee, screen, joystick and buttons). Screen: one neutral screen and bezel, the
- * same for every game.
+ * geometry (marquee, screen, joystick and buttons, ending under the control panel). Tall
+ * cabinet: the same cabinets with the lower base, drawn whole. Screen: one neutral screen and
+ * bezel, the same for every game.
  */
 export const ARCADE_ART = {
   cabinet: { width: 1082, height: 934, screen: { x: 160, y: 225, width: 762, height: 508 } },
+  cabinetTall: { width: 1082, height: 1054, screen: { x: 160, y: 225, width: 762, height: 508 } },
   screen: { width: 811, height: 559, screen: { x: 25, y: 31, width: 762, height: 508 } },
 } as const satisfies Record<string, ArcadeArt>;
 
@@ -35,13 +37,14 @@ export type ArcadeArtKind = keyof typeof ARCADE_ART;
 
 /**
  * The display variants: which artwork each shows and how much of it.
- * - full: the whole cabinet (the Overview's Daily results, desktop personal bests);
+ * - full: the whole tall cabinet, uncropped, base included (the Overview's Daily results,
+ *   desktop personal bests);
  * - compact: the cabinet down to its control panel, without the base below the buttons, sized
  *   to the height of a phone's featured card (Daily winners and personal bests on phones);
  * - screen: the neutral screen on its own (desktop Daily winners).
  */
 export const ARCADE_VARIANTS = {
-  full: { art: "cabinet", crop: { x: 0, y: 0, width: 1082, height: 934 } },
+  full: { art: "cabinetTall", crop: { x: 0, y: 0, width: 1082, height: 1054 } },
   compact: { art: "cabinet", crop: { x: 0, y: 0, width: 1082, height: 884 } },
   screen: { art: "screen", crop: { x: 0, y: 0, width: 811, height: 559 } },
 } as const satisfies Record<string, { art: ArcadeArtKind; crop: ArcadeRect }>;
