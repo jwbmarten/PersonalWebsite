@@ -4554,6 +4554,221 @@
     }
   }
 
+  /* --- The Medal Chest (D121) ---------------------------------------------------------------------
+     One panel between Personal bests and the All-time summary: the trophy, title and "n/8 earned"
+     in the header; winning streaks and multikills below. From 46 rem of content width (container
+     query) all eight medals share one row, streaks on the left (about 75%) and multikills on the
+     right behind a hairline; narrower, the multikills move under a hairline, with the streaks six
+     across from 30 rem and 3 × 2 below it, and the multikills always in columns as wide as the
+     streaks', centred. Each medal stacks its artwork (one square box for every medal, with an
+     optical scale for the heavier coins), a two-line name box (so the counts line up when a name
+     wraps) and the count. Earned: full colour, cream name, gold count; not earned: grey artwork
+     at 35% opacity (CSS only, the same files), muted name and grey zero. No frames or glows. */
+  .mc-panel--chest .mc-panel__content {
+    container: mc-chest / inline-size;
+    padding-top: 0.25rem;
+    padding-bottom: 0.65rem;
+  }
+  .mc-chest__earned {
+    font-size: 0.8rem;
+    color: var(--ink-on-panel-muted);
+    white-space: nowrap;
+  }
+  .mc-chest__earned strong {
+    font-weight: 700;
+    color: var(--ink-on-panel);
+  }
+  .mc-chest {
+    --mc-chest-gap: 0.35rem; /* between medal columns */
+    --mc-award-size: 3rem;
+    display: grid;
+    gap: 0.55rem;
+  }
+  .mc-chest__group + .mc-chest__group {
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--mc-hairline);
+  }
+  .mc-chest__label {
+    margin: 0 0 0.3rem;
+    font-family: var(--mc-font-ui);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--ink-on-panel-muted);
+  }
+  /* Each medal spans three rows of its list (artwork, name, count) through subgrids, so a row of
+     medals shares one name height: the counts line up when a name wraps, with no empty line when
+     none does. */
+  .mc-chest__medals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 var(--mc-chest-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mc-chest__medals > li,
+  .mc-award-slot,
+  .mc-award {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0.25rem;
+  }
+  /* Two columns as wide as the three streak columns above, centred. */
+  .mc-chest__group--multikills .mc-chest__medals {
+    grid-template-columns: repeat(var(--mc-chest-cols, 2), minmax(0, 1fr));
+    width: calc((200% - 2 * var(--mc-chest-gap)) / 3 + var(--mc-chest-gap));
+    margin-inline: auto;
+  }
+  /* The narrowest phones (320 px): a smaller name, so "Untouchable" fits its column. */
+  @container mc-chest (max-width: 18.5rem) {
+    .mc-chest {
+      --mc-chest-gap: 0.15rem;
+      --mc-award-size: 2.75rem;
+    }
+    .mc-award__name {
+      font-size: 0.72rem;
+    }
+  }
+  @container mc-chest (min-width: 30rem) {
+    .mc-chest__group--streaks .mc-chest__medals {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .mc-chest__group--multikills .mc-chest__medals {
+      width: calc((200% - 10 * var(--mc-chest-gap)) / 6 + var(--mc-chest-gap));
+    }
+    .mc-chest {
+      --mc-award-size: 3.1rem;
+    }
+  }
+  @container mc-chest (min-width: 46rem) {
+    .mc-chest {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+      gap: 0;
+    }
+    .mc-chest__group--streaks {
+      padding-right: 0.9rem;
+    }
+    .mc-chest__group + .mc-chest__group {
+      padding-top: 0;
+      padding-left: 0.9rem;
+      border-top: 0;
+      border-left: 1px solid var(--mc-hairline);
+    }
+    .mc-chest__group--multikills .mc-chest__medals {
+      width: auto;
+    }
+    /* Streaks and multikills are separate lists here: where a name could wrap, every name keeps
+       two lines, so the counts still line up across the divider. */
+    .mc-award__name {
+      min-height: calc(2 * 1.2em);
+    }
+    .mc-chest {
+      --mc-award-size: 3.25rem;
+    }
+  }
+  @container mc-chest (min-width: 64rem) {
+    .mc-award__name {
+      min-height: 0;
+      white-space: nowrap;
+    }
+  }
+
+  .mc-award {
+    justify-items: center;
+    width: 100%;
+    padding: 0.3rem 0.1rem 0.35rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mc-award__art {
+    display: grid;
+    place-items: center;
+    width: var(--mc-award-size);
+    height: var(--mc-award-size);
+  }
+  .mc-award__art img {
+    display: block;
+    width: calc(100% * var(--mc-award-scale, 1));
+    height: auto;
+    aspect-ratio: 1;
+    transition: transform 120ms ease-out;
+  }
+  /* Optical sizing: the full coins and the solid hexagon look larger than the open stars at the
+     same box size, so they are drawn a little smaller. */
+  [data-medal="double_kill"],
+  [data-medal="triple_kill"],
+  [data-medal="overkill"] {
+    --mc-award-scale: 0.84;
+  }
+  [data-medal="untouchable"] {
+    --mc-award-scale: 0.94;
+  }
+  .mc-award:hover .mc-award__art img,
+  .mc-award:focus-visible .mc-award__art img {
+    transform: scale(1.06);
+  }
+  .mc-award__name {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--ink-on-panel);
+    hyphens: manual; /* names break between words only */
+  }
+  .mc-award__count {
+    font-family: var(--mc-font-ui);
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--accent);
+  }
+  .mc-award--locked .mc-award__art img {
+    filter: grayscale(100%);
+    opacity: 0.35;
+  }
+  .mc-award--locked .mc-award__name {
+    color: var(--ink-on-panel-muted);
+  }
+  .mc-award--locked .mc-award__count {
+    color: color-mix(in srgb, var(--ink-on-panel-muted) 72%, var(--surface-panel));
+  }
+
+  /* The medal's tooltip, in the dashboard root (outside the panel's clip-path), fixed beside the
+     medal and kept on screen by MedalChest.tsx. The chart tooltips' dark ground, a quiet frame. */
+  .mc-award-tip {
+    position: fixed;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    max-width: min(16rem, calc(100vw - 16px));
+    padding: 0.45rem 0.65rem 0.5rem;
+    border: 1px solid var(--mc-nav-frame);
+    background: var(--color-charcoal-950);
+    box-shadow: 0 8px 18px rgb(0 0 0 / 0.5);
+    color: var(--color-cream-100);
+    font-family: var(--mc-font-data);
+    font-size: 0.8rem;
+    line-height: 1.35;
+    pointer-events: none;
+  }
+  .mc-award-tip[hidden] {
+    display: none;
+  }
+  .mc-award-tip__name {
+    font-weight: 700;
+    color: var(--color-sun-300);
+  }
+
   /* --- Density (D87) ----------------------------------------------------------------------------
      Desktop is set noticeably tighter than the full-size layout, as the owner preferred it at 80%
      browser zoom: a narrower content column, a smaller masthead and navigation, shorter panel

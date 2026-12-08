@@ -130,6 +130,7 @@ class MemorycardPreviewFixturesTest extends MemorycardDatabaseTest {
         Set<String> paths = new LinkedHashSet<>();
         paths.add("/games");
         paths.add("/games/players");
+        paths.add("/games/medals"); // every profile's Medal Chest (D121)
         List<String> presets = List.of(range(TODAY.minusDays(6), TODAY), range(TODAY.minusDays(29), TODAY), "");
         for (LocalDate day = STEPPER_START; !day.isAfter(TODAY); day = day.plusDays(1)) {
             // Overview: the day's boards (the scoreboard and both round heatmaps), its Tradle

@@ -15,6 +15,7 @@ function withPlayer(query: string, player: string | undefined): string {
 export const paths = {
   catalog: () => "/games",
   players: () => "/games/players",
+  medals: () => "/games/medals",
   daily: (date: string) => `/games/daily?date=${date}`,
   board: (game: GameSlug, key: string) => `/games/${game}/puzzles/${encodeURIComponent(key)}`,
   puzzles: (game: GameSlug, range: DateRange) => `/games/${game}/puzzles${rangeQuery(range)}`,

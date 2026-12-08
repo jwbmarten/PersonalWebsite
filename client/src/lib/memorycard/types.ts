@@ -289,6 +289,22 @@ export interface PlayerDirectory {
   players: Array<{ player: Player; games: PlayerGame[] }>;
 }
 
+/** A medal (D121): a winning streak of `threshold` days, or `threshold` games won on one day. */
+export interface MedalInfo {
+  key: string;
+  name: string;
+  kind: "streak" | "multikill";
+  threshold: number;
+  /** False for a multikill that needs more games than there are (Overkill until a fourth game). */
+  achievable: boolean;
+}
+
+/** `GET /games/medals`: every public player's lifetime medal counts, by medal key. */
+export interface MedalTable {
+  medals: MedalInfo[];
+  players: Array<{ player: Player; counts: Record<string, number> }>;
+}
+
 /** The API's error body: fixed text, never the input. */
 export interface ApiErrorBody {
   error: string;

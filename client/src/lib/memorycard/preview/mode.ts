@@ -4,7 +4,16 @@
 //
 // Erasable TypeScript only (Node runs the tests directly).
 
-export type PreviewMode = "off" | "on" | "empty" | "error" | "slow" | "partial";
+export type PreviewMode =
+  | "off"
+  | "on"
+  | "empty"
+  | "error"
+  | "slow"
+  | "partial"
+  | "medals-full"
+  | "medals-error"
+  | "medals-loading";
 
 export const PREVIEW_STORAGE_KEY = "memorycard.preview";
 
@@ -25,6 +34,9 @@ export function parsePreviewParam(value: string | null): PreviewMode | null {
     case "error":
     case "slow":
     case "partial":
+    case "medals-full":
+    case "medals-error":
+    case "medals-loading":
       return value;
     default:
       return null;
@@ -38,4 +50,9 @@ export const PREVIEW_DESCRIPTIONS: Record<PreviewMode, string> = {
   error: "Every request fails",
   slow: "Slow responses",
   partial: "Tradle unavailable",
+  // The Medal Chest's states (D121); the synthetic league itself has players with no medals
+  // (Pixel), only multikills (Comet, Maple) and a partial collection (Falcon).
+  "medals-full": "Every medal earned (synthetic counts)",
+  "medals-error": "Medals unavailable",
+  "medals-loading": "Medals still loading",
 };

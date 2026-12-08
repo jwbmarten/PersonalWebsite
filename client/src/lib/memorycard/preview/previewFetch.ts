@@ -5,6 +5,7 @@
 
 import fixturesUrl from "./fixtures.json?url";
 import { ApiError } from "../errors.ts";
+import type { MedalTable } from "../types.ts";
 import type { PreviewMode } from "./mode.ts";
 
 type Fixtures = Record<string, unknown> & { _meta: { today: string; marker: string } };
@@ -39,6 +40,11 @@ export async function previewFetch(path: string, mode: PreviewMode, signal?: Abo
   await wait(mode === "slow" ? 2500 : 120, signal);
   if (mode === "error") throw new ApiError(503, "database_unavailable");
   if (mode === "empty") return emptyResponse(path, data);
+  if (path === "/games/medals" && mode.startsWith("medals-")) {
+    if (mode === "medals-error") throw new ApiError(503, "database_unavailable");
+    if (mode === "medals-loading") await wait(10 * 60_000, signal); // until the page is left
+    return fullCollection(recorded(path, data) as MedalTable);
+  }
   if (mode === "partial") {
     if (path.startsWith("/games/tradle/")) throw new ApiError(503, "database_unavailable");
     if (path.startsWith("/games/daily")) {
@@ -58,6 +64,28 @@ function recordedRule(data: Fixtures): unknown {
   return (data["/games/maptap/leaderboard"] as { rule: unknown }).rule;
 }
 
+/** Synthetic lifetime counts with every achievable medal earned, rarer the longer the streak. */
+const FULL_COUNTS: Record<string, number> = {
+  killing_spree: 14,
+  killing_frenzy: 7,
+  running_riot: 4,
+  rampage: 2,
+  untouchable: 1,
+  invincible: 1,
+  double_kill: 27,
+  triple_kill: 18,
+};
+
+function fullCollection(table: MedalTable): MedalTable {
+  return {
+    ...table,
+    players: table.players.map((p) => ({
+      ...p,
+      counts: Object.fromEntries(Object.entries(p.counts).map(([key, n]) => [key, Math.max(n, FULL_COUNTS[key] ?? 0)])),
+    })),
+  };
+}
+
 /** What the API answers with no public results at all. */
 function emptyResponse(path: string, data: Fixtures): unknown {
   const [route, query = ""] = path.split("?");
@@ -71,6 +99,7 @@ function emptyResponse(path: string, data: Fixtures): unknown {
     return catalog;
   }
   if (route === "/games/players") return { players: [] };
+  if (route === "/games/medals") return { ...(data[route] as MedalTable), players: [] };
   if (route === "/games/daily") return { date: params.get("date"), boards: [] };
   switch (segments[2]) {
     case "puzzles":

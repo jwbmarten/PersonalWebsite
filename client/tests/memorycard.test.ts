@@ -7,6 +7,7 @@ import { ARCADE_ART, ARCADE_VARIANTS, arcadeLayout, screenNames, WIDE_SCREEN, WI
 import { describeEligibility, eligibilityCount, formatAttempts, formatOrdinal, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
 import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
 import { paths } from "../src/lib/memorycard/paths.ts";
+import { medalLabel, medalRequirement, playerChest } from "../src/lib/memorycard/medals.ts";
 import { parsePreviewParam } from "../src/lib/memorycard/preview/mode.ts";
 import { shouldPlaySplash, SPLASH_SESSION_KEY, SPLASH_TIMING } from "../src/lib/memorycard/splash.ts";
 import {
@@ -47,7 +48,7 @@ import {
   winnerSummary,
   boardsByGame,
 } from "../src/lib/memorycard/transform.ts";
-import type { Board, Breakdown, Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, PlayerDirectory, PuzzleList, Records } from "../src/lib/memorycard/types.ts";
+import type { Board, Breakdown, Catalog, Daily, HistoryPoint, Leaderboard, LeaderboardEntry, MedalTable, PlayerDirectory, PuzzleList, Records } from "../src/lib/memorycard/types.ts";
 import { gameSortParam, parseDate, parseGame, parseGameSort, parseRange, parseSort, periodLabel, withParams } from "../src/lib/memorycard/urlState.ts";
 
 // The synthetic preview fixtures, recorded from the real API (MemorycardPreviewFixturesTest).
@@ -196,6 +197,9 @@ describe("Memorycard URL state", () => {
   it("reads preview modes only from known values", () => {
     assert.equal(parsePreviewParam("1"), "on");
     assert.equal(parsePreviewParam("partial"), "partial");
+    assert.equal(parsePreviewParam("medals-full"), "medals-full");
+    assert.equal(parsePreviewParam("medals-error"), "medals-error");
+    assert.equal(parsePreviewParam("medals-loading"), "medals-loading");
     assert.equal(parsePreviewParam("0"), "off");
     assert.equal(parsePreviewParam("<script>"), null);
     assert.equal(parsePreviewParam(null), null);
@@ -551,6 +555,57 @@ describe("Memorycard transforms", () => {
   });
 });
 
+describe("Memorycard Medal Chest", () => {
+  const table = fixture<MedalTable>(paths.medals());
+  const chest = (slug: string) => playerChest(table, slug);
+  const counts = (slug: string) => [...chest(slug).streaks, ...chest(slug).multikills].map((m) => m.count);
+
+  it("shows the eight achievable medals in their fixed order, without Overkill", () => {
+    const falcon = chest("falcon");
+    assert.deepEqual(falcon.streaks.map((m) => m.name),
+      ["Killing Spree", "Killing Frenzy", "Running Riot", "Rampage", "Untouchable", "Invincible"]);
+    assert.deepEqual(falcon.multikills.map((m) => m.name), ["Double Kill", "Triple Kill"]);
+    assert.equal(falcon.total, 8);
+    assert.equal(table.medals.find((m) => m.key === "overkill")?.achievable, false);
+  });
+
+  it("counts distinct medals earned, not the sum of the counts", () => {
+    // The synthetic league: Falcon has a partial collection, Comet only multikills, Pixel none.
+    assert.deepEqual(counts("falcon"), [4, 0, 0, 0, 0, 0, 26, 3]);
+    assert.equal(chest("falcon").earned, 3);
+    assert.deepEqual(counts("comet"), [0, 0, 0, 0, 0, 0, 3, 0]);
+    assert.equal(chest("comet").earned, 1);
+    assert.deepEqual(counts("pixel"), [0, 0, 0, 0, 0, 0, 0, 0]);
+    assert.deepEqual([chest("pixel").earned, chest("pixel").total], [0, 8]);
+    assert.ok(chest("falcon").streaks[1].earned === false && chest("falcon").streaks[0].earned);
+  });
+
+  it("gives a player missing from a successful answer genuine zeros", () => {
+    const nobody = chest("not-a-player");
+    assert.equal(nobody.earned, 0);
+    assert.equal(nobody.total, 8);
+  });
+
+  it("follows the API's achievability, so a fourth game shows Overkill", () => {
+    const four = { ...table, medals: table.medals.map((m) => ({ ...m, achievable: true })) };
+    assert.deepEqual(playerChest(four, "falcon").multikills.map((m) => m.name), ["Double Kill", "Triple Kill", "Overkill"]);
+    assert.equal(playerChest(four, "falcon").total, 9);
+  });
+
+  it("words each requirement and accessible name", () => {
+    const medal = (key: string) => table.medals.find((m) => m.key === key)!;
+    assert.equal(medalRequirement(medal("running_riot"), table.medals),
+      "Earn at least one competitive win on 15 consecutive days.");
+    assert.equal(medalRequirement(medal("triple_kill"), table.medals), "Win three different games on the same day.");
+    assert.equal(medalRequirement(medal("double_kill"), table.medals), "Win two different games on the same day.");
+    assert.equal(medalRequirement(medal("overkill"), table.medals), "Win four or more different games on the same day.");
+    const falcon = chest("falcon");
+    assert.equal(medalLabel(falcon.multikills[0]), "Double Kill, earned 26 times");
+    assert.equal(medalLabel(falcon.streaks[1]), "Killing Frenzy, not earned yet");
+    assert.equal(medalLabel({ ...falcon.streaks[0], count: 1 }), "Killing Spree, earned once");
+  });
+});
+
 describe("Memorycard featured achievements", () => {
   const day = (date: string) => boardsByGame(fixture<Daily>(paths.daily(date)));
   const context = (board: Board | undefined) => winnerContext(board, winnerSummary(board)).map((p) => p.text).join(" · ");
@@ -634,7 +689,7 @@ describe("Memorycard featured achievements", () => {
 describe("Memorycard preview fixtures", () => {
   it("cover every request of normal navigation", () => {
     // Mirrors what the views request: keep in step with MemorycardPreviewFixturesTest.requests().
-    const expected = new Set<string>([paths.catalog(), paths.players()]);
+    const expected = new Set<string>([paths.catalog(), paths.players(), paths.medals()]);
     const catalog = fixture<Catalog>(paths.catalog());
     const first = "2026-09-13";
     for (let day = first; day <= TODAY; day = addDays(day, 1)) {

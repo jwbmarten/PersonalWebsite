@@ -1,7 +1,7 @@
 // Players (/memorycard/players and /memorycard/players/:slug?game=): public players only.
 //
 // The directory is a grid of player cards (a whole card links to the profile). A profile shows
-// the player's personal bests (D103), the three all-time game cards (static summaries, stacked
+// the player's personal bests (D103), the Medal Chest (D121), the three all-time game cards (static summaries, stacked
 // full width), then a "Game breakdown" bar, the only control that picks the game for everything
 // below it (the choice is ?game=), then that game's history, records, calendars and round
 // statistics. Panels name their period in a footer.
@@ -13,10 +13,11 @@ import { paths } from "../../../lib/memorycard/paths";
 import { ALL_TIME, PLAYER_WINDOW_DAYS, windowEnding } from "../../../lib/memorycard/ranges";
 import { routes } from "../../../lib/memorycard/routes";
 import { collectionStart } from "../../../lib/memorycard/transform";
-import type { Breakdown, History, Leaderboard, PlayerDirectory, PlayerGame, Records } from "../../../lib/memorycard/types";
+import type { Breakdown, History, Leaderboard, MedalTable, PlayerDirectory, PlayerGame, Records } from "../../../lib/memorycard/types";
 import { parseGame } from "../../../lib/memorycard/urlState";
 import { useDashboard } from "../context";
 import { HistoryChart, TradleDistribution } from "../panels/Charts";
+import { MedalChest } from "../panels/MedalChest";
 import { GameCard, PersonalBests, PlayerCalendar, RecordsList } from "../panels/PlayerPanels";
 import { PlayerGeoRoundsTable, PlayerRoundsTable } from "../panels/RoundsTables";
 import { ChartIcon, GameIcon, StarIcon } from "../ui/icons";
@@ -112,6 +113,8 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
   };
   const records = allRecords[game];
   const rounds = useGamesQuery<Breakdown>(game === "tradle" ? null : paths.rounds(game, ALL_TIME, slug));
+  // Every public player's lifetime medals in one answer (D121), shared while switching players.
+  const medals = useGamesQuery<MedalTable>(paths.medals());
 
   const known = directory?.players.find((p) => p.player.slug === slug);
   const name = known?.player.name ?? (history.status === "success" ? history.data.player.name : undefined);
@@ -155,6 +158,8 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
         <h3 className="mc-subhead" id="mc-bests-title">Personal bests</h3>
         <PersonalBests slug={slug} records={allRecords} boards={boards} />
       </section>
+
+      <MedalChest query={medals} slug={slug} />
 
       <section className="flex flex-col gap-3" aria-labelledby="mc-summary-title">
         <h3 className="mc-subhead" id="mc-summary-title">All-time summary</h3>
