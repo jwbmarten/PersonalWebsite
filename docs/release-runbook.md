@@ -172,3 +172,46 @@ The Medal Chest, server-computed medals (D121), the 2026-12-08 eligibility cutof
 - **Not verified live:** a reaction on a new post (none arrived during the release; the reactions setting is unchanged), the first recap with server-computed medals (2026-12-09 08:00 New York, for 2026-12-08), and a browser visit to the profiles (the owner's own visit: no automated browser runs against production, so analytics stay clean).
 - **Rollback, in reverse order:** the frontend alone: `tar -xzf ~/website-backups/dist-20261208T183943Z.tgz -C ~/app/client dist/index.html`. The bot: `MEMORYCARD_IMAGE=memorycard:medal-cutoff-9f37749e17d8 docker compose up -d --no-build` in `~/memorycard` with the usual exports (Memorycard runbook §9); never `memorycard:medals-65c42e96a8e0`, which counts medals from before 2026-12-08. The API only after the bot: `IMAGE_TAG=sha-ad763cb971f8-20261207T012207Z`, then `$C up -d --no-deps --no-build site_api`; the Medal Chest then shows its error state until the API returns. No database restore is needed for any of these (nothing was migrated or stored).
 - **Retention:** the release-time `env-*` and `dist-*` copies and the dump are removed by hand once the release is accepted, and no later than 2026-12-22 (section 11).
+
+## 14. Release record: D125–D126 (2026-12-08)
+
+Selectable leaderboard ranking, Win Rate by default or Average (D125), and its four presentation refinements (D126), approved by the owner and released API first, then the frontend, each verified before the next. This release closes the current Memorycard development cycle. No migration. Memorycard's bot (image and configuration), PostgreSQL, Caddy, the Compose files, the tunnel and `.env` (apart from `IMAGE_TAG`) were not changed or restarted.
+
+- **Before (desktop):** the API's full suite (489 tests, Testcontainers), the client's `npm ci`, tests (68), build, build guard and lint (the 14 baseline problems), and `smoke-local.sh`. Memorycard's `main` (`826fe00`, unchanged by this release): `pytest` 803 passed and 6 skipped (the contract copies match), and `ruff` clean. `memorycard-ranking-methods` pushed; `trunk` fast-forwarded from `3fec7e5` to `8229420` and pushed. `deploy-backend.sh --publish` built `ghcr.io/jwbmarten/site-api:sha-8229420565d4-20261208T195657Z` (linux/arm64, labelled `8229420565d4…`). `scan-images.sh`: 2 critical and 9 high, the same findings as section 13 and all already assessed in [`tech-debt.md`](tech-debt.md) (the Spring Framework 6.2.19 pair; the BusyBox and OpenSSL QUIC highs); none new. The D125 and D126 review screenshots and capture scripts are kept in `.baseline/review/d125-d126/` (gitignored).
+- **Backups (Pi, 20:04Z):** `backup-prod-db.sh --prod --verify` wrote `pw-pwPROD-20261208T200406Z.dump`, then restored it and matched its fingerprints with the live database. `.env` was copied to `env-20261208T200406Z` (identical, mode 600) and `client/dist` archived to `dist-20261208T200406Z.tgz`: 374 files, extracted and byte-identical to the live directory. All three are in `~/website-backups`.
+- **API (20:05Z):** the Pi's checkout fast-forwarded from `9af5225` to `8229420` (no Caddyfile, Compose, migration or backup-script changes). `IMAGE_TAG=sha-8229420565d4-20261208T195657Z` (was `sha-9af52256511a-20261208T183244Z`; still one line). `site_api` was pulled and recreated with `--no-deps --no-build` and was healthy after about 12 seconds. Checked:
+  - The running image's revision label equals the checkout; it is arm64, and its `RootFS.Layers` equal the desktop build's.
+  - Flyway is still 6 of 6 successful ("No migration necessary"), and the log has no errors. Its only warnings are the two invalid `limit` requests that `smoke-local.sh` sends on purpose.
+  - 43 public responses were captured on the Docker network (not through Caddy, so no analytics) before and after the swap:
+    - Every non-leaderboard endpoint is byte-identical: `/games`, players, medals, two days of daily results, and every game's records, puzzles and rounds.
+    - Without `ranking`, all nine leaderboards (three games, all time, 30 days, 7 days) equal `?ranking=average` and carry `"ranking":"average"`.
+    - Eight of the nine equal the old response apart from that field. The ninth, Tradle over 30 days, splits two players who both showed 4.9 guesses: exact averages of 4.900 and about 4.905 now place them 3rd and 4th, where they had shared 3rd. This is D125's approved exact comparison.
+    - Under `?ranking=win-rate` the order differs from Average where the figures disagree (MapTap all time, GeoHistory all time and 30 days, Tradle all time and 30 days).
+    - `ranking=bogus` and an empty `ranking` return 400 `invalid_parameter`.
+  - Through Cloudflare, all three forms are `no-store` and `cf-cache-status: DYNAMIC`, and the bad value returns the JSON 400.
+  - The internal block holds on the Pi (`http://127.0.0.1:8088`) and through Cloudflare. Internal requests without a token on the Docker network get 401, including the leaderboard with `ranking`.
+  - `/api/games/medals` is byte-identical to its pre-release response: no IDs, one Triple Kill on 2026-12-08 and nothing earlier.
+  - `SMOKE_BASE_URL=https://jakemarten.dev bash scripts/smoke-local.sh` passed.
+- **Frontend (20:07Z):** `deploy-frontend.sh --dry-run`, then `--apply`, from `8229420` with a clean tree. Checked:
+  - All 204 built files are byte-identical through Cloudflare, and the Pi's `index.html` equals the build.
+  - The live Memorycard chunk has the ranking selector, the `memorycard.ranking` preference and the "participation required to qualify" footer, and no longer has the all-time cards' "Out of 1,000 points" note. Its stylesheet has the trophy, Overview controls and active-metric rules.
+  - `smoke-local.sh` against production passed again.
+- **Not verified live:**
+  - The owner's browser visit, where no automated browser runs against production, so analytics stay clean. That visit should cover:
+    - A fresh browser opening on Win Rate.
+    - The Leaderboards, Overview and profile selectors sharing one choice.
+    - The Tradle standings with winners and trophies.
+    - The cards without the note.
+    - The checklist items for D125 and D126.
+  - The next recap (2026-12-09 08:00 New York). The bot is unchanged, and its internal leaderboard without `ranking` still ranks by average.
+  - The items left open in section 13: a reaction on a new post, and the first recap with server-computed medals.
+- **Rollback.** No database restore is needed for either step; nothing was migrated or stored.
+  - **Frontend alone:** `tar -xzf ~/website-backups/dist-20261208T200406Z.tgz -C ~/app/client dist/index.html`. The previous hashed assets are still on disk; the deploy never deletes. The old frontend sends no `ranking`, so the new API serves it the average ranking it always had.
+  - **API, after the frontend:** set `IMAGE_TAG=sha-9af52256511a-20261208T183244Z` (one line, edited in place), then `$C up -d --no-deps --no-build site_api`. Then check health, the revision label, `check-internal-block-live.sh` on the Pi and through Cloudflare, and the medals.
+  - **Bot:** unchanged; section 13's rollback targets still apply.
+- **Retention:** the section 13 and section 14 release-time `env-*` and `dist-*` copies and dumps are removed by hand once the release is accepted, no later than 2026-12-22 (section 11).
+- **Remaining maintenance (no feature work):**
+  - Retention cleanup, as above.
+  - Optionally deleting the merged remote branches `memorycard-frontend-refinement`, `memorycard-m4-release-prep` and `memorycard-ranking-methods` (all contained in `trunk`).
+  - The planned, separately approved move to a supported Spring Boot line for the Spring Framework 6.2 advisories, and base-image refreshes for the BusyBox and OpenSSL highs ([`tech-debt.md`](tech-debt.md)).
+  - Re-running the OSV query and `scan-images.sh` before any later release.
