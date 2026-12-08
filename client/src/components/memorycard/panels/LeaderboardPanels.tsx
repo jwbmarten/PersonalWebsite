@@ -256,40 +256,49 @@ export function LeaderboardTable({ board, game, sort, onSort, caption }: TablePr
 
 // --- Overview snapshot ----------------------------------------------------------------------
 
+/**
+ * The Overview's leaderboard (D110): a compact, data-first list, the top five by average with
+ * plain rank numbers (tied ranks share one), the first place in gold on a faint tint, the figure
+ * right-aligned under a heading that names it, and the qualification rule in small print.
+ */
 export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game: GameSlug }): JSX.Element {
   const { ranked } = splitLeaderboard(board);
-  const unit = game === "tradle" ? "guesses" : "avg";
   return (
-    <div className="flex flex-col gap-2">
-      <table className="mc-table mc-rows">
-        <caption className="mc-sr-only">Top {GAMES[game].name} players by average</caption>
-        <tbody>
-          {ranked.slice(0, 5).map((entry) => (
-            <tr key={entry.player.slug} className={entry.rank === 1 ? "mc-rows__first" : undefined}>
-              <td className="mc-rows__rank">
-                <RankMark rank={entry.rank} />
-                {entry.rank === 1 && <span className="mc-sr-only">, first place</span>}
-              </td>
-              <th scope="row" className="text-[1.02rem]">
-                <Link className="mc-link" to={routes.player(entry.player.slug, game)}>
-                  {entry.player.name}
-                </Link>
+    <div className="mc-board">
+      {ranked.length > 0 ? (
+        <table className="mc-table mc-rows">
+          <caption className="mc-sr-only">Top {GAMES[game].name} players by average</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="mc-rows__rank">
+                <span aria-hidden="true">#</span>
+                <span className="mc-sr-only">Rank</span>
               </th>
-              <td className="mc-num">
-                <strong className="mc-rows__figure">{formatDecimal(entry.average)}</strong>{" "}
-                <span className="inline-block w-12 text-left text-xs opacity-65">{unit}</span>
-              </td>
+              <th scope="col">Player</th>
+              <th scope="col" className="mc-num">{game === "tradle" ? "Avg. guesses" : "Avg. score"}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      {ranked.length === 0 && <p className="m-0 text-sm">Nobody ranked yet in this period.</p>}
-      <p className="m-0 text-xs opacity-70">
-        {describeEligibility(board.rule)}{" "}
-        <Link className="mc-link" to={routes.leaderboards(game)}>
-          Full leaderboard
-        </Link>
-      </p>
+          </thead>
+          <tbody>
+            {ranked.slice(0, 5).map((entry) => (
+              <tr key={entry.player.slug} className={entry.rank === 1 ? "mc-rows__first" : undefined}>
+                <td className="mc-rows__rank">
+                  {entry.rank}
+                  {entry.rank === 1 && <span className="mc-sr-only">, first place</span>}
+                </td>
+                <th scope="row">
+                  <Link className="mc-rows__link" to={routes.player(entry.player.slug, game)}>
+                    {entry.player.name}
+                  </Link>
+                </th>
+                <td className="mc-num mc-rows__figure">{formatDecimal(entry.average)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="mc-board__empty">Nobody ranked yet in this period.</p>
+      )}
+      <p className="mc-board__note">{describeEligibility(board.rule)}</p>
     </div>
   );
 }
@@ -298,37 +307,40 @@ export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game:
 
 export function StreakList({ board, game }: { board: Leaderboard; game: GameSlug }): JSX.Element {
   const entries = sortEntries(board.players, "streak", "desc").filter((e) => (e.streak.current ?? 0) > 0);
-  if (entries.length === 0) return <p className="m-0 text-sm">No current streaks. Play today or yesterday to start one.</p>;
+  if (entries.length === 0) return <p className="mc-board__empty">No current streaks. Play today or yesterday to start one.</p>;
   return (
-    <table className="mc-table mc-rows">
-      <caption className="mc-sr-only">Current {GAMES[game].name} streaks, as of today</caption>
-      <thead>
-        <tr>
-          <th scope="col">Player</th>
-          <th scope="col" className="mc-num">Current</th>
-          <th scope="col" className="mc-num" title="Longest ever">Best</th>
-          {game === "tradle" && <th scope="col" className="mc-num" title="Current solve streak">Solves</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {entries.slice(0, 6).map((entry) => (
-          <tr key={entry.player.slug}>
-            <th scope="row" className="text-[1.02rem]">
-              <Link className="mc-link" to={routes.player(entry.player.slug, game)}>
-                {entry.player.name}
-              </Link>
-            </th>
-            <td className="mc-num">
-              <span className="mc-rows__figure inline-flex items-center gap-1">
-                {(entry.streak.current ?? 0) >= 7 && <FlameIcon className="h-4 w-4 text-[var(--color-vermilion-400)]" />}
-                {formatInteger(entry.streak.current)} d
-              </span>
-            </td>
-            <td className="mc-num text-sm opacity-70">{formatInteger(entry.streak.longest)} d</td>
-            {game === "tradle" && <td className="mc-num">{formatInteger(entry.attempts?.solveStreak?.current)}</td>}
+    <div className="mc-board">
+      <table className="mc-table mc-rows">
+        <caption className="mc-sr-only">Current {GAMES[game].name} streaks, as of today</caption>
+        <thead>
+          <tr>
+            <th scope="col">Player</th>
+            <th scope="col" className="mc-num">Current</th>
+            <th scope="col" className="mc-num" title="Longest ever">Best</th>
+            {game === "tradle" && <th scope="col" className="mc-num" title="Current solve streak">Solves</th>}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {entries.slice(0, 6).map((entry) => (
+            <tr key={entry.player.slug}>
+              <th scope="row">
+                <Link className="mc-rows__link" to={routes.player(entry.player.slug, game)}>
+                  {entry.player.name}
+                </Link>
+              </th>
+              <td className="mc-num mc-rows__figure">
+                {(entry.streak.current ?? 0) >= 7 && <FlameIcon className="mc-rows__flame" />}
+                {formatInteger(entry.streak.current)}<span className="mc-rows__unit"> d</span>
+              </td>
+              <td className="mc-num mc-rows__quiet">
+                {formatInteger(entry.streak.longest)}<span className="mc-rows__unit"> d</span>
+              </td>
+              {game === "tradle" && <td className="mc-num mc-rows__quiet">{formatInteger(entry.attempts?.solveStreak?.current)}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mc-board__note">Best is the longest ever.</p>
+    </div>
   );
 }

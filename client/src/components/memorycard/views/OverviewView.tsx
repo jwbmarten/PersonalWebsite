@@ -49,18 +49,16 @@ import { useMediaQuery } from "../useMediaQuery";
 /** The panels' game selectors: the chosen game shows its icon and name, the others their icon
  * only (named by aria-label and a tooltip). The chosen button has a fixed minimum width, so the
  * control keeps its size whichever game is chosen. */
-function gameOptions(selected: GameSlug) {
-  return GAME_SLUGS.map((g) => ({
-    value: g,
-    title: GAMES[g].name,
-    label: (
-      <span className="mc-seg__game">
-        <GameIcon game={g} className="h-3.5 w-3.5" />
-        {g === selected && <span>{GAMES[g].name}</span>}
-      </span>
-    ),
-  }));
-}
+// The Leaderboard and Streaks game selectors (D110): every game named, with its icon.
+const BOARD_GAMES = GAME_SLUGS.map((g) => ({
+  value: g,
+  label: (
+    <span className="mc-seg__game">
+      <GameIcon game={g} className="mc-seg__icon" />
+      <span>{GAMES[g].name}</span>
+    </span>
+  ),
+}));
 type PerformanceChoice = GameSlug | "all";
 // "All games" shortens to "All" on narrow screens, so the four options fit at 320px.
 const PERFORMANCE_OPTIONS: Array<{ value: PerformanceChoice; label: ReactNode; title?: string }> = [
@@ -73,13 +71,6 @@ const PERIODS: Array<{ value: Exclude<RangeKind, "custom">; label: string }> = [
   { value: "30d", label: "30D" },
   { value: "all", label: "All" },
 ];
-
-/** The snapshot's period: presets end today, whatever date the Overview shows. */
-function presetLabel(period: Exclude<RangeKind, "custom">, today: string): string {
-  if (period === "all") return "All time";
-  const range = presetRange(period, today)!;
-  return `Past ${period === "7d" ? 7 : 30} days · ${formatRange(range.from, range.to)}`;
-}
 
 export function OverviewView(): JSX.Element {
   const { catalog, today } = useDashboard();
@@ -160,14 +151,17 @@ export function OverviewView(): JSX.Element {
   const guessesTitle = <h4 className="mc-chartpanel__title">Guesses</h4>;
 
   // Leaderboard and streaks: beside or under Recent performance from 768 px, before it on phones.
+  // Compact, data-first panels (D110): a full-width game selector and text timeframes in the
+  // header; no period footer (the timeframe says it) and no link to the full leaderboard (the
+  // navigation has it).
   const side = (
     <div key="side" className="mc-hstats__side">
-      <Panel title="Leaderboard" icon={<StarIcon />} period={presetLabel(period, today)} headingLevel={3}
-        className="mc-panel--history"
+      <Panel title="Leaderboard" icon={<StarIcon />} headingLevel={3}
+        className="mc-panel--history mc-panel--board"
         actions={
           <>
-            <SegmentedControl label="Game" options={gameOptions(snapshotGame)} className="mc-seg--games" value={snapshotGame} onChange={setSnapshotGame} />
-            <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} className="mc-seg--period" />
+            <SegmentedControl label="Game" options={BOARD_GAMES} className="mc-seg--board" value={snapshotGame} onChange={setSnapshotGame} />
+            <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} className="mc-seg--text" />
           </>
         }>
         <Query query={snapshot} rows={5} isEmpty={(b) => b.players.length === 0}
@@ -175,10 +169,9 @@ export function OverviewView(): JSX.Element {
           {(b) => <LeaderboardSnapshot board={b} game={snapshotGame} />}
         </Query>
       </Panel>
-      <Panel title="Streaks" icon={<FlameIcon />} period={`As of today · ${formatShortDate(today)}`} headingLevel={3}
-        className="mc-panel--history"
-        footer="Best is the longest ever."
-        actions={<SegmentedControl label="Game" options={gameOptions(streakGame)} className="mc-seg--games" value={streakGame} onChange={setStreakGame} />}>
+      <Panel title="Streaks" icon={<FlameIcon />} headingLevel={3}
+        className="mc-panel--history mc-panel--board"
+        actions={<SegmentedControl label="Game" options={BOARD_GAMES} className="mc-seg--board" value={streakGame} onChange={setStreakGame} />}>
         <Query query={streaks} rows={5} isEmpty={(b) => b.players.length === 0} empty="No streaks yet.">
           {(b) => <StreakList board={b} game={streakGame} />}
         </Query>
