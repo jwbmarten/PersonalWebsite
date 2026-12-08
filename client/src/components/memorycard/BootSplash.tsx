@@ -3,7 +3,7 @@ import logoIntro from "../../assets/memorycard/memorycard-logo-intro.webp";
 import { shouldPlaySplash, SPLASH_SESSION_KEY, SPLASH_TIMING } from "../../lib/memorycard/splash";
 
 // The boot splash (D90): on the first Memorycard page of a browser tab, the logo intro plays once,
-// centred on a full-screen overlay in the night page colour (whatever the dashboard's theme), holds
+// centred on a full-screen overlay in the page colour, holds
 // briefly on the finished logo, then the whole overlay fades out. The dashboard loads underneath
 // meanwhile; the masthead shows the static logo. A click, a tap or Escape ends it early. It is
 // skipped for reduced motion, a tab that has already seen it (a refresh, a return from another page)
@@ -11,7 +11,7 @@ import { shouldPlaySplash, SPLASH_SESSION_KEY, SPLASH_TIMING } from "../../lib/m
 // rest, so it can never keep anyone from the page.
 //
 // While it plays, <html> carries data-mc-splash (index.html sets it before the dashboard loads):
-// index.css then paints the page behind in the night colour and stops it scrolling, keeping the
+// index.css then paints the page behind in the page colour and stops it scrolling, keeping the
 // scrollbar's gutter so the dashboard underneath doesn't reflow when the splash ends.
 
 type Phase = "playing" | "leaving" | "off";
@@ -46,7 +46,7 @@ export function BootSplash(): JSX.Element | null {
     }
   }, [playing]);
 
-  // The page behind: night and still while playing; the dashboard's own theme once it fades.
+  // The page behind: still while playing; scrollable again once it fades.
   // Before the first paint, so arriving from another page of the site never shows a frame without
   // it. The overlay then reaches over the kept scrollbar gutter, so the logo is centred.
   useLayoutEffect(() => {
@@ -98,7 +98,6 @@ export function BootSplash(): JSX.Element | null {
     <div
       ref={overlay}
       className={`mc-splash${playing ? "" : " mc-splash--leaving"}`}
-      data-theme="night"
       aria-hidden="true"
       onClick={leave}
       style={{ "--mc-splash-fade": `${SPLASH_TIMING.fadeMs}ms` } as CSSProperties}

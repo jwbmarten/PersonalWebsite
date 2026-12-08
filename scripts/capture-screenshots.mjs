@@ -11,8 +11,8 @@
 // (gitignored). Intended for the local stack only: page loads POST /api/track rows.
 //
 // MEMORYCARD_PREVIEW=1 (with BASE_URL=http://localhost:5173, the Vite dev server) instead captures
-// the Memorycard views on the synthetic development preview, in both themes and at tablet width
-// too. A production build ignores ?preview, so this mode needs the dev server.
+// the Memorycard views on the synthetic development preview (one theme since D112), and at tablet
+// width too. A production build ignores ?preview, so this mode needs the dev server.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -21,16 +21,15 @@ import { join } from 'node:path';
 const BASE_URL = (process.env.BASE_URL ?? 'http://localhost:8088').replace(/\/$/, '');
 const OUT = process.argv[2] ?? '.baseline/screenshots';
 const PREVIEW = process.env.MEMORYCARD_PREVIEW === '1';
-// [name, path, theme?]; the Memorycard pages show their empty states while pwDEV has no game data.
+// [name, path]; the Memorycard pages show their empty states while pwDEV has no game data.
 const PAGES = PREVIEW ? [
   ['mc-overview', '/memorycard?preview=1'],
-  ['mc-overview-night', '/memorycard?preview=1', 'night'],
   ['mc-overview-tie', '/memorycard?preview=1&date=2026-11-20'],
   ['mc-leaderboards', '/memorycard/leaderboards?preview=1&game=maptap&range=30d'],
   ['mc-leaderboards-tradle', '/memorycard/leaderboards?preview=1&game=tradle&range=all'],
   ['mc-players', '/memorycard/players?preview=1'],
   ['mc-player', '/memorycard/players/falcon?preview=1&game=maptap'],
-  ['mc-player-night', '/memorycard/players/otter?preview=1&game=geohistory', 'night'],
+  ['mc-player-geohistory', '/memorycard/players/otter?preview=1&game=geohistory'],
   ['mc-analysis-maptap', '/memorycard/analysis?preview=1&game=maptap&range=30d'],
   ['mc-analysis-geohistory', '/memorycard/analysis?preview=1&game=geohistory&range=all'],
   ['mc-analysis-tradle', '/memorycard/analysis?preview=1&game=tradle&range=all'],
@@ -90,13 +89,13 @@ const send = (method, params = {}, sessionId) => new Promise((resolve, reject) =
   ws.send(JSON.stringify({ id, method, params, ...(sessionId && { sessionId }) }));
 });
 
-async function openPage(width, height, theme) {
+async function openPage(width, height) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const s = (m, p) => send(m, p, sessionId);
-  // Each target starts with fresh storage; set the Memorycard theme before any page script runs,
-  // and mark the tab as having seen the boot splash (D90), so captures show the dashboard.
-  await s('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('theme', ${JSON.stringify(theme ?? 'paper')}); sessionStorage.setItem('mc-splash-seen', '1'); } catch {}` });
+  // Each target starts with fresh storage: mark the tab as having seen the boot splash (D90) before
+  // any page script runs, so captures show the dashboard.
+  await s('Page.addScriptToEvaluateOnNewDocument', { source: `try { sessionStorage.setItem('mc-splash-seen', '1'); } catch {}` });
   const mobile = width < 768;
   await s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
   if (mobile) await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
@@ -149,9 +148,9 @@ async function shot(s, file, full, width, height) {
 let problems = 0;
 let knownWarnings = 0;
 for (const [w, h] of SIZES) {
-  for (const [name, path, theme] of PAGES) {
+  for (const [name, path] of PAGES) {
     if (ONLY && !ONLY.test(`${name}-${w}x${h}`)) continue;
-    const { s, sessionId, targetId } = await openPage(w, h, theme);
+    const { s, sessionId, targetId } = await openPage(w, h);
     const { errors, tracks } = collect(sessionId);
     await load(s, BASE_URL + path);
     await shot(s, join(OUT, `${name}-${w}x${h}.png`), false, w, h);

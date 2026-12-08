@@ -34,26 +34,21 @@ body,
   background-color: #0c1019;
 }
 
-/* Memorycard (D88): the page behind the dashboard in its theme's colour from the first frame;
-   the attribute exists only on /memorycard (index.html, then the dashboard itself). */
-html[data-mc-theme="paper"],
-html[data-mc-theme="paper"] body,
-html[data-mc-theme="paper"] #root {
-  background-color: #f5e9ce; /* --color-cream-100 */
-}
-html[data-mc-theme="night"],
-html[data-mc-theme="night"] body,
-html[data-mc-theme="night"] #root {
-  background-color: #10151f; /* night --surface-page */
+/* Memorycard (D88, D112): the page behind the dashboard in its colour from the first frame; the
+   attribute exists only on /memorycard (index.html, then the dashboard itself). */
+html[data-mc],
+html[data-mc] body,
+html[data-mc] #root {
+  background-color: #10151f; /* Memorycard's --surface-page */
 }
 
-/* Memorycard's boot splash (D90): while it plays, the page behind is the night colour whatever
-   the theme (so a paper visitor never sees cream before it) and doesn't scroll. index.html sets
-   the attribute before the dashboard loads; the splash removes it as it fades. */
+/* Memorycard's boot splash (D90): while it plays, the page behind is the dashboard's colour and
+   doesn't scroll. index.html sets the attribute before the dashboard loads; the splash removes it
+   as it fades. */
 html[data-mc-splash],
 html[data-mc-splash] body,
 html[data-mc-splash] #root {
-  background-color: #10151f; /* night --surface-page */
+  background-color: #10151f; /* Memorycard's --surface-page */
 }
 html[data-mc-splash] {
   overflow: hidden;

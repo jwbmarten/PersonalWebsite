@@ -1,7 +1,7 @@
 // /memorycard: the games dashboard (Milestone 3). Loaded lazily from App.tsx, with its own scoped
 // styles and fonts, so other pages are unchanged. Views: Overview (/memorycard?date=…, the recap
 // links' target), Leaderboards, Players and Analysis.
-import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
+import { useEffect, useMemo, useState, type JSX } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
 import NavBar from "../layout/NavBar";
 import "../memorycard/memorycard.css";
@@ -12,7 +12,7 @@ import { DashboardCtx } from "../memorycard/context";
 import { useLiveRefresh } from "../memorycard/useLiveRefresh";
 import { useReportingToday } from "../memorycard/useReportingToday";
 import { ErrorState, Loading } from "../memorycard/ui/StatusState";
-import { ChartIcon, DashboardIcon, MoonIcon, StarIcon, SunIcon, UserIcon } from "../memorycard/ui/icons";
+import { ChartIcon, DashboardIcon, StarIcon, UserIcon } from "../memorycard/ui/icons";
 import { OverviewView } from "../memorycard/views/OverviewView";
 import { LeaderboardsView } from "../memorycard/views/LeaderboardsView";
 import { PlayersView } from "../memorycard/views/PlayersView";
@@ -21,25 +21,11 @@ import { LogoBlock } from "../memorycard/ViewHeader";
 import { BootSplash } from "../memorycard/BootSplash";
 import { Panel } from "../memorycard/ui/Panel";
 
-type Theme = "paper" | "night";
-// A site-neutral key: if the paper/night themes become site-wide, the choice carries over.
-const THEME_KEY = "theme";
-
-/** First-time visitors get Night, whatever the device prefers (D88); a toggle choice is kept. */
-const DEFAULT_THEME: Theme = "night";
 /** Set on <html> while the dashboard is shown (and before it loads, by index.html), so the page
- * behind it is the theme's colour from the first frame. Cleared on leaving Memorycard. */
-const BOOT_ATTRIBUTE = "mcTheme";
-
-/** The visitor's own choice, made with the toggle on an earlier visit, if any. */
-function savedTheme(): Theme | null {
-  try {
-    const value = localStorage.getItem(THEME_KEY);
-    return value === "night" || value === "paper" ? value : null;
-  } catch {
-    return null;
-  }
-}
+ * behind it is the dashboard's colour from the first frame. Cleared on leaving Memorycard. */
+const BOOT_ATTRIBUTE = "mc";
+/** The retired Paper/Night choice (D112), left in storage by earlier visits; nothing reads it. */
+const RETIRED_THEME_KEY = "theme";
 
 const TABS = [
   { to: "/memorycard", label: "Overview", end: true, Icon: DashboardIcon },
@@ -50,9 +36,6 @@ const TABS = [
 
 export default function Memorycard(): JSX.Element {
   const [mode] = useState<PreviewMode>(() => previewMode());
-  // Read before the first render, so the first frame already has the right theme (no flash).
-  const [saved, setSaved] = useState<Theme | null>(savedTheme);
-  const theme = saved ?? DEFAULT_THEME;
   const [context, setContext] = useState<DashboardContext | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
@@ -63,11 +46,16 @@ export default function Memorycard(): JSX.Element {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset[BOOT_ATTRIBUTE] = theme;
+    root.dataset[BOOT_ATTRIBUTE] = "";
+    try {
+      localStorage.removeItem(RETIRED_THEME_KEY);
+    } catch {
+      // Storage disabled: there is nothing to clear.
+    }
     return () => {
       delete root.dataset[BOOT_ATTRIBUTE];
     };
-  }, [theme]);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -110,19 +98,8 @@ export default function Memorycard(): JSX.Element {
     return () => controller.abort();
   }, [live, catalogTick, today, loadedToday]);
 
-  // A toggle is a manual choice: saved, and kept over the device setting on later visits.
-  const toggleTheme = useCallback(() => {
-    const next = theme === "paper" ? "night" : "paper";
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch {
-      // Private mode or storage disabled: the choice lasts for this visit only.
-    }
-    setSaved(next);
-  }, [theme]);
-
   return (
-    <div className="mc-root" data-theme={theme}>
+    <div className="mc-root">
       {/* First, so it covers the page from the dashboard's first frame (D90). */}
       <BootSplash />
       {/* The site navigation sticks to the top on a solid band of the page colour, so it never
@@ -135,8 +112,7 @@ export default function Memorycard(): JSX.Element {
             no banner (leave it with ?preview=0); the forced test states keep theirs. Either way the
             preview exists only on the development server. */}
         {import.meta.env.DEV && mode !== "off" && mode !== "on" && <PreviewBanner mode={mode} />}
-        {/* The view navigation leads, under the site's own (D91); then the logo, with the page
-            settings flanking it on wide screens. */}
+        {/* The view navigation leads, under the site's own (D91); then the logo. */}
         <header className="mb-[var(--mc-masthead-mb)] flex flex-col items-center gap-[var(--mc-masthead-gap)]">
           <nav aria-label="Memorycard views" className="mc-nav">
             <div className="mc-nav__frame mc-bevel">
@@ -152,22 +128,7 @@ export default function Memorycard(): JSX.Element {
               </ul>
             </div>
           </nav>
-          <div className="relative flex w-full flex-col items-center gap-[var(--mc-gap-sm)]">
-            {/* The theme toggle, apart from the navigation: beside the logo on wide screens. */}
-            <div className="flex w-full items-center justify-end md:absolute md:inset-x-0 md:top-0">
-              <button
-                type="button"
-                className="mc-button mc-slant mc-button--quiet"
-                onClick={toggleTheme}
-                aria-pressed={theme === "night"}
-                aria-label={theme === "night" ? "Switch to the paper theme" : "Switch to the night theme"}
-              >
-                {theme === "night" ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-                {theme === "night" ? "Paper" : "Night"}
-              </button>
-            </div>
-            <LogoBlock />
-          </div>
+          <LogoBlock />
         </header>
 
         {dashboard ? (

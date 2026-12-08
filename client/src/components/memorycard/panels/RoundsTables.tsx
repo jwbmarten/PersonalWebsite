@@ -380,7 +380,7 @@ function wholePercent(cell: GeoTierRoundCell): string {
 /**
  * A cell's tint: from the theme's base towards the tier's heatmap colour (the Overview's
  * GeoHistory cells), stronger for a larger share. Every step stays between two colours that
- * already carry the cell text (charcoal in paper, cream in night), so it stays readable.
+ * already carry the cell text, so it stays readable.
  */
 function tierTint(tier: string, cell: GeoTierRoundCell): CSSProperties | undefined {
   if (!cell.count || cell.share === null) return undefined;

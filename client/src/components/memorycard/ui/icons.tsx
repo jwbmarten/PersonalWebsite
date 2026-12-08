@@ -212,22 +212,6 @@ export function SortIcon(props: IconProps & { dir?: "asc" | "desc" }): JSX.Eleme
   );
 }
 
-export function SunIcon(props: IconProps): JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm-1-6h2v4h-2V1Zm0 18h2v4h-2v-4ZM1 11h4v2H1v-2Zm18 0h4v2h-4v-2ZM4.2 2.8l2.9 2.9-1.4 1.4-2.9-2.9 1.4-1.4Zm12.7 12.7 2.9 2.9-1.4 1.4-2.9-2.9 1.4-1.4ZM2.8 19.8l2.9-2.9 1.4 1.4-2.9 2.9-1.4-1.4ZM15.5 7.1l2.9-2.9 1.4 1.4-2.9 2.9-1.4-1.4Z" />
-    </Svg>
-  );
-}
-
-export function MoonIcon(props: IconProps): JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="M14.5 2A9.5 9.5 0 1 0 22 16.6 8 8 0 0 1 14.5 2Z" />
-    </Svg>
-  );
-}
-
 export function GameIcon({ game, ...props }: IconProps & { game: GameSlug | string }): JSX.Element {
   switch (game) {
     case "maptap":

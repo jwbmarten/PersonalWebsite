@@ -4,7 +4,7 @@ import type { GameSlug } from "../../../lib/memorycard/types";
 interface PanelProps {
   title: ReactNode;
   icon?: ReactNode;
-  /** Dark analytics panel (charcoal) or light table panel (paper). */
+  /** Dark analytics panel or table panel; the same body since D112 (removed in the next pass). */
   tone?: "dark" | "light";
   /** A game's own panel: its title banner takes the game's colour (D78). */
   game?: GameSlug;

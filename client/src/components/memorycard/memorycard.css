@@ -1,6 +1,6 @@
 /*
  * Memorycard dashboard styles. Everything is scoped under .mc-root, so other pages are unchanged.
- * Colours come from the semantic tokens in src/styles/theme.css (paper and night themes);
+ * Colours come from the semantic tokens in src/styles/theme.css (one dark theme, D112);
  * Memorycard-only tokens (game accents, the heatmap ramp, bevels, type roles) are defined here.
  * Loaded only with the lazy /memorycard route.
  */
@@ -101,13 +101,14 @@
     --mc-tradle-ink: var(--color-cream-100);
     --mc-tradle-line: var(--color-vermilion-400);
 
-    /* Heatmap ramp for round scores out of 100 (charcoal text on every step) */
-    --mc-heat-0: #ee8a72;
-    --mc-heat-1: #f4ae84;
-    --mc-heat-2: #f7d47f;
-    --mc-heat-3: #dfe492;
-    --mc-heat-4: #a9d79c;
-    --mc-heat-5: #6fbf8c;
+    /* Heatmap ramp for round scores out of 100: charcoal figures (5.2:1 or more on every
+       step), adjacent steps kept apart. */
+    --mc-heat-0: #ef7a5f;
+    --mc-heat-1: #f39d66;
+    --mc-heat-2: #f3c759;
+    --mc-heat-3: #d2dc6b;
+    --mc-heat-4: #8fcf86;
+    --mc-heat-5: #4fb37e;
 
     /* GeoHistory tiers and Tradle outcomes */
     --mc-tier-perfect: var(--color-leaf-700);
@@ -130,66 +131,66 @@
     --mc-geo-cell-great: var(--mc-heat-4);
     --mc-geo-cell-ballpark: var(--mc-heat-2);
     --mc-geo-cell-off: var(--mc-heat-0);
-    --mc-geo-cell-zero: #c4baa8;
-    --mc-geo-cell-unknown: #e3dccb;
-    /* What a profile's GeoHistory round shares are tinted from (towards the cell colours). */
-    --mc-geo-mix: var(--color-cream-50);
+    --mc-geo-cell-zero: #8a97a1;
+    --mc-geo-cell-unknown: #b3bec5;
+    /* What a profile's GeoHistory round shares are tinted from (towards the cell colours): a
+       light cool grey, so their charcoal figures stay readable at every share. */
+    --mc-geo-mix: #cfd8de;
     --mc-solved: var(--color-leaf-400);
     --mc-failed: var(--color-vermilion-500);
 
-    /* Text and icon accents on the page surface, per theme (contrast checked against both) */
-    --mc-loss: var(--color-wine-600);
-    --mc-gain: #2a7354;
-    --mc-trophy: var(--color-wine-600);
+    /* Text and icon accents on the page surface */
+    --mc-loss: var(--color-vermilion-400);
+    --mc-gain: var(--color-leaf-300);
+    --mc-trophy: var(--color-sun-300);
 
-    /* The results cards' group figures: a slightly darker cream than the rows above them */
-    --mc-group-bg: #e6d5ab;
+    /* The results cards' group figures: on the showcase's darker ground */
+    --mc-group-bg: var(--surface-panel-raised);
     /* Inset modules on the Daily results cards (D107: the group statistics, Tradle's guesses):
-       a surface a step off the card's, a thin outline, and their own ink. Paper: cream on cream
-       with a tan outline; night (below): slate blue with a lighter slate outline. */
-    --mc-inset-bg: #f3e8cc;
-    --mc-inset-line: #b9a172;
-    --mc-inset-rule: rgb(36 35 35 / 0.2);
-    --mc-inset-ink: var(--ink);
-    --mc-inset-muted: var(--ink-muted);
-    --mc-inset-icon: var(--ink-muted);
-    --mc-inset-chart-ink: var(--ink);
-    --mc-inset-chart-axis: rgb(36 35 35 / 0.72);
-    --mc-inset-chart-grid: rgb(36 35 35 / 0.22);
+       a surface a step off the card's (slate blue), a thin lighter slate outline, and their own
+       ink. */
+    --mc-inset-bg: #213e53;
+    --mc-inset-line: #587c99;
+    --mc-inset-rule: #4b6880;
+    --mc-inset-ink: var(--color-cream-50);
+    --mc-inset-muted: #c2d2df;
+    --mc-inset-icon: #a9c1d4;
+    --mc-inset-chart-ink: #f6f2e8;
+    --mc-inset-chart-axis: rgb(246 242 232 / 0.85);
+    --mc-inset-chart-grid: rgb(194 214 228 / 0.3);
 
     /* Charts on dark panels */
-    --mc-chart-grid: rgb(245 233 206 / 0.14);
-    --mc-chart-axis: #d9cfbb;
+    --mc-chart-grid: rgb(245 236 216 / 0.22);
+    --mc-chart-axis: #c9d4db;
     --mc-chart-rolling: var(--color-sun-300);
 
-    /* The dashboard's own surfaces, per theme (night overrides below) */
+    /* The dashboard's own surfaces */
     --mc-heat-ink: var(--color-charcoal-900); /* figures on heatmap cells */
     --mc-heat-gutter: var(--surface-panel); /* the thin gaps between heatmap cells */
-    --mc-nav-bg: var(--surface-panel-head); /* the navigation bars */
-    --mc-tab-bg: rgb(245 233 206 / 0.1); /* inactive navigation tabs */
-    --mc-tab-bg-hover: rgb(253 210 98 / 0.2); /* the accent, faint */
-    --mc-gametab-bg: rgb(245 233 206 / 0.08); /* inactive game-bar tabs */
-    --mc-gametab-bg-hover: rgb(245 233 206 / 0.16);
-    --mc-winners-bg: var(--surface-panel-head);
-    --mc-period-bg: #3b4f5e; /* inactive timeframe buttons: filled slate grey */
-    --mc-period-bg-hover: #4a6070;
-    --mc-row-alt: var(--color-slate-700); /* alternate rows on dark panels */
-    --mc-stripe: color-mix(in srgb, var(--surface-sunken) 55%, transparent); /* light panels */
-    --mc-stripe-solid: color-mix(in srgb, var(--surface-sunken) 55%, var(--surface-raised));
-    --mc-stripe-dark: rgb(245 233 206 / 0.06); /* striped tables on dark panels */
-    --mc-lb-first: var(--highlight); /* the full leaderboards' first-place rows */
-    --mc-thead-bg: var(--color-charcoal-900); /* column headings on light panels */
-    --mc-seltab-bg: rgb(245 233 206 / 0.1); /* inactive compact game tabs */
-    --mc-seltab-bg-hover: rgb(245 233 206 / 0.18);
-    --mc-board-seg-bg: #29343e; /* inactive segments of the Leaderboard and Streaks game selector (D110) */
-    --mc-board-seg-bg-hover: #34414d;
-    /* A soft lift under panels and bars, added to their hard offset shadow (night only). */
-    --mc-elev: drop-shadow(0 0 0 transparent);
-    /* Panel frames are quiet in both themes (D77, D78): near-black in paper, slate at night;
-       yellow is kept for titles, selected states and highlights. The Overview's historical
-       panels use the more subdued of the two. */
-    --mc-frame: var(--color-charcoal-900);
-    --mc-frame-history: var(--color-charcoal-900);
+    --mc-nav-bg: #252d38; /* the navigation bars */
+    --mc-tab-bg: #3a4555; /* inactive navigation tabs */
+    --mc-tab-bg-hover: #4a5568;
+    --mc-gametab-bg: #3a4555; /* inactive game-bar tabs */
+    --mc-gametab-bg-hover: #4a5568;
+    --mc-winners-bg: var(--surface-panel);
+    --mc-period-bg: #34495a; /* inactive timeframe buttons: filled slate grey */
+    --mc-period-bg-hover: #415a6c;
+    --mc-row-alt: var(--surface-sunken); /* alternate rows on dark panels */
+    --mc-stripe: var(--surface-sunken);
+    --mc-stripe-solid: var(--surface-sunken);
+    --mc-stripe-dark: var(--surface-sunken); /* striped tables on dark panels */
+    --mc-lb-first: #3d3a1f; /* the full leaderboards' first-place rows */
+    --mc-thead-bg: var(--surface-panel-raised); /* column headings */
+    --mc-seltab-bg: #252d38; /* inactive compact game tabs */
+    --mc-seltab-bg-hover: #36414f;
+    --mc-board-seg-bg: #1f2c37; /* inactive segments of the Leaderboard and Streaks game selector (D110) */
+    --mc-board-seg-bg-hover: #2a3a47;
+    /* A soft lift under panels and bars, added to their hard offset shadow. */
+    --mc-elev: drop-shadow(0 10px 16px rgb(0 0 0 / 0.45));
+    /* Panel frames are quiet (D77, D78): slate; yellow is kept for titles, selected states and
+       highlights. The Overview's historical panels use the more subdued of the two. */
+    --mc-frame: #4b5d6b;
+    --mc-frame-history: #2c3a46;
     --mc-chart-label: var(--color-cream-100); /* value labels on chart bars */
 
     min-height: 100vh;
@@ -200,56 +201,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Night: the paper ramp's hues, a step more saturated, with charcoal figures (5.2:1 or more on
-     every step, adjacent steps kept apart). Profile tints mix from a light cool grey, so their
-     charcoal figures stay readable at every share. */
-  .mc-root[data-theme="night"] {
-    --mc-heat-0: #ef7a5f;
-    --mc-heat-1: #f39d66;
-    --mc-heat-2: #f3c759;
-    --mc-heat-3: #d2dc6b;
-    --mc-heat-4: #8fcf86;
-    --mc-heat-5: #4fb37e;
-    --mc-geo-cell-zero: #8a97a1;
-    --mc-geo-cell-unknown: #b3bec5;
-    --mc-geo-mix: #cfd8de;
-    --mc-loss: var(--color-vermilion-400);
-    --mc-gain: var(--color-leaf-300);
-    --mc-trophy: var(--color-sun-300);
-    --mc-group-bg: var(--surface-panel-raised);
-    --mc-inset-bg: #213e53;
-    --mc-inset-line: #587c99;
-    --mc-inset-rule: #4b6880;
-    --mc-inset-ink: var(--color-cream-50);
-    --mc-inset-muted: #c2d2df;
-    --mc-inset-icon: #a9c1d4;
-    --mc-inset-chart-ink: #f6f2e8;
-    --mc-inset-chart-axis: rgb(246 242 232 / 0.85);
-    --mc-inset-chart-grid: rgb(194 214 228 / 0.3);
-    --mc-chart-grid: rgb(245 236 216 / 0.22);
-    --mc-chart-axis: #c9d4db;
-    --mc-nav-bg: #252d38;
-    --mc-tab-bg: #3a4555;
-    --mc-tab-bg-hover: #4a5568;
-    --mc-gametab-bg: #3a4555;
-    --mc-gametab-bg-hover: #4a5568;
-    --mc-winners-bg: var(--surface-panel);
-    --mc-period-bg: #34495a;
-    --mc-period-bg-hover: #415a6c;
-    --mc-row-alt: var(--surface-sunken);
-    --mc-stripe: var(--surface-sunken);
-    --mc-stripe-solid: var(--surface-sunken);
-    --mc-stripe-dark: var(--surface-sunken);
-    --mc-lb-first: #3d3a1f; /* quieter than the scoreboard's winning cells */
-    --mc-thead-bg: var(--surface-panel-raised);
-    --mc-seltab-bg: #252d38;
-    --mc-seltab-bg-hover: #36414f;
-    --mc-board-seg-bg: #1f2c37;
-    --mc-board-seg-bg-hover: #2a3a47;
-    --mc-elev: drop-shadow(0 10px 16px rgb(0 0 0 / 0.45));
-    --mc-frame: #4b5d6b;
-    --mc-frame-history: #2c3a46;
-  }
 
   .mc-root *:focus-visible {
     outline: 3px solid var(--accent);
@@ -477,10 +428,10 @@
   /* Overview panel families (D77). Both keep the bevel, the hard shadow and the near-black title
      banner, so they read as one system; they differ in weight.
      Daily (the day's scoreboard, heatmaps and Tradle guesses: the main event): light-toned
-     bodies (cream in paper, the panel slate in night), the standard quiet frame, and yellow
+     bodies (the panel slate), the standard quiet frame, and yellow
      titles (or the game's banner, D78).
      Historical (leaderboard, streaks, performance: secondary): dark bodies (a step darker than
-     daily in night), the most subdued frame, and cream titles with only the icon in yellow. */
+     daily), the most subdued frame, and cream titles with only the icon in yellow. */
   .mc-panel--history .mc-panel__frame {
     background: var(--mc-frame-history);
   }
@@ -494,11 +445,13 @@
     color: var(--accent);
   }
   /* Historical stats, simplified (D111): the chamfered outline stays, one pixel wide, with no
-     hard shadow (night keeps its soft lift); the header is part of the body (no darker band, no
+     hard shadow (the soft lift stays); the header is part of the body (no darker band, no
      rule), and its title is set in sentence case in the upright UI face, not the italic display
-     capitals. Separators and the quiet chart grid are light hairlines, so they hold on the dark
-     body in both themes. */
+     capitals. Separators and the quiet chart grid are light hairlines on the dark body, a step
+     darker than the daily panels'. */
   .mc-panel--history {
+    --surface-panel: #14212b;
+    --surface-panel-raised: #0d161d;
     --mc-hairline: rgb(245 236 216 / 0.08);
     --mc-perf-grid: rgb(245 236 216 / 0.08);
     --mc-easy: var(--color-leaf-300);
@@ -563,40 +516,6 @@
   .mc-panel[data-game] .mc-panel__title {
     color: var(--mc-banner-ink);
   }
-  .mc-root[data-theme="night"] .mc-panel--history {
-    --surface-panel: #14212b;
-    --surface-panel-raised: #0d161d;
-  }
-  /* Paper daily panels are cream, so what sits on them follows the cream scoreboard: cream
-     gutters between heat cells, cream-sunken alternate rows, charcoal chart labels and a sunken
-     cream statistics strip. */
-  .mc-root[data-theme="paper"] .mc-panel--daily {
-    --mc-heat-gutter: var(--surface-raised);
-    --mc-row-alt: color-mix(in srgb, var(--surface-sunken) 55%, var(--surface-raised));
-    --mc-chart-grid: rgb(36 35 35 / 0.16);
-    --mc-chart-axis: var(--ink-muted);
-    --mc-chart-label: var(--ink);
-    --mc-strip-bg: var(--surface-sunken);
-    --mc-strip-ink: var(--ink);
-    --mc-strip-muted: var(--ink-muted);
-    --mc-strip-rule: rgb(36 35 35 / 0.18);
-    --mc-heat-trophy: var(--mc-trophy);
-  }
-  /* Yellow figures don't read on cream: the winning total gets the scoreboard's winning cell. */
-  .mc-root[data-theme="paper"] .mc-panel--daily .mc-table.mc-heat--day td.mc-heat__total--win {
-    color: var(--ink);
-    background-color: var(--highlight);
-  }
-  .mc-root[data-theme="paper"] .mc-panel--daily .mc-strip__icon,
-  .mc-root[data-theme="paper"] .mc-panel--daily .mc-strip__value::after {
-    --strip-accent-ink: color-mix(in srgb, var(--strip-accent) 70%, var(--color-charcoal-900));
-  }
-  .mc-root[data-theme="paper"] .mc-panel--daily .mc-strip__icon {
-    color: var(--strip-accent-ink);
-  }
-  .mc-root[data-theme="paper"] .mc-panel--daily .mc-strip__value::after {
-    background: var(--strip-accent-ink);
-  }
 
   /* --- Slanted bars: banners, the date stepper, tabs ------------------------------------------- */
 
@@ -605,8 +524,7 @@
   }
 
   /* The masthead's tagline (D89): plain uppercase text under the logo, no plaque, so the hero
-     stays quiet and the Daily Winners below lead. Muted yellow in night, dark gold in paper
-     (5.2:1 on cream). */
+     stays quiet and the Daily Winners below lead. Muted yellow. */
   .mc-tagline {
     font-family: var(--mc-font-ui);
     font-size: 0.8rem;
@@ -615,9 +533,6 @@
     text-transform: uppercase;
     text-align: center;
     line-height: 1.2;
-    color: #7a5c0e;
-  }
-  .mc-root[data-theme="night"] .mc-tagline {
     color: color-mix(in srgb, var(--color-sun-400) 80%, var(--surface-page));
   }
   @media (min-width: 640px) {
@@ -632,37 +547,29 @@
     filter: drop-shadow(var(--mc-shadow-offset) var(--mc-shadow-offset) 0 var(--shadow));
     min-width: 0;
   }
+  /* The arrows share the date bar's charcoal, so the stepper reads as one control led by the
+     date; only the chevrons are yellow (D94). Hover lifts the button a step. */
   .mc-stepper__button {
     --s: 14px;
     display: grid;
     place-items: center;
     width: 3.25rem;
-    background: var(--accent);
-    color: var(--ink-on-accent);
+    background: var(--color-charcoal-900);
+    color: var(--accent);
     border: 0;
     cursor: pointer;
   }
+  .mc-stepper__button:hover:not(:disabled) {
+    background: var(--color-charcoal-700);
+  }
   .mc-stepper__button:disabled {
-    background: var(--surface-sunken);
-    color: var(--ink-muted);
+    background: var(--color-charcoal-900);
+    color: rgb(245 233 206 / 0.28);
     cursor: not-allowed;
   }
   .mc-stepper__button svg {
     width: 1.3rem;
     height: 1.3rem;
-  }
-  /* Night (D94): the arrows share the date bar's charcoal, so the stepper reads as one control
-     led by the date; only the chevrons are yellow. Hover lifts the button a step. */
-  .mc-root[data-theme="night"] .mc-stepper__button {
-    background: var(--color-charcoal-900);
-    color: var(--accent);
-  }
-  .mc-root[data-theme="night"] .mc-stepper__button:hover:not(:disabled) {
-    background: var(--color-charcoal-700);
-  }
-  .mc-root[data-theme="night"] .mc-stepper__button:disabled {
-    background: var(--color-charcoal-900);
-    color: rgb(245 233 206 / 0.28);
   }
   .mc-stepper__date {
     --s: 14px;
@@ -736,9 +643,6 @@
     font-size: 1.55rem;
     line-height: 1;
     white-space: nowrap;
-    color: var(--ink);
-  }
-  .mc-root[data-theme="night"] .mc-section__title {
     color: var(--accent);
   }
   .mc-section__icon {
@@ -746,9 +650,6 @@
     width: 1.5rem;
     height: 1.5rem;
     color: var(--accent-strong);
-  }
-  .mc-root[data-theme="paper"] .mc-section__icon {
-    color: #b8860b;
   }
   .mc-section__rule {
     flex: 1;
@@ -973,21 +874,6 @@
     --s: 10px;
     --focus-skew: -18deg; /* atan(10 px / about 31 px) */
     width: 2.4rem;
-  }
-  /* Paper: the night treatment (D94, D96), charcoal with gold chevrons and lettering, so the
-     controls don't outshine the cards. */
-  .mc-root[data-theme="paper"] .mc-winners :is(.mc-stepper__button, .mc-button--quiet) {
-    background: var(--color-charcoal-900);
-    color: var(--accent);
-  }
-  .mc-root[data-theme="paper"] .mc-winners :is(.mc-stepper__button:hover:not(:disabled), .mc-button--quiet:hover) {
-    background: var(--color-charcoal-700);
-  }
-  .mc-root[data-theme="paper"] .mc-winners .mc-stepper__button:disabled {
-    color: rgb(245 233 206 / 0.28);
-  }
-  .mc-root[data-theme="paper"] .mc-winners :is(.mc-stepper__button, .mc-button--quiet):focus-visible::after {
-    border-color: var(--accent);
   }
   .mc-winners .mc-stepper__button svg {
     width: 1.05rem;
@@ -1434,8 +1320,6 @@
   /* The secondary section reads as such: a smaller heading in the body ink. */
   .mc-section--history .mc-section__title {
     font-size: 1.3rem;
-  }
-  .mc-root[data-theme="night"] .mc-section--history .mc-section__title {
     color: var(--ink);
   }
 
@@ -1527,7 +1411,7 @@
      takes the crop's aspect ratio and is sized by its width (--mc-arcade-size); the art, the
      glass and the screen are placed by the percentages lib/memorycard/arcade.ts computes, so
      they stay aligned at any size. The screen is a size container: its type scales with it
-     (cqh), within rem limits that keep it legible. The glass stays dark in both themes. */
+     (cqh), within rem limits that keep it legible. The glass is dark. */
   .mc-arcade {
     --mc-arcade-tint: var(--mc-maptap-line);
     position: relative;
@@ -1774,8 +1658,8 @@
     min-width: 0;
   }
   /* The showcase: the card's strongest element, on the full arcade cabinet since D104. A dark
-     band in both themes (a step darker than the night card) with the cabinet centred; names too
-     long for its screen go underneath, then Tradle's guesses toggle. */
+     band a step darker than the card, with the cabinet centred; names too long for its screen go
+     underneath, then Tradle's guesses toggle. */
   .mc-showcase {
     display: flex;
     flex-direction: column;
@@ -1783,11 +1667,8 @@
     gap: 0.3rem;
     padding: 0.65rem var(--mc-pad) 0.7rem;
     text-align: center;
-    background: var(--color-slate-800);
-    color: var(--ink-on-panel);
-  }
-  .mc-root[data-theme="night"] .mc-showcase {
     background: var(--surface-panel-raised);
+    color: var(--ink-on-panel);
   }
   .mc-showcase p {
     margin: 0;
@@ -1951,17 +1832,14 @@
   }
 
   /* The group's figures, under the showcase (D93): since D107 one scoreboard panel inset on the
-     showcase's ground (night) or the card's cream (paper): each label with a small icon above a
-     large cream (paper: charcoal) figure, thin rules between them. Figures and labels step down
+     showcase's ground: each label with a small icon above a large cream figure, thin rules
+     between them. Figures and labels step down
      with the panel's width, so all three stay on one row on the narrowest phones. */
   .mc-groupfig {
     container: mc-groupfig / inline-size;
     padding: 0.45rem max(var(--mc-pad), 4.5%) 0.75rem;
     background: var(--mc-group-bg);
     border-bottom: 2px solid var(--rule-soft);
-  }
-  .mc-root[data-theme="paper"] .mc-groupfig {
-    background: transparent;
   }
   .mc-groupfig__list {
     display: grid;
@@ -2286,25 +2164,18 @@
   .mc-seg--period button:hover {
     background: var(--mc-period-bg-hover);
   }
+  /* The chosen timeframe is charcoal with gold lettering rather than solid yellow (D96), so it
+     stands apart from the slate buttons without shouting. */
   .mc-seg--period button[aria-pressed="true"] {
-    background: var(--accent);
-    color: var(--ink-on-accent);
+    background: var(--color-charcoal-900);
+    color: var(--accent);
+  }
+  .mc-seg--period button[aria-pressed="true"]:hover {
+    background: var(--color-charcoal-800);
   }
   .mc-panel--dark .mc-seg,
   .mc-panel--light .mc-panel__header .mc-seg {
     color: var(--ink-on-panel);
-  }
-  /* Night (D96): the chosen timeframe (every period preset, including the Leaderboards and
-     Analysis ranges) and the chosen "All games" are charcoal with gold lettering rather than solid
-     yellow. Timeframes sit among slate buttons, so the darker charcoal sets them apart; the
-     performance tabs are already near-black, so "All games" takes a lighter charcoal. A chosen
-     game keeps its own colour; paper is unchanged. */
-  .mc-root[data-theme="night"] .mc-seg--period button[aria-pressed="true"] {
-    background: var(--color-charcoal-900);
-    color: var(--accent);
-  }
-  .mc-root[data-theme="night"] .mc-seg--period button[aria-pressed="true"]:hover {
-    background: var(--color-charcoal-800);
   }
 
   /* --- Tables ---------------------------------------------------------------------------------- */
@@ -2353,12 +2224,8 @@
     text-align: right;
   }
 
-  /* The sticky site band's edge and shadow, per theme. */
+  /* The sticky site band's edge and shadow. */
   .mc-root {
-    --mc-sitebar-edge: rgb(36 35 35 / 0.12);
-    --mc-sitebar-shadow: rgb(36 28 10 / 0.5);
-  }
-  .mc-root[data-theme="night"] {
     --mc-sitebar-edge: rgb(245 233 206 / 0.1);
     --mc-sitebar-shadow: rgb(0 0 0 / 0.9);
   }
@@ -2745,24 +2612,20 @@
     text-decoration: none;
   }
 
-  /* Quiet buttons at night (D95, D96): the theme toggle and Back to today take the date arrows'
-     charcoal with gold lettering and icon; hover lifts them a step, and their keyboard ring is
-     gold. Paper keeps the gold buttons. */
-  .mc-root[data-theme="night"] .mc-button--quiet {
+  /* Quiet buttons (D95, D96): Back to today and Apply take the date arrows' charcoal with gold
+     lettering and icon; hover lifts them a step, and their keyboard ring is gold (below). */
+  .mc-root .mc-button--quiet {
     background: var(--color-charcoal-900);
     color: var(--accent);
   }
-  .mc-root[data-theme="night"] .mc-button--quiet:hover {
+  .mc-root .mc-button--quiet:hover {
     background: var(--color-charcoal-700);
-  }
-  .mc-root[data-theme="night"] .mc-button--quiet:focus-visible::after {
-    border-color: var(--accent);
   }
 
   /* Keyboard focus on the clipped slanted buttons (D81): the global ring sits outside the element
      and the clip-path would cut it off, so these draw an inset ring instead, 3 px inside the top
      and bottom, skewed to the button's own slant so its corners stay clear of the cut. Keyboard
-     only (:focus-visible); near-black on the gold (yellow on the night stepper's charcoal arrows). */
+     only (:focus-visible); near-black on the gold (yellow on the charcoal arrows and buttons). */
   .mc-root :is(.mc-button, .mc-stepper__button) {
     position: relative;
   }
@@ -2784,8 +2647,8 @@
     transform: skewX(var(--focus-skew));
     pointer-events: none;
   }
-  /* The night stepper's arrows are charcoal (D94), so their ring is yellow. */
-  .mc-root[data-theme="night"] .mc-stepper__button:focus-visible::after {
+  /* The stepper's arrows and the quiet buttons are charcoal (D94-D96), so their ring is yellow. */
+  .mc-root :is(.mc-button--quiet, .mc-stepper__button):focus-visible::after {
     border-color: var(--accent);
   }
 
@@ -2896,7 +2759,7 @@
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     padding: 0.9rem 0.4rem 0.8rem;
-    background: var(--mc-strip-bg, var(--surface-elevated));
+    background: var(--surface-elevated);
     border-radius: 6px;
   }
   .mc-strip__item {
@@ -2909,7 +2772,7 @@
     min-width: 0;
   }
   .mc-strip__item + .mc-strip__item {
-    border-left: 1px solid var(--mc-strip-rule, rgb(245 233 206 / 0.18));
+    border-left: 1px solid rgb(245 233 206 / 0.18);
   }
   .mc-strip__head {
     display: flex;
@@ -2951,7 +2814,7 @@
     font-weight: 700;
     line-height: 1;
     font-variant-numeric: tabular-nums;
-    color: var(--mc-strip-ink, var(--ink-on-panel));
+    color: var(--ink-on-panel);
   }
   .mc-strip__value::after {
     content: "";
@@ -2964,7 +2827,7 @@
   .mc-strip__note {
     margin: -0.15rem 0 0;
     font-size: 0.75rem;
-    color: var(--mc-strip-muted, var(--ink-on-panel-muted));
+    color: var(--ink-on-panel-muted);
   }
   @media (max-width: 479px) {
     .mc-strip__item {
@@ -3049,7 +2912,7 @@
      right (the chosen one gold and underlined); in the body, one surface with hairline rules,
      understated column headings, plain rank numbers, figures right-aligned in tabular numerals,
      the first place in gold on a faint tint, names linked without the heavy underline, and the
-     small print. No period footer. The panels stay dark in both themes, so the colours hold. */
+     small print. No period footer. */
   .mc-panel--board .mc-panel__header {
     container: mc-board / inline-size;
     gap: 0.45rem 0.75rem;
@@ -4351,7 +4214,7 @@
     flex-direction: column;
     gap: 0.4rem;
     padding: 0.55rem 0.7rem 0.5rem;
-    background: var(--mc-strip-bg, var(--surface-elevated));
+    background: var(--surface-elevated);
     border-radius: 6px;
   }
   .mc-gcard__part-head {
@@ -4598,7 +4461,7 @@
     gap: 0.15rem;
     margin-bottom: 0.3rem;
     padding: 0.55rem 0.75rem 0.5rem;
-    background: var(--mc-strip-bg, var(--surface-elevated));
+    background: var(--surface-elevated);
     border-radius: 6px;
   }
   .mc-recs__lead-value {
@@ -4720,8 +4583,7 @@
     min-width: 1.35rem;
   }
   /* A tier with no results in a round: no tint, a muted 0%. */
-  .mc-heat td.mc-heat__cell.mc-georounds__none,
-  .mc-root[data-theme="night"] .mc-heat td.mc-heat__cell.mc-georounds__none {
+  .mc-heat td.mc-heat__cell.mc-georounds__none {
     color: var(--ink-on-panel-muted);
     font-weight: 500;
     border-left-color: transparent;

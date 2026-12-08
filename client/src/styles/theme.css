@@ -1,27 +1,21 @@
 /*
- * Design tokens, in two layers. Today only the Memorycard dashboard uses them (scoped by a
- * data-theme attribute on its root); they are named so they can later become the whole site's
- * light ("paper") and dark ("night") themes by moving data-theme to <html> and adding a site
- * toggle. Unused tokens and utilities change nothing on other pages.
+ * Memorycard's design tokens (only the dashboard uses them; unused tokens and utilities change
+ * nothing on other pages). One dark theme since D112.
  *
- *   1. Primitive palette: @theme colours (bg-cream-100, …), from the Memorycard logo and the
- *      site's existing dark look (#0c1019 and #fdd262). "static" emits every step as a CSS
- *      variable even when no utility uses it, because the chart and tier tokens refer to them.
- *   2. Semantic tokens: --surface-*, --ink-*, --rule-*, --accent-*, defined per theme and
- *      (dark panels are two-tone: --surface-panel-head for title banners, --surface-panel for
- *      bodies, --surface-panel-raised for table heads inside them, --surface-elevated for a
- *      lighter slate surface set on them)
- *      exposed to Tailwind with @theme inline (bg-surface-page, text-ink, …), so a utility
- *      resolves on the element that carries data-theme.
+ *   1. Primitive palette: @theme colours (bg-cream-100, …), from the Memorycard logo. "static"
+ *      emits every step as a CSS variable even when no utility uses it, because the chart and
+ *      tier tokens refer to them.
+ *   2. Semantic tokens: --surface-*, --ink-*, --rule-*, --accent-*, scoped to the dashboard's root
+ *      (.mc-root; dark panels are two-tone: --surface-panel-head for title banners,
+ *      --surface-panel for bodies, --surface-panel-raised for table heads inside them,
+ *      --surface-elevated for a lighter slate surface set on them), exposed to Tailwind with
+ *      @theme inline (bg-surface-page, text-ink, …), so a utility resolves inside the dashboard.
  */
 
 @theme static {
   --color-cream-50: #fbf5e6;
   --color-cream-100: #f5e9ce;
-  --color-cream-200: #ecdcb7;
-  --color-cream-300: #dcc89c;
 
-  --color-charcoal-600: #4a4644;
   --color-charcoal-700: #393634;
   --color-charcoal-800: #2d2b2a;
   --color-charcoal-900: #242323;
@@ -33,52 +27,16 @@
 
   --color-leaf-300: #7fcaa2;
   --color-leaf-400: #4fb287;
-  --color-leaf-500: #368e69;
   --color-leaf-700: #23664b;
 
   --color-vermilion-400: #f07a5e;
   --color-vermilion-500: #e75838;
   --color-wine-600: #982c38;
-  --color-wine-700: #7a2330;
-
-  --color-night-950: #0c1019;
-  --color-night-900: #121722;
-  --color-night-800: #1a2130;
-  --color-night-700: #273044;
-
-  /* Two-tone dark panels: a near-black title banner over a blue-charcoal body. */
-  --color-ink-950: #151515;
-  --color-slate-800: #192b37;
-  --color-slate-900: #13222c;
-  --color-slate-700: #22394a;
 }
 
-[data-theme="paper"] {
-  color-scheme: light;
-  --surface-page: var(--color-cream-100);
-  --surface-raised: var(--color-cream-50);
-  --surface-sunken: var(--color-cream-200);
-  --surface-panel-head: var(--color-ink-950);
-  --surface-panel: var(--color-slate-800);
-  --surface-panel-raised: var(--color-slate-900);
-  --surface-elevated: #2c4659; /* a lighter slate surface set on a dark panel */
-  --ink: var(--color-charcoal-900);
-  --ink-muted: #5d554b;
-  --ink-on-panel: var(--color-cream-100);
-  --ink-on-panel-muted: #c2b8a6;
-  --rule: var(--color-charcoal-900);
-  --rule-soft: rgb(36 35 35 / 0.16);
-  --rule-panel: var(--color-sun-500);
-  --accent: var(--color-sun-400); /* the night accent too (D79) */
-  --accent-strong: var(--color-sun-500);
-  --ink-on-accent: var(--color-charcoal-900);
-  --shadow: var(--color-charcoal-900);
-  --highlight: #fff3a6;
-}
-
-/* Night: a coordinated set of dark blue and slate surfaces, each a step apart (page, panel head,
-   panel body, alternate row, elevated), with warm cream text and cool grey secondary text. */
-[data-theme="night"] {
+/* A coordinated set of dark blue and slate surfaces, each a step apart (page, panel head, panel
+   body, alternate row, elevated), with warm cream text and cool grey secondary text. */
+.mc-root {
   color-scheme: dark;
   --surface-page: #10151f;
   --surface-raised: #1c303e;

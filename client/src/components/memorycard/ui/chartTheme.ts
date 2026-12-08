@@ -1,6 +1,6 @@
-// Recharts styling from the dashboard tokens. Charts sit on dark panels in both themes.
+// Recharts styling from the dashboard tokens. Charts sit on dark panels.
 
-/** Recharts props built from the dashboard tokens (dark panels in both themes). */
+/** Recharts props built from the dashboard tokens (dark panels). */
 export const chart = {
   grid: { stroke: "var(--mc-chart-grid)", strokeDasharray: "3 4" },
   axisTick: { fill: "var(--mc-chart-axis)", fontSize: 12.5, fontFamily: "var(--mc-font-data)" },

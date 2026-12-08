@@ -6,14 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Jake Marten</title>
     <script>
-      // Memorycard only (D88): on /memorycard, mark the saved theme on <html> before the lazily
-      // loaded dashboard arrives, so the page never flashes the other theme's colour. Night is
-      // the default; other pages are untouched (the dashboard removes the mark when left).
-      try {
-        if (/^\/memorycard(\/|$)/.test(location.pathname)) {
-          document.documentElement.dataset.mcTheme = localStorage.getItem("theme") === "paper" ? "paper" : "night";
-        }
-      } catch (e) {}
+      // Memorycard only (D88, D112): on /memorycard, mark <html> before the lazily loaded
+      // dashboard arrives, so the page behind it is the dashboard's colour from the first frame;
+      // other pages are untouched (the dashboard removes the mark when left).
+      if (/^\/memorycard(\/|$)/.test(location.pathname)) {
+        document.documentElement.dataset.mc = "";
+      }
       // Memorycard's boot splash (D90) will play (the tab hasn't seen it, no reduced motion): keep
       // the page night and still until it does. The key is SPLASH_SESSION_KEY in
       // src/lib/memorycard/splash.ts; the splash clears the mark as it fades.
