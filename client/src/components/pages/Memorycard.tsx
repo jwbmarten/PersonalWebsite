@@ -112,8 +112,9 @@ export default function Memorycard(): JSX.Element {
             no banner (leave it with ?preview=0); the forced test states keep theirs. Either way the
             preview exists only on the development server. */}
         {import.meta.env.DEV && mode !== "off" && mode !== "on" && <PreviewBanner mode={mode} />}
-        {/* The view navigation leads, under the site's own (D91); then the logo. */}
+        {/* The logo, then the view navigation under its tagline (D117; D91 had the navigation first). */}
         <header className="mb-[var(--mc-masthead-mb)] flex flex-col items-center gap-[var(--mc-masthead-gap)]">
+          <LogoBlock />
           <nav aria-label="Memorycard views" className="mc-nav">
             <div className="mc-nav__frame mc-bevel">
               <ul className="mc-nav__list mc-bevel">
@@ -128,7 +129,6 @@ export default function Memorycard(): JSX.Element {
               </ul>
             </div>
           </nav>
-          <LogoBlock />
         </header>
 
         {dashboard ? (

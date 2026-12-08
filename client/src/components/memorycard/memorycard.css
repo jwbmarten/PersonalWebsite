@@ -68,7 +68,7 @@
     --mc-shell-max: 1840px; /* the dashboard's content width */
     --mc-logo-max: 360px; /* the masthead logo from 640px (D93: larger) */
     --mc-masthead-mb: 2rem;
-    --mc-masthead-gap: 2rem; /* between the view navigation and the logo (D91; D93: more room) */
+    --mc-masthead-gap: 1.25rem; /* between the logo's tagline and the view navigation under it (D117) */
     /* Daily winners' space from the masthead above and the panels below (D91); the section's
        margins make up the difference from the masthead's margin and the page's gap. */
     --mc-winners-space: 2.25rem; /* phones: about as before */
@@ -1711,7 +1711,8 @@
   }
   /* The Daily winners screen from 640px (D106, the owner's mockup; D109, the owner's mockup with
      the names first): the winner or tied winners centred at the top in the pixel face and the
-     arcade gold, the largest thing on the screen, over a thin divider their own width; then a
+     phosphor green (D117; the arcade gold before), the largest thing on the screen, over a thin
+     divider their own width; then a
      smaller trophy beside the result in cream with its unit under it, the two centred together.
      The names are as large as the screen allows: one line up to 43cqh, stepping down with their
      length (--mc-names-len); longer names and ties (over 24 characters, D108) at the largest of a
@@ -1725,7 +1726,7 @@
     border-bottom: 1px solid rgb(245 233 206 / 0.55);
     font-size: clamp(0.8rem, min(43cqh, 255cqw / var(--mc-names-len, 6), 225cqw / var(--mc-names-word, 6)), 4.2rem);
     line-height: 0.92;
-    color: var(--accent);
+    color: var(--mc-crt-name);
   }
   .mc-arcade--screen :is(.mc-arcade__names--s, .mc-arcade__names--xs) {
     font-size: clamp(0.66rem, min(max(min(43cqh, 255cqw / var(--mc-names-len, 6)), min(22cqh, 460cqw / var(--mc-names-len, 6)), min(15cqh, 640cqw / var(--mc-names-len, 6))), 225cqw / var(--mc-names-word, 6)), 4.2rem);
@@ -4560,7 +4561,7 @@
       --mc-shell-max: 1520px;
       --mc-logo-max: 330px;
       --mc-masthead-mb: 1.35rem;
-      --mc-masthead-gap: 2.25rem;
+      --mc-masthead-gap: 1.25rem;
       --mc-winners-space: 2.75rem; /* 44px */
       --mc-winners-after: 3.5rem; /* 56px */
       --mc-section-gap: 3rem;
