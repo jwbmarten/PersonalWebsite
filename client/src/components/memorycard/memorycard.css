@@ -439,6 +439,17 @@
     background: var(--surface-panel-raised);
     border-bottom: 1px solid var(--mc-frame);
   }
+  /* Daily results (D118): the desktop Daily winners cards' soft wash of the game's colour, run
+     from the accent bar across the banner and fading out, so the header reads as that game's
+     without a solid fill. The panel body stays neutral. */
+  .mc-panel--daily[data-game] .mc-panel__header {
+    background:
+      linear-gradient(90deg,
+        color-mix(in srgb, var(--mc-banner-accent) 24%, transparent),
+        color-mix(in srgb, var(--mc-banner-accent) 9%, transparent) 65%,
+        transparent),
+      var(--surface-panel-raised);
+  }
   .mc-panel[data-game] .mc-panel__title::before {
     content: "";
     flex: none;
