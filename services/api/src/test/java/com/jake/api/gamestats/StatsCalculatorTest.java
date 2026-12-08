@@ -93,6 +93,48 @@ class StatsCalculatorTest {
                 new ResultMetric.Attempts(solved, solved ? attempts : max, max), JSON.createObjectNode());
     }
 
+    // --- Wins (the medals' input, D121) -------------------------------------------------------
+
+    @Nested
+    class Wins {
+
+        @Test
+        void theWinsAreExactlyTheBoardsWinnerFlags() {
+            List<StatsRow<String>> rows = List.of(
+                    score("Al", D1, 900), score("Bo", D1, 900), score("Cy", D1, 800), // a tie: both win
+                    score("Al", D1.plusDays(1), 990), // solo: no winner
+                    score("Bo", D1.plusDays(2), 700), score("Cy", D1.plusDays(2), 750));
+            StatsCalculator<String> calculator = calculator(MAPTAP);
+            List<String> fromBoards = calculator.boards(rows).stream().flatMap(b -> b.entries().stream()
+                    .filter(Stats.BoardEntry::winner).map(e -> b.puzzleDate() + " " + e.player())).toList();
+            assertThat(calculator.wins(rows)).extracting(w -> w.date() + " " + w.player())
+                    .containsExactlyElementsOf(fromBoards)
+                    .containsExactly(D1 + " Al", D1 + " Bo", D1.plusDays(2) + " Cy");
+            assertThat(calculator.wins(rows)).extracting(Medals.Win::game, Medals.Win::playerId)
+                    .contains(tuple("maptap", id("Al")));
+        }
+
+        @Test
+        void aTradleWinIsOnItsEpochDateAndAnUnsolvedPuzzleHasNoWinner() {
+            List<StatsRow<String>> rows = List.of(
+                    tradle("Al", 100, 3, 6), tradle("Bo", 100, null, 6),
+                    tradle("Al", 101, null, 6), tradle("Bo", 101, null, 6), // nobody solved it
+                    tradle("Al", 102, 2, 6), tradle("Bo", 102, 2, 6)); // tied solves: both win
+            assertThat(calculator(TRADLE).wins(rows)).extracting(Medals.Win::date, Medals.Win::player)
+                    .containsExactly(tuple(EPOCH.plusDays(99), "Al"), tuple(EPOCH.plusDays(101), "Al"),
+                            tuple(EPOCH.plusDays(101), "Bo"));
+        }
+
+        @Test
+        void aPuzzleWithoutADateEarnsNoMedalDay() {
+            StatsRow<String> a = new StatsRow<>(id("Al"), "Al", PuzzleId.ofNumber(7), null,
+                    new ResultMetric.Attempts(true, 2, 6), JSON.createObjectNode());
+            StatsRow<String> b = new StatsRow<>(id("Bo"), "Bo", PuzzleId.ofNumber(7), null,
+                    new ResultMetric.Attempts(true, 4, 6), JSON.createObjectNode());
+            assertThat(calculator(TRADLE).wins(List.of(a, b))).isEmpty();
+        }
+    }
+
     // --- Boards ------------------------------------------------------------------------------
 
     @Nested

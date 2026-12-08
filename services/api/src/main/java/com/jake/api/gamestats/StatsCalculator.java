@@ -147,6 +147,28 @@ public final class StatsCalculator<P> {
         return byPuzzle(rows).stream().map(this::board).toList();
     }
 
+    /**
+     * Every win in the rows: each winner of each competitive puzzle (the boards' {@code winner}
+     * flag, ties included), in puzzle order. The medals' input (D121). A puzzle without a date (a
+     * number game without an epoch) has no reporting day, so its wins are left out.
+     */
+    public List<Medals.Win<P>> wins(List<StatsRow<P>> rows) {
+        List<Medals.Win<P>> wins = new ArrayList<>();
+        for (List<StatsRow<P>> puzzleRows : byPuzzle(rows)) {
+            RankedPuzzle<P> ranked = rank(puzzleRows);
+            if (ranked.puzzleDate() == null) {
+                continue;
+            }
+            for (Ranked<P> entry : ranked.entries()) {
+                if (entry.winner()) {
+                    wins.add(new Medals.Win<>(game.slug(), ranked.puzzleDate(), entry.row().playerId(),
+                            entry.row().player()));
+                }
+            }
+        }
+        return wins;
+    }
+
     Stats.GroupStats groupStats(List<StatsRow<P>> rows) {
         if (rows.get(0).isAttempts()) {
             int solved = (int) rows.stream().filter(StatsRow::succeeded).count();

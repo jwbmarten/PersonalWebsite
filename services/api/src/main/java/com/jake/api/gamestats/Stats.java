@@ -217,4 +217,26 @@ public final class Stats {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record PlayerGame(String game, int played, LocalDate firstPuzzleDate, LocalDate lastPuzzleDate) {
     }
+
+    // --- Medals (D121) -----------------------------------------------------------------------
+
+    /**
+     * Lifetime medal counts. {@code medals}: every medal in display order ({@link Medals#ALL});
+     * {@code players}: every player of the population with at least one counted result, in
+     * player order, each with a count for every medal (zero included).
+     */
+    public record MedalTable<P>(List<MedalInfo> medals, List<PlayerMedals<P>> players) {
+    }
+
+    /**
+     * A medal: {@code kind} is {@code streak} (consecutive winning days, {@code threshold} days)
+     * or {@code multikill} ({@code threshold} different games won on one day). {@code achievable}
+     * is false for a multikill that needs more games than there are (Overkill until a fourth game).
+     */
+    public record MedalInfo(String key, String name, String kind, int threshold, boolean achievable) {
+    }
+
+    /** {@code counts}: medal key to the number of times it was earned, in {@code medals} order. */
+    public record PlayerMedals<P>(P player, java.util.Map<String, Integer> counts) {
+    }
 }

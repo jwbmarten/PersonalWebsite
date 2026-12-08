@@ -3,6 +3,9 @@ package com.jake.api.memorycard;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -15,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.jake.api.gamestats.GameStatsService;
 import com.jake.api.gamestats.GamesTime;
+import com.jake.api.gamestats.Medals;
 import com.jake.api.gamestats.PlayerView;
 import com.jake.api.gamestats.Stats;
 import com.jake.api.model.games.Game;
@@ -69,8 +73,12 @@ public class RecapService {
 
     // --- Data ----------------------------------------------------------------------------------
 
-    /** Every game's board for the puzzle date, population ALL (recaps include everyone, D7). */
-    @Transactional(readOnly = true)
+    /**
+     * Every game's board for the puzzle date and the medals earned on it, population ALL (recaps
+     * include everyone, D7). One repeatable-read snapshot, so the medals always come from the
+     * same results as the boards.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public RecapApi.RecapData data(LocalDate date) {
         Map<String, String> names = new java.util.HashMap<>();
         for (Game game : catalog.findAll()) {
@@ -79,7 +87,42 @@ public class RecapService {
         var games = stats.daily(date, PlayerView.ALL).boards().stream().map(board -> new RecapApi.RecapGame(
                 board.game(), names.get(board.game()), board.puzzleKey(), board.participants(), board.competitive(),
                 board.group(), board.entries().stream().map(RecapService::entry).toList())).toList();
-        return new RecapApi.RecapData(date, GamesTime.REPORTING_ZONE.getId(), games);
+        return new RecapApi.RecapData(date, GamesTime.REPORTING_ZONE.getId(), games, medals(date, games));
+    }
+
+    /**
+     * The medals earned on {@code date} (D120, D121), ordered by each player's first win in the
+     * recap's games, a multikill before a spree. A database error propagates like any read of the
+     * day (Memorycard retries); any other error is logged and gives null, so a medals bug never
+     * holds the recap back. Logs carry the date and the exception's type only.
+     */
+    private List<RecapApi.RecapMedal> medals(LocalDate date, List<RecapApi.RecapGame> games) {
+        GameStatsService.MedalInput<PlayerView.InternalPlayer> input = stats.medalInput(PlayerView.ALL);
+        try {
+            Map<String, Integer> firstWin = new java.util.HashMap<>();
+            for (RecapApi.RecapGame game : games) {
+                for (RecapApi.RecapEntry entry : game.entries()) {
+                    if (entry.winner()) {
+                        firstWin.putIfAbsent(entry.discordUserId(), firstWin.size());
+                    }
+                }
+            }
+            List<RecapApi.RecapMedal> medals = new ArrayList<>();
+            for (Medals.Award award : Medals.awards(input.wins())) {
+                if (award.date().equals(date)) {
+                    Medals.Medal medal = award.medal();
+                    medals.add(new RecapApi.RecapMedal(input.players().get(award.playerId()).discordUserId(),
+                            medal.key(), medal.name(), medal.kind().code(), award.value()));
+                }
+            }
+            // A stable sort: awards are already a multikill before a spree for each player.
+            medals.sort(Comparator.comparingInt(m -> firstWin.getOrDefault(m.discordUserId(), Integer.MAX_VALUE)));
+            return medals;
+        } catch (RuntimeException e) {
+            log.error("memorycard recap date={} medals unavailable after an unexpected {}", date,
+                    e.getClass().getSimpleName());
+            return null;
+        }
     }
 
     private static RecapApi.RecapEntry entry(Stats.BoardEntry<PlayerView.InternalPlayer> e) {

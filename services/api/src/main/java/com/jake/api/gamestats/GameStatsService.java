@@ -213,6 +213,41 @@ public class GameStatsService {
                 .map(id -> new Stats.DirectoryPlayer<>(players.get(id), List.copyOf(games.get(id)))).toList());
     }
 
+    // --- Medals (D121) ----------------------------------------------------------------------
+
+    /**
+     * The medals' input for a view: every win of every listed game, all time, from the same
+     * ranking as the boards, and every player with at least one counted result (in the view's
+     * player order, then by internal ID). {@code games}: how many games are listed.
+     */
+    public record MedalInput<P>(Map<Long, P> players, List<Medals.Win<P>> wins, int games) {
+    }
+
+    public <P> MedalInput<P> medalInput(PlayerView<P> view) {
+        Map<Long, P> players = new java.util.HashMap<>();
+        List<Medals.Win<P>> wins = new ArrayList<>();
+        List<Game> games = listed();
+        for (Game game : games) {
+            List<StatsRow<P>> rows = rangeRows(game, DateRange.ALL_TIME, view);
+            rows.forEach(row -> players.putIfAbsent(row.playerId(), row.player()));
+            wins.addAll(calculator(game, view).wins(rows));
+        }
+        List<Long> order = new ArrayList<>(players.keySet());
+        order.sort(java.util.Comparator.<Long, P>comparing(players::get, view.order())
+                .thenComparing(java.util.Comparator.naturalOrder()));
+        Map<Long, P> ordered = new LinkedHashMap<>();
+        order.forEach(id -> ordered.put(id, players.get(id)));
+        return new MedalInput<>(ordered, wins, games.size());
+    }
+
+    /** Every public player's lifetime medal counts (the profiles' Medal Chest). */
+    public Stats.MedalTable<PlayerView.PublicPlayer> publicMedals() {
+        MedalInput<PlayerView.PublicPlayer> input = medalInput(PlayerView.PUBLIC);
+        List<Stats.MedalInfo> medals = Medals.ALL.stream().map(m -> new Stats.MedalInfo(m.key(), m.name(),
+                m.kind().code(), m.threshold(), m.achievable(input.games()))).toList();
+        return new Stats.MedalTable<>(medals, Medals.counts(input.players(), Medals.awards(input.wins())));
+    }
+
     // --- Helpers -----------------------------------------------------------------------------
 
     private <P> List<StatsRow<P>> rangeRows(Game game, DateRange range, PlayerView<P> view) {

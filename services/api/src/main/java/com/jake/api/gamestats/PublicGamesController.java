@@ -101,6 +101,15 @@ public class PublicGamesController {
         return ok(stats.players(PlayerView.PUBLIC));
     }
 
+    /**
+     * Every public player's lifetime medal counts and the medal definitions (D121), computed on
+     * read from the public boards' winners: hidden players take no part, as everywhere else.
+     */
+    @GetMapping("/medals")
+    public ResponseEntity<Stats.MedalTable<PlayerView.PublicPlayer>> medals() {
+        return ok(stats.publicMedals());
+    }
+
     /** An optional player slug; present but blank is a 400 (it can never match a public slug). */
     private static String playerSlug(String player) {
         if (player != null && player.isBlank()) {

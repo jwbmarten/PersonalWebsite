@@ -19,7 +19,13 @@ public final class RecapApi {
 
     // --- Recap data (population ALL) -----------------------------------------------------------
 
-    public record RecapData(LocalDate recapDate, String reportingZone, List<RecapGame> games) {
+    /**
+     * {@code medals} (D121): the medals earned on the recap date, from the same winners as
+     * {@code games}; empty when nobody earned one, and null when the server could not compute them
+     * (an unexpected error, logged): Memorycard then posts the recap without medals.
+     */
+    public record RecapData(LocalDate recapDate, String reportingZone, List<RecapGame> games,
+                            List<RecapMedal> medals) {
     }
 
     /** One game's board for the recap date; only games with at least one result are listed. */
@@ -32,6 +38,15 @@ public final class RecapApi {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record RecapEntry(int rank, boolean winner, String discordUserId, Integer score, Integer maxScore,
                              Boolean solved, Integer attempts, Integer maxAttempts) {
+    }
+
+    /**
+     * A medal earned on the recap date: {@code medal} is its key (also the Discord emoji's name),
+     * {@code kind} {@code multikill} or {@code streak}, and {@code value} the games won that day or
+     * the streak's length in days. Ordered by each player's first win in {@code games}, a
+     * multikill before a spree.
+     */
+    public record RecapMedal(String discordUserId, String medal, String name, String kind, int value) {
     }
 
     // --- Claims and posting state ---------------------------------------------------------------
