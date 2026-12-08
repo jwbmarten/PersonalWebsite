@@ -53,11 +53,12 @@ export type ArcadeVariant = keyof typeof ARCADE_VARIANTS;
 
 /**
  * The longest names (joined with " & ", in characters) shown on each variant's screen; longer
- * ones are shown beside it instead, and the screen keeps the result. The compact cabinet (phones)
- * never shows names: they always go under the game chip, whatever their length, and its screen
- * shows only the result and its unit (D108).
+ * ones are shown beside it instead, and the screen keeps the result. Daily winners place their
+ * names the same way whatever their length (D108): never on the compact cabinet (phones: they go
+ * under the game chip, and the screen shows only the result and its unit), always on the neutral
+ * screen (from 640 px: long names and ties wrap and step down there; see memorycard.css).
  */
-export const ARCADE_NAME_LIMIT: Record<ArcadeVariant, number> = { full: 24, compact: 0, screen: 20 };
+export const ARCADE_NAME_LIMIT: Record<ArcadeVariant, number> = { full: 24, compact: 0, screen: Infinity };
 
 const pct = (n: number): string => `${Math.round(n * 1e6) / 1e4}%`;
 

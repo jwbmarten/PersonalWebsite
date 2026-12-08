@@ -1469,6 +1469,33 @@
     font-size: clamp(0.8rem, min(22cqh, 235cqw / var(--mc-names-len, 6)), 2.1rem);
     line-height: 0.92;
   }
+  /* Long names and ties (D108; over 24 characters, the s and xs sizes) stay on this screen too:
+     at the largest of a one-, two- and three-line size, wrapping between words and balanced,
+     with a lower floor. Their podium is a size container that gives up height when the names
+     need it, the trophy and the result scaling with it (at full height they match the other
+     cards'), so everything stays inside the screen. */
+  .mc-arcade--screen .mc-arcade__names--s,
+  .mc-arcade--screen .mc-arcade__names--xs {
+    flex: none;
+    font-size: clamp(0.66rem, max(min(22cqh, 235cqw / var(--mc-names-len, 6)), min(12.5cqh, 400cqw / var(--mc-names-len, 6)), min(9cqh, 560cqw / var(--mc-names-len, 6))), 2.1rem);
+    overflow-wrap: break-word;
+  }
+  .mc-arcade--screen :is(.mc-arcade__names--s, .mc-arcade__names--xs) + .mc-arcade__podium {
+    container-type: size;
+    flex: 0 1 max(55px, 56cqh);
+    min-height: 0;
+    grid-template-rows: 100%;
+  }
+  .mc-arcade--screen :is(.mc-arcade__names--s, .mc-arcade__names--xs) + .mc-arcade__podium .mc-arcade__trophy {
+    height: 87.5cqh;
+  }
+  .mc-arcade--screen :is(.mc-arcade__names--s, .mc-arcade__names--xs) + .mc-arcade__podium .mc-arcade__value {
+    font-size: clamp(1rem, 71.4cqh, 3.6rem);
+  }
+  .mc-arcade--screen :is(.mc-arcade__names--s, .mc-arcade__names--xs) + .mc-arcade__podium .mc-arcade__unit {
+    margin-top: 4.5cqh;
+    font-size: clamp(0.55rem, 17.9cqh, 0.88rem);
+  }
   .mc-arcade--screen .mc-arcade__name {
     text-decoration-color: transparent;
   }

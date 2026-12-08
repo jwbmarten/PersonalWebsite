@@ -738,7 +738,8 @@ describe("Memorycard arcade cabinets", () => {
     assert.equal(screenNames("Comet & Juniper", "screen"), "m");
     assert.equal(screenNames("Comet & Juniper", "compact"), undefined);
     assert.equal(screenNames("Juniper & Falcon & Otter", "full"), "m"); // 24 characters
-    assert.equal(screenNames("Juniper & Falcon & Otter", "screen"), undefined);
+    assert.equal(screenNames("Juniper & Falcon & Otter", "screen"), "m"); // always on the neutral screen (D108)
+    assert.equal(screenNames("Comet & Maximilian Featherstonehaugh & Juniper Wolfeschlegelstein", "screen"), "xs");
     assert.equal(screenNames("Maximilian Featherstonehaugh", "full"), undefined);
   });
 
