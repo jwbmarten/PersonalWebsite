@@ -619,8 +619,8 @@
      colour, the arcade display with the result on its screen (D104: the neutral screen for Daily
      winners, the full cabinet for personal bests; each right under its chip, so they line up
      across the row), then a label or the names too long for the screen, then a short context
-     line. The panel surface, a bevel, a 4px top bar in the game's colour and the panels' hard
-     offset shadow; a faint wash of the game's colour at the top is the only gradient. Phones:
+     line. The panel surface, a bevel, a 4px top bar in the game's colour and a short, soft offset
+     shadow (D115; it was the old panels' 4px black one); a faint wash of the game's colour at the top is the only gradient. Phones:
      one row per card (the owner's mockup, D104): the trophy and laurel emblem, the text, and the
      compact cabinet from the card's top edge to its bottom edge. */
   .mc-feats {
@@ -636,7 +636,7 @@
     --mc-feat-banner: var(--mc-maptap);
     --mc-feat-banner-ink: var(--mc-maptap-ink);
     min-width: 0;
-    filter: drop-shadow(var(--mc-shadow-offset) var(--mc-shadow-offset) 0 var(--shadow)) var(--mc-elev);
+    filter: drop-shadow(2px 2px 0 color-mix(in srgb, var(--shadow) 55%, transparent)) var(--mc-elev);
   }
   .mc-feat--geohistory {
     --mc-feat-line: var(--mc-geohistory-line);
