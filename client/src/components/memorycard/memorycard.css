@@ -4563,7 +4563,10 @@
      streaks', centred. Each medal stacks its artwork (one square box for every medal, with an
      optical scale for the heavier coins), a two-line name box (so the counts line up when a name
      wraps) and the count. Earned: full colour, cream name, gold count; not earned: grey artwork
-     at 35% opacity (CSS only, the same files), muted name and grey zero. No frames or glows. */
+     at 35% opacity (CSS only, the same files), muted name and grey zero. No frames or glows.
+     Set apart from the statistics panels (D124): the title a step larger in gold, each category
+     label centred between hairlines, a gold tint rising from the bottom edge and fading out
+     halfway up, and two emerald laurel halves (ui/Laurel.tsx) ghosted into the bottom corners. */
   .mc-panel--chest .mc-panel__content {
     container: mc-chest / inline-size;
     padding-top: 0.25rem;
@@ -4578,23 +4581,78 @@
     font-weight: 700;
     color: var(--ink-on-panel);
   }
+  .mc-panel--chest {
+    --mc-chest-laurel: #4f9277;
+  }
+  .mc-panel--chest .mc-panel__body {
+    position: relative;
+    background:
+      linear-gradient(to top, color-mix(in srgb, var(--accent) 9%, transparent), transparent 50%),
+      var(--surface-panel);
+  }
+  /* The laurels sit in the body's bottom corners, under the header and the medals. */
+  .mc-panel--chest .mc-panel__header,
+  .mc-panel--chest .mc-panel__content > :not(.mc-chest-laurels) {
+    position: relative;
+    z-index: 1;
+  }
+  .mc-panel--chest .mc-panel__title {
+    font-size: 1.15rem;
+    color: var(--accent);
+  }
+  .mc-chest-laurels {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .mc-chest-laurels svg {
+    position: absolute;
+    bottom: -2.2rem;
+    width: 4.6rem;
+    height: 7.4rem;
+    color: var(--mc-chest-laurel);
+    opacity: 0.15;
+  }
+  .mc-chest-laurels__left {
+    left: 1rem;
+    transform: rotate(-62deg);
+  }
+  .mc-chest-laurels__right {
+    right: 1rem;
+    transform: rotate(62deg);
+  }
   .mc-chest {
     --mc-chest-gap: 0.35rem; /* between medal columns */
     --mc-award-size: 3rem;
     display: grid;
     gap: 0.55rem;
   }
+  /* Below the streaks, the multikills' centred rule is their separator. */
   .mc-chest__group + .mc-chest__group {
     padding-top: 0.55rem;
-    border-top: 1px solid var(--mc-hairline);
   }
   .mc-chest__label {
-    margin: 0 0 0.3rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 0 0.45rem;
     font-family: var(--mc-font-ui);
     font-size: 0.85rem;
     font-weight: 700;
     letter-spacing: 0.01em;
     color: var(--ink-on-panel-muted);
+  }
+  .mc-chest__label::before,
+  .mc-chest__label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgb(245 236 216 / 0.16));
+  }
+  .mc-chest__label::after {
+    background: linear-gradient(90deg, rgb(245 236 216 / 0.16), transparent);
   }
   /* Each medal spans three rows of its list (artwork, name, count) through subgrids, so a row of
      medals shares one name height: the counts line up when a name wraps, with no empty line when

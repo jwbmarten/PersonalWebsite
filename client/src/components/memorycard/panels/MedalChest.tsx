@@ -18,6 +18,7 @@ import runningRiot from "../../../assets/memorycard/medals/running_riot.webp";
 import tripleKill from "../../../assets/memorycard/medals/triple_kill.webp";
 import untouchable from "../../../assets/memorycard/medals/untouchable.webp";
 import { TrophyIcon } from "../ui/icons";
+import { Laurel } from "../ui/Laurel";
 import { Panel } from "../ui/Panel";
 import { ErrorState, Loading } from "../ui/StatusState";
 import type { QueryState } from "../useGamesQuery";
@@ -51,6 +52,10 @@ export function MedalChest({ query, slug }: { query: QueryState<MedalTable>; slu
       ) : (
         <Medals streaks={chest.streaks} multikills={chest.multikills} />
       )}
+      <span className="mc-chest-laurels" aria-hidden="true">
+        <Laurel side="left" className="mc-chest-laurels__left" />
+        <Laurel side="right" className="mc-chest-laurels__right" />
+      </span>
     </Panel>
   );
 }
@@ -117,7 +122,7 @@ function Medals({ streaks, multikills }: { streaks: ChestMedal[]; multikills: Ch
   return (
     <div className="mc-chest" ref={root}>
       {group("Winning streaks", streaks, "streaks")}
-      {multikills.length > 0 && group("Multikills", multikills, "multikills")}
+      {multikills.length > 0 && group("Multiwins", multikills, "multikills")}
     </div>
   );
 }
