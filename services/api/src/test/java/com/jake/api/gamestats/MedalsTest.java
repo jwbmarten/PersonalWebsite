@@ -17,16 +17,20 @@ import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The medal rules of D120 as the server computes them (D121), without a database. Wins are given
+ * The medal rules of D120 as the server computes them (D121), from the D122 eligibility date,
+ * without a database. The rule tests start on {@link Medals#ELIGIBLE_FROM}, the first day that
+ * counts; the eligibility tests reach back before it. Wins are given
  * directly here; that they are exactly the boards' winner flags is tested in
  * {@code StatsCalculatorTest} and, end to end, in {@code MedalsDatabaseTest}.
  */
 class MedalsTest {
 
-    static final LocalDate D1 = LocalDate.of(2026, 11, 1);
+    static final LocalDate D1 = Medals.ELIGIBLE_FROM;
+    static final LocalDate DEC_8 = LocalDate.of(2026, 12, 8);
     static final long ALICE = 1;
     static final long BOB = 2;
 
@@ -194,6 +198,73 @@ class MedalsTest {
                 .containsExactly(LocalDate.of(2028, 3, 1)); // 2028 is a leap year: Feb 29 is a day
     }
 
+    // --- Eligibility (D122) --------------------------------------------------------------------
+
+    @Test
+    void medalsCountFromDecemberEighthTwentyTwentySixInclusive() {
+        assertThat(Medals.ELIGIBLE_FROM).isEqualTo(DEC_8);
+    }
+
+    @Test
+    void multikillsBeforeTheCutoffAreIgnoredAndOnItAreAwarded() {
+        LocalDate dec7 = DEC_8.minusDays(1);
+        List<Medals.Win<String>> wins = List.of(
+                win(ALICE, LocalDate.of(2026, 3, 1), "maptap"), win(ALICE, LocalDate.of(2026, 3, 1), "geohistory"),
+                win(ALICE, dec7, "maptap"), win(ALICE, dec7, "geohistory"), win(ALICE, dec7, "tradle"),
+                win(BOB, DEC_8, "maptap"), win(BOB, DEC_8, "geohistory"));
+        assertThat(Medals.awards(wins)).extracting(Medals.Award::date, Medals.Award::playerId,
+                a -> a.medal().key(), Medals.Award::value).containsExactly(tuple(DEC_8, BOB, "double_kill", 2));
+    }
+
+    @Test
+    void theCutoffDayCountsTowardBothAMultikillAndAStreak() {
+        List<Medals.Win<String>> wins = new ArrayList<>(run(ALICE, DEC_8, 5));
+        wins.add(win(ALICE, DEC_8, "geohistory"));
+        assertThat(Medals.awards(wins)).extracting(Medals.Award::date, a -> a.medal().key(), Medals.Award::value)
+                .containsExactly(tuple(DEC_8, "double_kill", 2), tuple(DEC_8.plusDays(4), "killing_spree", 5));
+    }
+
+    @Test
+    void aStreakSpanningTheCutoffCountsOnlyItsDaysFromTheCutoff() {
+        // Won every day from November 20 to December 20: 31 days, 11 of them before the cutoff.
+        List<Medals.Win<String>> wins = run(ALICE, LocalDate.of(2026, 11, 20), 31);
+        assertThat(Medals.awards(wins)).extracting(Medals.Award::date, a -> a.medal().key(), Medals.Award::value)
+                .containsExactly(tuple(LocalDate.of(2026, 12, 12), "killing_spree", 5),
+                        tuple(LocalDate.of(2026, 12, 17), "killing_frenzy", 10));
+        // Counted from its real start it would have earned medals before the cutoff and Rampage on it.
+        assertThat(Medals.awards(wins, LocalDate.of(2026, 11, 20))).extracting(Medals.Award::date,
+                a -> a.medal().key()).startsWith(tuple(LocalDate.of(2026, 11, 24), "killing_spree"))
+                .contains(tuple(DEC_8.plusDays(1), "rampage"));
+    }
+
+    @Test
+    void aStreakThatEndedJustBeforeTheCutoffDoesNotCarryOver() {
+        List<Medals.Win<String>> wins = new ArrayList<>(run(ALICE, DEC_8.minusDays(4), 4)); // Dec 4–7
+        wins.addAll(run(ALICE, DEC_8, 4)); // Dec 8–11: four eligible days
+        assertThat(Medals.awards(wins)).isEmpty();
+        wins.add(win(ALICE, DEC_8.plusDays(4), "maptap"));
+        assertThat(Medals.awards(wins)).extracting(Medals.Award::date, a -> a.medal().key())
+                .containsExactly(tuple(LocalDate.of(2026, 12, 12), "killing_spree"));
+    }
+
+    /** The earliest day each spree can be earned, for someone who never stops winning. */
+    @ParameterizedTest
+    @CsvSource({"5, killing_spree, 2026-12-12", "10, killing_frenzy, 2026-12-17", "15, running_riot, 2026-12-22",
+            "20, rampage, 2026-12-27", "25, untouchable, 2027-01-01", "30, invincible, 2027-01-06"})
+    void eachStreakMilestoneIsFirstPossibleOnItsDay(int milestone, String key, LocalDate first) {
+        List<Medals.Win<String>> wins = run(ALICE, LocalDate.of(2026, 10, 1), 120);
+        assertThat(Medals.awards(wins).stream().filter(a -> a.medal().key().equals(key)))
+                .extracting(Medals.Award::date, Medals.Award::value).containsExactly(tuple(first, milestone));
+        assertThat(first).isEqualTo(DEC_8.plusDays(milestone - 1L));
+    }
+
+    @Test
+    void anEarlierEligibilityDateIsOnlyAnExplicitChoice() {
+        List<Medals.Win<String>> wins = run(ALICE, LocalDate.of(2026, 9, 20), 5);
+        assertThat(Medals.awards(wins)).isEmpty();
+        assertThat(keys(Medals.awards(wins, LocalDate.of(2026, 9, 20)))).containsExactly("killing_spree");
+    }
+
     // --- Lifetime counts -----------------------------------------------------------------------
 
     @Test
@@ -214,15 +285,19 @@ class MedalsTest {
                 .containsEntry("triple_kill", 0).containsEntry("invincible", 0);
     }
 
-    // --- The bot's D120 rule, for every day ---------------------------------------------------
+    // --- The bot's D120 rule with the D122 cutoff, for every day ------------------------------
 
     /**
-     * The deployed bot's algorithm (Memorycard {@code recaps/medals.py}, D120), restated: for one
-     * recap date, each winner's multikill, and a spree medal when walking back over at most 30
-     * earlier days gives a streak equal to a milestone (31 for anyone still winning 30 days back).
+     * The deployed bot's algorithm (Memorycard {@code recaps/medals.py}, D120, with its D122
+     * cutoff patch), restated: nothing for a recap date before the cutoff; otherwise each winner's
+     * multikill, and a spree medal when walking back over at most 30 earlier days, never past the
+     * cutoff, gives a streak equal to a milestone (31 for anyone still winning 30 days back).
      */
     static List<String> botMedals(Map<LocalDate, Map<Long, Set<String>>> wins, LocalDate date) {
         List<String> medals = new ArrayList<>();
+        if (date.isBefore(Medals.ELIGIBLE_FROM)) {
+            return medals;
+        }
         Map<Long, Set<String>> today = wins.getOrDefault(date, Map.of());
         for (Map.Entry<Long, Set<String>> player : new java.util.TreeMap<>(today).entrySet()) {
             int count = player.getValue().size();
@@ -232,7 +307,9 @@ class MedalsTest {
             }
             int streak = 31;
             for (int back = 1; back <= 30; back++) {
-                if (!wins.getOrDefault(date.minusDays(back), Map.of()).containsKey(player.getKey())) {
+                LocalDate earlier = date.minusDays(back);
+                if (earlier.isBefore(Medals.ELIGIBLE_FROM)
+                        || !wins.getOrDefault(earlier, Map.of()).containsKey(player.getKey())) {
                     streak = back;
                     break;
                 }
@@ -252,8 +329,9 @@ class MedalsTest {
         List<Medals.Win<String>> wins = new ArrayList<>();
         Map<LocalDate, Map<Long, Set<String>>> byDate = new HashMap<>();
         List<String> games = List.of("maptap", "geohistory", "tradle", "fourth");
+        LocalDate first = D1.minusDays(60); // streaks of every length are running at the cutoff
         LocalDate last = D1.plusDays(200);
-        for (LocalDate day = D1; !day.isAfter(last); day = day.plusDays(1)) {
+        for (LocalDate day = first; !day.isAfter(last); day = day.plusDays(1)) {
             for (long player = 1; player <= 3; player++) {
                 for (String game : games) {
                     if (random.nextDouble() < winRate * (game.equals("fourth") ? 0.3 : 1)) {
@@ -266,7 +344,7 @@ class MedalsTest {
         }
         List<Medals.Award> awards = Medals.awards(wins);
         Set<String> seen = new TreeSet<>();
-        for (LocalDate day = D1; !day.isAfter(last); day = day.plusDays(1)) {
+        for (LocalDate day = first; !day.isAfter(last); day = day.plusDays(1)) {
             LocalDate date = day;
             List<String> server = awards.stream().filter(a -> a.date().equals(date))
                     .map(a -> a.playerId() + ":" + a.medal().key()).toList();

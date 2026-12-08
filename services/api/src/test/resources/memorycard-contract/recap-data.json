@@ -82,13 +82,5 @@
       ]
     }
   ],
-  "medals": [
-    {
-      "discordUserId": "1002",
-      "medal": "double_kill",
-      "name": "Double Kill",
-      "kind": "multikill",
-      "value": 2
-    }
-  ]
+  "medals": []
 }

@@ -15,7 +15,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -34,10 +37,12 @@ import com.jake.api.gamestats.Stats;
  * PUBLIC) and the recap's medals ({@code GET /internal/memorycard/recaps/{date}}, population ALL)
  * from real counted results, with the same winners as the boards.
  *
- * <p>The league, D1 = 2026-03-01: Alice and Carol (public) play MapTap and GeoHistory on D1–D5
- * and Alice wins both every day; on D5 Alice also wins Tradle. Bob (hidden) beats Alice at both
- * games on D3 only. Dave (public) has one solo result. Day 5's results are posted after midnight
- * UTC, still D5 in New York, and dated D5 by the puzzle.
+ * <p>The league, D1 = 2026-12-08, the medal eligibility date (D122): Alice and Carol (public)
+ * play MapTap and GeoHistory on D1–D5 and Alice wins both every day; on D5 Alice also wins Tradle.
+ * They played the same way on the five days before D1 (December 3–7), which earn nothing, so
+ * Alice's winning run spans the cutoff. Bob (hidden) beats Alice at both games on D3 only. Dave
+ * (public) has one solo result. Day 5's results are posted after midnight UTC, still D5 in New
+ * York, and dated D5 by the puzzle.
  */
 class MedalsDatabaseTest extends MemorycardDatabaseTest {
 
@@ -45,7 +50,8 @@ class MedalsDatabaseTest extends MemorycardDatabaseTest {
     static final long BOB = 412_345_678_901_234_502L;
     static final long CAROL = 412_345_678_901_234_503L;
     static final long DAVE = 412_345_678_901_234_504L;
-    static final LocalDate D1 = LocalDate.of(2026, 3, 1);
+    static final LocalDate D1 = LocalDate.of(2026, 12, 8);
+    static final LocalDate BEFORE = D1.minusDays(5);
     static final LocalDate EPOCH = LocalDate.of(2022, 3, 7);
     static final Pattern SNOWFLAKE = Pattern.compile("\\d{17,}");
 
@@ -58,6 +64,11 @@ class MedalsDatabaseTest extends MemorycardDatabaseTest {
 
     @BeforeEach
     void league() {
+        clock.set(Instant.parse("2027-01-15T17:00:00Z")); // every result below is in the past
+        for (LocalDate day = BEFORE; day.isBefore(D1); day = day.plusDays(1)) {
+            post(ALICE, evening(day), mapTap(0, day, 900), geoHistory(1, day, 900));
+            post(CAROL, evening(day), mapTap(0, day, 600), geoHistory(1, day, 600));
+        }
         for (int i = 0; i < 5; i++) {
             LocalDate day = D1.plusDays(i);
             Instant posted = i == 4 ? day.plusDays(1).atTime(3, 30).toInstant(ZoneOffset.UTC) : evening(day);
@@ -101,7 +112,9 @@ class MedalsDatabaseTest extends MemorycardDatabaseTest {
         // Every public player with a counted result, in name order; Bob is hidden and absent.
         assertThat(table.players()).extracting(p -> p.player().slug()).containsExactly("alice", "carol", "dave");
         // Hidden Bob changes nothing public: Alice won both games on D1–D4 (Double Kills), all three
-        // on D5 (Triple Kill) and so reached a five-day streak on D5.
+        // on D5 (Triple Kill) and so reached a five-day streak on D5. Her Double Kills and winning
+        // days before D1 count for nothing: no Killing Frenzy on D5, although she has won ten days
+        // in a row, and her one Killing Spree is D5's, not December 7's.
         assertThat(publicCounts("alice")).containsEntry("double_kill", 4).containsEntry("triple_kill", 1)
                 .containsEntry("killing_spree", 1).containsEntry("killing_frenzy", 0).containsEntry("overkill", 0);
         // Losses and a solo result win nothing: every medal is listed at zero.
@@ -148,6 +161,94 @@ class MedalsDatabaseTest extends MemorycardDatabaseTest {
         admin.exclude(tradle, "synthetic exclusion");
         assertThat(publicCounts("alice")).containsEntry("double_kill", 5).containsEntry("triple_kill", 0)
                 .containsEntry("killing_spree", 1);
+    }
+
+    // --- Eligibility (D122) --------------------------------------------------------------------
+
+    @Test
+    void historyBeforeTheCutoffStillCountsEverywhereElse() {
+        // Alice's December 3–7 results are counted and she is those days' winner, as before.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM game_results r JOIN game_players p ON p.id = r.player_id
+                WHERE p.discord_user_id = ? AND r.puzzle_date < ?""", Long.class, ALICE, D1)).isEqualTo(10);
+        assertThat(recaps.data(D1.minusDays(1)).games()).hasSize(2).allSatisfy(game -> assertThat(game.entries())
+                .anySatisfy(entry -> assertThat(entry.winner()).isTrue()));
+    }
+
+    @Test
+    void aRecapBeforeTheCutoffHasNoMedalsEvenWithWinners() throws Exception {
+        for (LocalDate day = BEFORE; day.isBefore(D1); day = day.plusDays(1)) {
+            assertThat(recaps.data(day).medals()).as(day.toString()).isEmpty();
+        }
+        // On the wire: an empty list, not null (null means "medals unavailable" to Memorycard).
+        JsonNode medals = mapper.readTree(recapJson(D1.minusDays(1))).get("medals");
+        assertThat(medals.isArray()).isTrue();
+        assertThat(medals).isEmpty();
+    }
+
+    @Test
+    void theCutoffDaysMedalsOnTheWire() throws Exception {
+        // D1, the cutoff day itself: Alice's Double Kill counts; her run before it does not.
+        assertThat(mapper.readTree(recapJson(D1)).get("medals").toString()).isEqualTo("[{\"discordUserId\":\""
+                + ALICE + "\",\"medal\":\"double_kill\",\"name\":\"Double Kill\",\"kind\":\"multikill\",\"value\":2}]");
+    }
+
+    String recapJson(LocalDate date) throws Exception {
+        return mvc.perform(get("/internal/memorycard/recaps/" + date).header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    /** Each player's medals summed over every recap, from before the league to after it. */
+    Map<String, Map<String, Integer>> recapTotals() {
+        Map<String, Map<String, Integer>> totals = new HashMap<>();
+        for (LocalDate day = BEFORE.minusDays(3); !day.isAfter(D1.plusDays(20)); day = day.plusDays(1)) {
+            for (RecapApi.RecapMedal medal : recaps.data(day).medals()) {
+                totals.computeIfAbsent(medal.discordUserId(), id -> new TreeMap<>()).merge(medal.medal(), 1,
+                        Integer::sum);
+            }
+        }
+        return totals;
+    }
+
+    static Map<String, Integer> nonZero(Map<String, Integer> counts) {
+        Map<String, Integer> kept = new TreeMap<>();
+        counts.forEach((key, count) -> {
+            if (count > 0) {
+                kept.put(key, count);
+            }
+        });
+        return kept;
+    }
+
+    @Test
+    void theMedalChestIsTheSumOfEveryRecapsMedalsWhenThePopulationsAgree() {
+        // Bob public: the public boards and the recaps rank the same people, so each public
+        // player's Medal Chest is exactly the medals the recaps announced, cutoff included.
+        admin.updatePlayer(BOB, new AdminApi.PlayerUpdate(true, "Bob", "bob"));
+        Map<String, Map<String, Integer>> announced = recapTotals();
+        Map<String, Long> ids = Map.of("alice", ALICE, "bob", BOB, "carol", CAROL, "dave", DAVE);
+        List<Stats.PlayerMedals<PlayerView.PublicPlayer>> chests = stats.publicMedals().players();
+        assertThat(chests).hasSize(4);
+        for (Stats.PlayerMedals<PlayerView.PublicPlayer> chest : chests) {
+            String id = Long.toString(ids.get(chest.player().slug()));
+            assertThat(nonZero(chest.counts())).as(chest.player().slug())
+                    .isEqualTo(announced.getOrDefault(id, Map.of()));
+        }
+        assertThat(announced.get(Long.toString(ALICE))).containsOnly(Map.entry("double_kill", 3),
+                Map.entry("triple_kill", 1));
+    }
+
+    @Test
+    void theMedalChestDiffersFromTheRecapsOnlyThroughHiddenPlayers() {
+        // Bob hidden (D7): the recaps rank him, the public boards do not. On D3 the recap gave the
+        // Double Kill to Bob and broke Alice's run; publicly Alice won D3 and kept her streak.
+        Map<String, Map<String, Integer>> announced = recapTotals();
+        assertThat(announced.get(Long.toString(ALICE))).containsOnly(Map.entry("double_kill", 3),
+                Map.entry("triple_kill", 1));
+        assertThat(announced.get(Long.toString(BOB))).containsOnly(Map.entry("double_kill", 1));
+        assertThat(nonZero(publicCounts("alice"))).containsOnly(Map.entry("double_kill", 4),
+                Map.entry("triple_kill", 1), Map.entry("killing_spree", 1));
+        assertThat(nonZero(publicCounts("carol"))).isEmpty();
     }
 
     // --- The recap's medals (population ALL) ---------------------------------------------------

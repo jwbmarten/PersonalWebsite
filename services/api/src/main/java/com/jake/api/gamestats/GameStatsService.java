@@ -240,12 +240,25 @@ public class GameStatsService {
         return new MedalInput<>(ordered, wins, games.size());
     }
 
-    /** Every public player's lifetime medal counts (the profiles' Medal Chest). */
+    /**
+     * Every public player's lifetime medal counts (the profiles' Medal Chest), from
+     * {@link Medals#ELIGIBLE_FROM} like the recap's (D122).
+     */
     public Stats.MedalTable<PlayerView.PublicPlayer> publicMedals() {
+        return publicMedals(Medals.ELIGIBLE_FROM);
+    }
+
+    /**
+     * {@link #publicMedals()} as if medals counted from {@code eligibleFrom}. Only the synthetic
+     * dev preview's recorder passes another date (its league predates the cutoff); no endpoint
+     * does.
+     */
+    public Stats.MedalTable<PlayerView.PublicPlayer> publicMedals(LocalDate eligibleFrom) {
         MedalInput<PlayerView.PublicPlayer> input = medalInput(PlayerView.PUBLIC);
         List<Stats.MedalInfo> medals = Medals.ALL.stream().map(m -> new Stats.MedalInfo(m.key(), m.name(),
                 m.kind().code(), m.threshold(), m.achievable(input.games()))).toList();
-        return new Stats.MedalTable<>(medals, Medals.counts(input.players(), Medals.awards(input.wins())));
+        return new Stats.MedalTable<>(medals,
+                Medals.counts(input.players(), Medals.awards(input.wins(), eligibleFrom)));
     }
 
     // --- Helpers -----------------------------------------------------------------------------

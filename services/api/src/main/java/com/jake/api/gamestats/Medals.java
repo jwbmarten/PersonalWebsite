@@ -31,8 +31,11 @@ import java.util.TreeSet;
  *       count once, and a day without a win ends the streak. A spree medal is awarded only on the
  *       day the streak reaches its exact milestone (5, 10, 15, 20, 25, 30), so a streak of 6
  *       earns nothing new and a streak of 40 has earned each of the six once.</li>
- *   <li>A player can earn a multikill and a spree medal on the same day. All history counts,
- *       including results imported from before the bot went live.</li>
+ *   <li>A player can earn a multikill and a spree medal on the same day.</li>
+ *   <li><b>Eligibility (D122):</b> only wins dated {@link #ELIGIBLE_FROM} or later count, so
+ *       nothing is awarded retroactively and everyone starts level. A streak cannot reach back
+ *       before that date: the earliest Killing Spree is its fifth day, 2026-12-12. Results before
+ *       it still count everywhere else (boards, personal bests, game streaks).</li>
  * </ul>
  */
 public final class Medals {
@@ -49,6 +52,12 @@ public final class Medals {
             return name().toLowerCase(Locale.ROOT);
         }
     }
+
+    /**
+     * The first puzzle date (America/New_York, inclusive) whose wins earn medals (D122): the one
+     * cutoff for the Discord recap and the public Medal Chest alike. Permanent; never move it.
+     */
+    public static final LocalDate ELIGIBLE_FROM = LocalDate.of(2026, 12, 8);
 
     /** A medal: its key (also the Discord emoji's name), display name, kind and threshold. */
     public record Medal(String key, String name, Kind kind, int threshold) {
@@ -97,12 +106,24 @@ public final class Medals {
     }
 
     /**
-     * Every medal the wins earn, all time: by date, then internal player ID, a multikill before a
-     * spree. Wins in any order; the same win given twice counts once.
+     * Every medal the wins earn from {@link #ELIGIBLE_FROM}: by date, then internal player ID, a
+     * multikill before a spree. Wins in any order; the same win given twice counts once.
      */
     public static <P> List<Award> awards(List<Win<P>> wins) {
+        return awards(wins, ELIGIBLE_FROM);
+    }
+
+    /**
+     * {@link #awards(List)} as if medals counted from {@code eligibleFrom}: wins dated earlier are
+     * ignored, so no streak reaches back past it. Production always uses {@link #ELIGIBLE_FROM};
+     * another date is only for the synthetic dev preview, whose league predates the cutoff.
+     */
+    public static <P> List<Award> awards(List<Win<P>> wins, LocalDate eligibleFrom) {
         Map<Long, TreeMap<LocalDate, Set<String>>> days = new TreeMap<>();
         for (Win<P> win : wins) {
+            if (win.date().isBefore(eligibleFrom)) {
+                continue;
+            }
             days.computeIfAbsent(win.playerId(), id -> new TreeMap<>())
                     .computeIfAbsent(win.date(), d -> new TreeSet<>()).add(win.game());
         }

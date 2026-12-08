@@ -92,7 +92,8 @@ public class RecapService {
 
     /**
      * The medals earned on {@code date} (D120, D121), ordered by each player's first win in the
-     * recap's games, a multikill before a spree. A database error propagates like any read of the
+     * recap's games, a multikill before a spree. Only wins from {@link Medals#ELIGIBLE_FROM} count
+     * (D122), the same cutoff as the public Medal Chest, so a date before it has an empty list. A database error propagates like any read of the
      * day (Memorycard retries); any other error is logged and gives null, so a medals bug never
      * holds the recap back. Logs carry the date and the exception's type only.
      */

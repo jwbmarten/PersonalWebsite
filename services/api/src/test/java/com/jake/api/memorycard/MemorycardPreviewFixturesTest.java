@@ -86,6 +86,7 @@ class MemorycardPreviewFixturesTest extends MemorycardDatabaseTest {
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
+    @Autowired com.jake.api.gamestats.GameStatsService stats;
 
     final Random random = new Random(20_261_203L);
     long nextMessage = 712_345_678_901_000_000L;
@@ -107,6 +108,17 @@ class MemorycardPreviewFixturesTest extends MemorycardDatabaseTest {
             assertThat(SNOWFLAKE.matcher(body).find()).as(path + " has no identifiers").isFalse();
             fixtures.set(path, mapper.readTree(body));
         }
+        // Medals count from 2026-12-08 (D122) and the whole league is older, so the endpoint
+        // rightly reports none. The preview still needs earned medals to review the Medal Chest:
+        // it records them as if eligibility began on the league's first day. The rest of the
+        // table (medals, achievability, players) is the endpoint's own.
+        JsonNode medals = fixtures.get("/games/medals");
+        assertThat(medals.get("players")).isNotEmpty().allSatisfy(player -> assertThat(player.get("counts")
+                .properties()).allSatisfy(count -> assertThat(count.getValue().asInt()).isZero()));
+        JsonNode preview = mapper.valueToTree(stats.publicMedals(FIRST));
+        assertThat(preview.get("medals")).isEqualTo(medals.get("medals"));
+        assertThat(preview.get("players").findValues("player")).isEqualTo(medals.get("players").findValues("player"));
+        fixtures.set("/games/medals", preview);
         // The hidden player plays (and would win) nearly every day, yet is nowhere in public.
         assertThat(fixtures.toString()).doesNotContain("512345678901234599");
 
