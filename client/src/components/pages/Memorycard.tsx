@@ -143,7 +143,7 @@ export default function Memorycard(): JSX.Element {
             </Routes>
           </DashboardCtx.Provider>
         ) : (
-          <Panel title={error ? "Scoreboard unavailable" : "Loading the scoreboard"} tone="light">
+          <Panel title={error ? "Scoreboard unavailable" : "Loading the scoreboard"}>
             {error ? <ErrorState error={error} onRetry={() => setAttempt((n) => n + 1)} /> : <Loading rows={6} />}
           </Panel>
         )}
@@ -162,7 +162,7 @@ function PreviewBanner({ mode }: { mode: PreviewMode }): JSX.Element {
           {mode === "empty" || mode === "error" ? "" : " Invented players and results, recorded from the real API."}{" "}
           Development server only.
         </span>
-        <a className="mc-button mc-slant ml-auto" href="?preview=0">
+        <a className="mc-button ml-auto" href="?preview=0">
           Exit preview
         </a>
       </div>
@@ -173,7 +173,7 @@ function PreviewBanner({ mode }: { mode: PreviewMode }): JSX.Element {
 function NotFound(): JSX.Element {
   return (
     <div>
-      <Panel title="Not found" tone="light">
+      <Panel title="Not found">
         <p className="m-0">
           This page isn't part of the scoreboard.{" "}
           <NavLink className="mc-link" to="/memorycard">

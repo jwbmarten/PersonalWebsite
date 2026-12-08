@@ -22,7 +22,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
     <div role="alert" className="flex flex-wrap items-center gap-3 py-2 text-sm">
       <span>{describeError(error)}</span>
       {onRetry && (
-        <button type="button" className="mc-button mc-slant" onClick={onRetry}>
+        <button type="button" className="mc-button" onClick={onRetry}>
           Retry
         </button>
       )}

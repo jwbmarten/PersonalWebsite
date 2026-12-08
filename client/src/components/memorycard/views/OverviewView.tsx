@@ -131,7 +131,7 @@ export function OverviewView(): JSX.Element {
    * footer.
    */
   const gameCard = (game: GameSlug, detail: { label?: string; body: () => ReactNode; footer?: ReactNode }) => (
-    <Panel title={GAMES[game].name} icon={<GameIcon game={game} />} tone="light" game={game} flush headingLevel={3}
+    <Panel title={GAMES[game].name} icon={<GameIcon game={game} />} game={game} flush headingLevel={3}
       period={dayPeriod} footer={detail.footer} className="mc-panel--daily mc-gamecard">
       <Query query={daily} rows={6} isEmpty={(d) => !boardsByGame(d)[game]}
         empty={<span className="block px-4 py-3">{waiting(GAMES[game].name)}</span>}>
@@ -270,7 +270,7 @@ function TodayStatus({ following, isToday, onFollow }: { following: boolean; isT
     );
   }
   return (
-    <button type="button" className="mc-button mc-slant mc-button--quiet" onClick={onFollow}
+    <button type="button" className="mc-button mc-button--quiet" onClick={onFollow}
       title="Show today in New York, updating automatically">
       {isToday ? "Follow today" : "Back to today"}
     </button>
@@ -346,7 +346,7 @@ function PerformanceBody({ choice, puzzles, from, to, days }: {
       {failed.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
           <span>{failed.map(([g]) => GAMES[g].name).join(" and ")} could not be loaded and {failed.length > 1 ? "are" : "is"} not shown.</span>
-          <button type="button" className="mc-button mc-slant" onClick={retryFailed}>Retry</button>
+          <button type="button" className="mc-button" onClick={retryFailed}>Retry</button>
         </div>
       )}
       <PerformanceStack lists={lists} from={from} to={to} aside={(g, list) => <StackExtremes list={list} game={g} />} />

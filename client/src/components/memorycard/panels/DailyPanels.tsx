@@ -31,15 +31,15 @@ export function DateStepper({ date, max, onChange }: DateStepperProps): JSX.Elem
   const next = addDays(date, 1);
   return (
     <div className="mc-stepper" role="group" aria-label="Puzzle date">
-      <button type="button" className="mc-stepper__button mc-slant" onClick={() => onChange(previous)}
+      <button type="button" className="mc-stepper__button" onClick={() => onChange(previous)}
         aria-label={`Previous day, ${formatLongDate(previous)}`}>
         <ChevronLeft />
       </button>
-      <div className="mc-stepper__date mc-slant">
+      <div className="mc-stepper__date">
         <label htmlFor={inputId} className="mc-sr-only">
           Choose a puzzle date
         </label>
-        <span className="mc-display whitespace-nowrap tracking-[0.1em] text-[length:var(--mc-date-size-phone)] sm:text-[length:var(--mc-date-size)]" aria-live="polite">
+        <span className="whitespace-nowrap text-[length:var(--mc-date-size-phone)] sm:text-[length:var(--mc-date-size)]" aria-live="polite">
           {formatLongDate(date)}
         </span>
         <input
@@ -53,7 +53,7 @@ export function DateStepper({ date, max, onChange }: DateStepperProps): JSX.Elem
           }}
         />
       </div>
-      <button type="button" className="mc-stepper__button mc-slant" onClick={() => onChange(next)}
+      <button type="button" className="mc-stepper__button" onClick={() => onChange(next)}
         disabled={next > max} aria-label={`Next day, ${formatLongDate(next)}`}>
         <ChevronRight />
       </button>

@@ -39,12 +39,12 @@
 .mc-root {
   color-scheme: dark;
   --surface-page: #10151f;
-  --surface-raised: #1c303e;
+  --surface-raised: #14212b;
   --surface-sunken: #263d4b;
-  --surface-elevated: #304653;
+  --surface-elevated: #192b37;
   --surface-panel-head: #090d12;
-  --surface-panel: #1c303e;
-  --surface-panel-raised: #14222d;
+  --surface-panel: #14212b;
+  --surface-panel-raised: #0d161d;
   --ink: #f5ecd8;
   --ink-muted: #b8c6cf;
   --ink-on-panel: #f5ecd8;

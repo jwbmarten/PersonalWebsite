@@ -124,7 +124,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
       <div className="flex flex-col gap-[var(--mc-gap)]">
         <BackToPlayers />
         <ViewHeader title="Players" />
-        <Panel title="Player not found" tone="light">
+        <Panel title="Player not found">
           <ErrorState error={history.error} />
           <Link className="mc-link" to="/memorycard/players">See all public players</Link>
         </Panel>

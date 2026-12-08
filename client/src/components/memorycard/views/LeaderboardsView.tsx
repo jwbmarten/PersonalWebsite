@@ -60,7 +60,7 @@ function GameLeaderboard({ game, range, period }: { game: GameSlug; range: Range
 
   return (
     <div ref={ref} className="mc-lb-section">
-      <Panel title={`${name} leaderboard`} icon={<GameIcon game={game} />} game={game} tone="light" flush id={`mc-lb-${game}`}
+      <Panel title={`${name} leaderboard`} icon={<GameIcon game={game} />} game={game} flush id={`mc-lb-${game}`}
         period={period}
         footer={board.status === "success" && board.data.players.length > 0
           ? describeEligibility(board.data.rule)

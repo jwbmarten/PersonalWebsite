@@ -181,7 +181,7 @@ function PersonalBestCard({ game, records, board, slug }: {
     return (
       <FeatureCard game={game} wide="full" titled muted label={label} screen={(variant) => screen(variant)}>
         <span className="mc-feat__error" role="alert">{describeError(records.error)}</span>
-        <button type="button" className="mc-button mc-slant" onClick={records.retry}>Retry</button>
+        <button type="button" className="mc-button" onClick={records.retry}>Retry</button>
       </FeatureCard>
     );
   }

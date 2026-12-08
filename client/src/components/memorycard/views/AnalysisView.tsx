@@ -49,7 +49,7 @@ export function AnalysisView(): JSX.Element {
     </Panel>
   );
   const historyPanel = (
-    <Panel title={`${name} game history`} icon={<TrophyIcon />} tone="light" flush period={period}
+    <Panel title={`${name} game history`} icon={<TrophyIcon />} flush period={period}
       footer={HISTORY_NOTES[game]}>
       <Query query={puzzles} rows={8} isEmpty={(l) => l.puzzles.length === 0} empty={noResults}>
         {(list) => <GameHistoryTable key={listKey} list={list} game={game} />}
@@ -71,7 +71,7 @@ export function AnalysisView(): JSX.Element {
       </div>
 
       {range.range === null ? (
-        <Panel title="Choose a period" tone="light">
+        <Panel title="Choose a period">
           <p className="m-0">{range.problem}</p>
         </Panel>
       ) : (
@@ -324,7 +324,7 @@ function GameHistoryTable({ list, game }: { list: PuzzleList; game: GameSlug }):
           Showing {formatInteger(visible.length)} of {formatInteger(puzzles.length)} puzzles
         </span>
         {visible.length < puzzles.length && (
-          <button type="button" className="mc-button mc-slant"
+          <button type="button" className="mc-button mc-button--quiet"
             onClick={() => setShown((n) => n + HISTORY_PAGE)}>
             Show {Math.min(HISTORY_PAGE, puzzles.length - visible.length)} more
           </button>
