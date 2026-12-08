@@ -1059,6 +1059,40 @@
       font-size: 0.72rem;
       line-height: 1.3;
     }
+    /* Daily winners on phones (D109, the owner's mockup): no context line (the margin, tie and
+       player count are in Daily results), so the winners take its room: much larger, in the
+       arcade gold, under the chip, the two centred together beside the trophy and the cabinet.
+       Sizes step down with the names' length (headlineSize) and never exceed what their longest
+       word (--mc-headline-word) allows in the column, so names wrap between words. */
+    .mc-winners .mc-feat__context {
+      display: none;
+    }
+    .mc-winners .mc-feat__main {
+      justify-self: stretch;
+      container-type: inline-size;
+    }
+    .mc-winners .mc-feat__headline {
+      --mc-feat-name: 1.7rem;
+      margin-top: 0.3rem !important;
+      font-size: max(0.8rem, min(var(--mc-feat-name), 100cqi / (var(--mc-headline-word, 8) * 0.64)));
+      line-height: 0.98;
+      letter-spacing: -0.015em;
+      color: var(--accent);
+    }
+    /* Tied winners at most a step down, so a two-name tie keeps the row's height. */
+    .mc-winners .mc-feat__headline--m,
+    .mc-winners .mc-feat__headline:has(.mc-feat__amp):not(.mc-feat__headline--s, .mc-feat__headline--xs) {
+      --mc-feat-name: 1.35rem;
+    }
+    .mc-winners .mc-feat__headline--s {
+      --mc-feat-name: 1.15rem;
+    }
+    .mc-winners .mc-feat__headline--xs {
+      --mc-feat-name: 0.9rem;
+    }
+    .mc-winners .mc-feat__amp {
+      color: inherit;
+    }
   }
   /* The narrowest phones (under 360px): a smaller emblem and tighter gutters keep the text's room. */
   @media (max-width: 359px) {
@@ -1457,62 +1491,47 @@
   .mc-arcade--compact .mc-arcade__note {
     font-size: clamp(0.72rem, 22cqh, 0.9rem);
   }
-  /* The Daily winners screen from 640px (D106, the owner's mockup): the names centred at the top
-     over a thin divider their own width, then the trophy on the left and the result on the right,
-     the unit centred under it, the two balanced in the lower part of the screen. The names step
-     down with their length (--mc-names-len) so the longest that fit stay on one line. */
+  /* The Daily winners screen from 640px (D106, the owner's mockup; D109, the owner's mockup with
+     the names first): the winner or tied winners centred at the top in the pixel face and the
+     arcade gold, the largest thing on the screen, over a thin divider their own width; then a
+     smaller trophy beside the result in cream with its unit under it, the two centred together.
+     The names are as large as the screen allows: one line up to 43cqh, stepping down with their
+     length (--mc-names-len); longer names and ties (over 24 characters, D108) at the largest of a
+     one-, two- and three-line size, wrapping between words and balanced; never larger than their
+     longest word (--mc-names-word) allows, so no word is split. Everything stays inside the
+     screen down to 640px. */
   .mc-arcade--screen .mc-arcade__names {
     width: fit-content;
     margin-top: 0 !important;
-    padding: 0 0.1em 0.5cqh;
+    padding: 0 0.1em 0.6cqh;
     border-bottom: 1px solid rgb(245 233 206 / 0.55);
-    font-size: clamp(0.8rem, min(22cqh, 235cqw / var(--mc-names-len, 6)), 2.1rem);
+    font-size: clamp(0.8rem, min(43cqh, 255cqw / var(--mc-names-len, 6), 225cqw / var(--mc-names-word, 6)), 4.2rem);
     line-height: 0.92;
+    color: var(--accent);
   }
-  /* Long names and ties (D108; over 24 characters, the s and xs sizes) stay on this screen too:
-     at the largest of a one-, two- and three-line size, wrapping between words and balanced,
-     with a lower floor. Their podium is a size container that gives up height when the names
-     need it, the trophy and the result scaling with it (at full height they match the other
-     cards'), so everything stays inside the screen. */
-  .mc-arcade--screen .mc-arcade__names--s,
-  .mc-arcade--screen .mc-arcade__names--xs {
-    flex: none;
-    font-size: clamp(0.66rem, max(min(22cqh, 235cqw / var(--mc-names-len, 6)), min(12.5cqh, 400cqw / var(--mc-names-len, 6)), min(9cqh, 560cqw / var(--mc-names-len, 6))), 2.1rem);
+  .mc-arcade--screen :is(.mc-arcade__names--s, .mc-arcade__names--xs) {
+    font-size: clamp(0.66rem, min(max(min(43cqh, 255cqw / var(--mc-names-len, 6)), min(22cqh, 460cqw / var(--mc-names-len, 6)), min(15cqh, 640cqw / var(--mc-names-len, 6))), 225cqw / var(--mc-names-word, 6)), 4.2rem);
     overflow-wrap: break-word;
-  }
-  .mc-arcade--screen :is(.mc-arcade__names--s, .mc-arcade__names--xs) + .mc-arcade__podium {
-    container-type: size;
-    flex: 0 1 max(55px, 56cqh);
-    min-height: 0;
-    grid-template-rows: 100%;
-  }
-  .mc-arcade--screen :is(.mc-arcade__names--s, .mc-arcade__names--xs) + .mc-arcade__podium .mc-arcade__trophy {
-    height: 87.5cqh;
-  }
-  .mc-arcade--screen :is(.mc-arcade__names--s, .mc-arcade__names--xs) + .mc-arcade__podium .mc-arcade__value {
-    font-size: clamp(1rem, 71.4cqh, 3.6rem);
-  }
-  .mc-arcade--screen :is(.mc-arcade__names--s, .mc-arcade__names--xs) + .mc-arcade__podium .mc-arcade__unit {
-    margin-top: 4.5cqh;
-    font-size: clamp(0.55rem, 17.9cqh, 0.88rem);
   }
   .mc-arcade--screen .mc-arcade__name {
     text-decoration-color: transparent;
   }
   .mc-arcade--screen .mc-arcade__name:hover {
-    text-decoration-color: var(--accent);
+    text-decoration-color: var(--color-cream-50);
+  }
+  .mc-arcade--screen .mc-arcade__amp {
+    color: inherit;
   }
   .mc-arcade__podium {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
     align-items: center;
-    justify-items: center;
-    width: 88%;
-    margin: 9cqh 0 6cqh;
+    justify-content: center;
+    gap: 10cqw;
+    margin: 7cqh 0 3cqh;
   }
   .mc-arcade__trophy {
     width: auto;
-    height: max(55px, 49cqh);
+    height: max(24px, 20cqh);
   }
   .mc-arcade--screen .mc-arcade__result {
     margin-top: 0 !important;
@@ -1522,11 +1541,16 @@
     margin-top: 7cqh !important;
   }
   .mc-arcade--screen .mc-arcade__value {
-    font-size: clamp(1.5rem, 40cqh, 3.6rem);
+    font-size: clamp(1.2rem, 27cqh, 2.6rem);
   }
   .mc-arcade--screen .mc-arcade__unit {
     margin-top: 2.5cqh;
     font-size: clamp(0.6rem, 10cqh, 0.88rem);
+  }
+  /* Daily winners' results in cream (D109), on the screen and on phones' compact cabinets, so the
+     gold names lead; personal bests keep their gold figure. */
+  .mc-winners .mc-arcade__value {
+    color: var(--color-cream-50);
   }
   .mc-arcade__note {
     font-family: var(--mc-font-pixel);

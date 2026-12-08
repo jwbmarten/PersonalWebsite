@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { bestPlacing, headlineSize, personalBest, resultUnit, winnerContext } from "../src/lib/memorycard/achievements.ts";
+import { bestPlacing, headlineSize, longestWord, personalBest, resultUnit, winnerContext } from "../src/lib/memorycard/achievements.ts";
 import { ARCADE_ART, ARCADE_VARIANTS, arcadeLayout, screenNames } from "../src/lib/memorycard/arcade.ts";
 import { describeEligibility, eligibilityCount, formatAttempts, formatOrdinal, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
 import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
@@ -563,6 +563,14 @@ describe("Memorycard featured achievements", () => {
     assert.equal(headlineSize("x".repeat(43)), "xs");
     // Counted in characters, not UTF-16 units.
     assert.equal(headlineSize("🦊".repeat(14)), "l");
+  });
+
+  it("measure the longest word, so names wrap between words (D109)", () => {
+    assert.equal(longestWord("Falcon"), 6);
+    assert.equal(longestWord("Falcon & Otter"), 6);
+    assert.equal(longestWord("Comet & Maximilian Featherstonehaugh"), 17);
+    assert.equal(longestWord("🦊🦊🦊 & Al"), 3);
+    assert.equal(longestWord(""), 1);
   });
 
   it("take each personal best from the records, with the leaderboard's count when they agree", () => {

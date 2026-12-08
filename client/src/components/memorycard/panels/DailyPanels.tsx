@@ -8,7 +8,7 @@ import { addDays } from "../../../lib/memorycard/ranges";
 import { formatDecimal, formatInteger, formatLongDate, formatPercent, formatResult } from "../../../lib/memorycard/format";
 import { GAME_SLUGS, GAMES } from "../../../lib/memorycard/games";
 import { routes } from "../../../lib/memorycard/routes";
-import { headlineSize, resultUnit, winnerContext } from "../../../lib/memorycard/achievements";
+import { headlineSize, longestWord, resultUnit, winnerContext } from "../../../lib/memorycard/achievements";
 import { screenNames } from "../../../lib/memorycard/arcade";
 import { boardsByGame, winnerSummary, type WinnerSummary } from "../../../lib/memorycard/transform";
 import type { Board, BoardEntry, Daily, GameSlug } from "../../../lib/memorycard/types";
@@ -91,8 +91,10 @@ export function SectionHead({ id, icon, title, controls }: {
  * One game's featured winner card (D103): the winning result on an arcade display's screen
  * (D104; the neutral screen from 640 px, the compact cabinet on phones), with the winner(s),
  * linked to their profiles, on the screen when they fit and beside it when they don't (on phones
- * always under the chip, D108); then the margin or tie with the player count. Solo puzzles, days
- * without a winner and games nobody played say so.
+ * always under the chip, D108); then the margin or tie with the player count. Since D109 the names
+ * lead: in gold, larger than the result (in cream), and on phones the context line is left to
+ * Daily results (memorycard.css, .mc-winners). Solo puzzles, days without a winner and games
+ * nobody played say so.
  */
 function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | undefined; summary: WinnerSummary | undefined }): JSX.Element {
   if (!summary) return <FeatureCard game={game} wide="screen" trophy muted screen={() => <ArcadeNote>Loading…</ArcadeNote>} />;
@@ -114,6 +116,7 @@ function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | u
           );
         }}
         headlineSize={headlineSize(names)}
+        headlineWord={longestWord(names)}
         headline={(variant) => screenNames(names, variant) ? undefined : players.map((player, i) => (
           <span key={player.slug} className="mc-feat__who">
             {i > 0 && <span className="mc-feat__amp"> &amp; </span>}

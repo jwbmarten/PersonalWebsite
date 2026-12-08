@@ -42,6 +42,12 @@ export function headlineSize(text: string): HeadlineSize {
   return n <= 14 ? "l" : n <= 24 ? "m" : n <= 42 ? "s" : "xs";
 }
 
+/** The longest run of the text that can't wrap (a word, in characters): the stylesheet caps a
+ *  name's size by it, so names wrap between words rather than inside one (D109). */
+export function longestWord(text: string): number {
+  return Math.max(1, ...text.split(/\s+/).map((word) => [...word].length));
+}
+
 /** A player's best result in one game, all time, and how often they reached it. */
 export interface PersonalBest {
   /** The best result; among equal results, the most recent (the API's record order). */

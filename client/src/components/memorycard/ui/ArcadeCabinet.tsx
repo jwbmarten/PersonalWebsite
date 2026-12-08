@@ -14,7 +14,7 @@ import maptapTallArt from "../../../assets/memorycard/arcade/cabinet-maptap-tall
 import tradleTallArt from "../../../assets/memorycard/arcade/cabinet-tradle-tall.png";
 import screenArt from "../../../assets/memorycard/arcade/screen.png";
 import { ARCADE_ART, ARCADE_VARIANTS, arcadeLayout, type ArcadeArtKind, type ArcadeVariant } from "../../../lib/memorycard/arcade";
-import type { HeadlineSize } from "../../../lib/memorycard/achievements";
+import { longestWord, type HeadlineSize } from "../../../lib/memorycard/achievements";
 import { routes } from "../../../lib/memorycard/routes";
 import type { GameSlug, Player } from "../../../lib/memorycard/types";
 import { PixelTrophy } from "./PixelTrophy";
@@ -59,9 +59,10 @@ export function ArcadeLabel({ children }: { children: ReactNode }): JSX.Element 
 
 /** The winners' names on the screen, linked to their profiles for that game. */
 export function ArcadeNames({ game, players, size = "l" }: { game: GameSlug; players: Player[]; size?: HeadlineSize }): JSX.Element {
+  const text = players.map((p) => p.name).join(" & ");
   return (
     <p className={`mc-arcade__names mc-arcade__names--${size}`}
-      style={{ "--mc-names-len": [...players.map((p) => p.name).join(" & ")].length } as CSSProperties}>
+      style={{ "--mc-names-len": [...text].length, "--mc-names-word": longestWord(text) } as CSSProperties}>
       {players.map((player, i) => (
         <Fragment key={player.slug}>
           {i > 0 && <span className="mc-arcade__amp"> &amp; </span>}
