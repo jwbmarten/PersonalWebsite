@@ -177,6 +177,7 @@
     /* Hairline rules between rows and under column headings, and the quiet chart grid. */
     --mc-hairline: rgb(245 236 216 / 0.08);
     --mc-lb-first: color-mix(in srgb, var(--accent) 8%, var(--surface-panel)); /* first-place rows (D110, D115) */
+    --mc-crt-name: #91ed66; /* the Daily winners' names on the CRT screens, phosphor green (D117) */
     --mc-thead-bg: var(--surface-panel); /* column headings: the panel itself, but opaque */
     --mc-board-seg-bg: #1f2c37; /* inactive segments of every segmented control (D110, D113) */
     --mc-board-seg-bg-hover: #2a3a47;
@@ -1001,6 +1002,185 @@
     }
     .mc-feat__emblem.mc-pixel-trophy {
       width: 39px;
+    }
+  }
+
+  /* --- The wide CRT screen (D117; ui/CrtScreen.tsx, lib/memorycard/arcade.ts WIDE_SCREEN) --------
+     The owner's screen-only-wide.png as a nine-slice (border-image) at one fixed scale: the
+     corners (reflections and the shallow bottom curve included) keep their geometry, the top and
+     bottom edges and the centre stretch only horizontally, and the band between the top and
+     bottom slices, one scanline period, repeats as the screen grows. The screen's height is
+     its smallest plus whole periods (set from the content by CrtScreen), so the repeated
+     scanlines always meet the bottom slice's: no seam, and the same spacing at every size. The
+     scanlines are the artwork's own; the glass behind is plain. */
+  .mc-crt {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 0;
+    height: calc(var(--mc-crt-min) + var(--mc-crt-rows, 0) * var(--mc-crt-period));
+    padding: calc(var(--mc-crt-open-t) + 0.3rem) calc(var(--mc-crt-open-r) + 0.55rem)
+      calc(var(--mc-crt-open-b) + 0.3rem) calc(var(--mc-crt-open-l) + 0.6rem);
+  }
+  .mc-crt__glass {
+    position: absolute;
+    inset: var(--mc-crt-glass-inset);
+    z-index: 0;
+    border-radius: var(--mc-crt-glass-r);
+    background: radial-gradient(ellipse 80% 75% at 50% 45%, #13232e 0%, #0b151e 60%, #060b11 100%);
+  }
+  .mc-crt__frame {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    pointer-events: none;
+    border-style: solid;
+    border-color: transparent;
+    border-width: var(--mc-crt-border);
+    border-image-source: url("../../assets/memorycard/arcade/screen-only-wide.png");
+    border-image-slice: var(--mc-crt-slice) fill;
+    border-image-width: var(--mc-crt-border);
+    border-image-repeat: stretch round;
+  }
+  /* The game's chip at the top left, the winners under it, the result on the right past a thin
+     divider; the winners take most of the width. */
+  .mc-crt__content {
+    position: relative;
+    z-index: 2;
+    flex: none;
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "chip result"
+      "names result";
+    align-items: center;
+    column-gap: 0.65rem;
+    row-gap: 0.3rem;
+  }
+  .mc-crt .mc-crt__chip {
+    grid-area: chip;
+    justify-self: start;
+  }
+  .mc-crt__names {
+    grid-area: names;
+    min-width: 0;
+    container-type: inline-size;
+  }
+  /* As large as the column allows on one line (to 1.75rem) or on two (to 1.15rem), whichever is
+     larger, at least 0.9rem; never larger than the longest word allows, so words aren't split
+     (the pixel face averages about 0.38em a character). */
+  .mc-crt__names-text {
+    margin: 0;
+    font-family: var(--mc-font-pixel);
+    font-size: max(0.75rem, min(215cqw / var(--mc-crt-word, 6),
+      max(0.9rem, min(1.75rem, 250cqw / var(--mc-crt-len, 6)), min(1.15rem, 480cqw / var(--mc-crt-len, 6)))));
+    line-height: 1;
+    color: var(--mc-crt-name);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .mc-crt__name {
+    color: inherit;
+    text-decoration: none;
+  }
+  .mc-crt__name:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.12em;
+  }
+  .mc-crt__result {
+    grid-area: result;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    box-sizing: border-box;
+    width: 4.5rem; /* one width for every card, so the dividers line up ("GUESSES" the widest unit) */
+    margin: 0;
+    padding-left: 0.65rem;
+    border-left: 1px solid color-mix(in srgb, var(--mc-crt-name) 28%, transparent);
+  }
+  .mc-crt__value {
+    font-family: var(--mc-font-pixel);
+    font-size: 1.45rem;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--color-cream-50);
+  }
+  .mc-crt__unit {
+    font-family: var(--mc-font-ui);
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    text-transform: uppercase;
+    color: rgb(245 233 206 / 0.7);
+  }
+  .mc-crt__note {
+    grid-area: names;
+    margin: 0;
+    font-family: var(--mc-font-pixel);
+    font-size: 1.05rem;
+    line-height: 1;
+    color: rgb(245 233 206 / 0.62);
+  }
+  /* The screen exists for phones only. */
+  .mc-feat__crt {
+    display: none;
+  }
+
+  /* Daily winners on phones (D117, the owner's mockup): the trophy, then the wide screen in the
+     rest of the row; the card keeps its muted ground, the game's colour down the left edge and
+     its chamfer, and grows with the screen. The chip moves onto the screen. */
+  @media (max-width: 639px) {
+    .mc-feat--crt .mc-feat__card {
+      grid-template-columns: 3.1rem minmax(0, 1fr);
+      grid-template-rows: auto;
+      grid-template-areas: "emblem display";
+      column-gap: 0.7rem;
+      min-height: 0;
+      padding: 0.45rem 0.55rem 0.45rem 0.95rem;
+    }
+    .mc-feat--crt .mc-feat__card > .mc-feat__game {
+      display: none;
+    }
+    .mc-feat--crt .mc-feat__crt {
+      display: flex;
+      grid-area: display;
+      justify-self: stretch;
+    }
+  }
+  @media (max-width: 359px) {
+    .mc-feat--crt .mc-feat__card {
+      grid-template-columns: 2.4rem minmax(0, 1fr);
+      column-gap: 0.55rem;
+      padding: 0.45rem 0.45rem 0.45rem 0.8rem;
+    }
+    .mc-crt {
+      padding-right: calc(var(--mc-crt-open-r) + 0.45rem);
+      padding-left: calc(var(--mc-crt-open-l) + 0.5rem);
+    }
+    .mc-crt__content {
+      column-gap: 0.5rem;
+    }
+    .mc-crt__result {
+      width: 3.9rem;
+      padding-left: 0.5rem;
+    }
+    .mc-crt__unit {
+      letter-spacing: 0.06em;
+    }
+    .mc-crt__value {
+      font-size: 1.3rem;
     }
   }
   /* Below 1024px the date controls take their own row under the heading. */

@@ -13,6 +13,7 @@ import { screenNames } from "../../../lib/memorycard/arcade";
 import { boardsByGame, winnerSummary, type WinnerSummary } from "../../../lib/memorycard/transform";
 import type { Board, BoardEntry, Daily, GameSlug } from "../../../lib/memorycard/types";
 import { ArcadeCabinet, ArcadeLabel, ArcadeNames, ArcadeNote, ArcadePodium, ArcadeResult } from "../ui/ArcadeCabinet";
+import { CrtNames, CrtNote, CrtResult } from "../ui/CrtScreen";
 import { FeatureCard } from "../ui/FeatureCard";
 import { ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
 import { Inset } from "../ui/Inset";
@@ -89,21 +90,28 @@ export function SectionHead({ id, icon, title, controls }: {
 
 /**
  * One game's featured winner card (D103): the winning result on an arcade display's screen
- * (D104; the neutral screen from 640 px, the compact cabinet on phones), with the winner(s),
- * linked to their profiles, on the screen when they fit and beside it when they don't (on phones
- * always under the chip, D108); then the margin or tie with the player count. Since D109 the names
- * lead: in gold, larger than the result (in cream), and on phones the context line is left to
- * Daily results (memorycard.css, .mc-winners). Solo puzzles, days without a winner and games
- * nobody played say so.
+ * (D104; the neutral screen from 640 px), with the winner(s), linked to their profiles, on the
+ * screen; then the margin or tie with the player count. Since D109 the names lead, larger than
+ * the result (in cream); since D117 in phosphor green. On phones (D117) the wide CRT screen holds
+ * the game's chip, the winners and the result, and the context line is left to Daily results
+ * (memorycard.css, .mc-winners). Solo puzzles, days without a winner and games nobody played say so.
  */
 function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | undefined; summary: WinnerSummary | undefined }): JSX.Element {
-  if (!summary) return <FeatureCard game={game} wide="screen" trophy muted screen={() => <ArcadeNote>Loading…</ArcadeNote>} />;
+  if (!summary) {
+    return <FeatureCard game={game} wide="screen" trophy muted screen={() => <ArcadeNote>Loading…</ArcadeNote>} crt={<CrtNote>Loading…</CrtNote>} />;
+  }
   if (summary.kind === "winners" || summary.kind === "solo") {
     const players = summary.kind === "winners" ? summary.players : [summary.player];
     const names = players.map((p) => p.name).join(" & ");
     const result = summary.result;
     return (
       <FeatureCard game={game} wide="screen" trophy context={winnerContext(board, summary)}
+        crt={
+          <>
+            <CrtNames game={game} players={players} />
+            <CrtResult value={formatResult(result)} unit={resultUnit(result, true)} />
+          </>
+        }
         screen={(variant) => {
           const size = screenNames(names, variant);
           const figure = <ArcadeResult value={formatResult(result)} unit={resultUnit(result, variant === "compact")} />;
@@ -127,7 +135,8 @@ function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | u
   }
   return (
     <FeatureCard game={game} wide="screen" trophy muted context={winnerContext(board, summary)}
-      screen={() => <ArcadeNote>{summary.kind === "no-winner" ? summary.reason : "No results"}</ArcadeNote>} />
+      screen={() => <ArcadeNote>{summary.kind === "no-winner" ? summary.reason : "No results"}</ArcadeNote>}
+      crt={<CrtNote>{summary.kind === "no-winner" ? summary.reason : "No results"}</CrtNote>} />
   );
 }
 

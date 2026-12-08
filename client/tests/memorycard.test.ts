@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { bestPlacing, headlineSize, longestWord, personalBest, resultUnit, winnerContext } from "../src/lib/memorycard/achievements.ts";
-import { ARCADE_ART, ARCADE_VARIANTS, arcadeLayout, screenNames } from "../src/lib/memorycard/arcade.ts";
+import { ARCADE_ART, ARCADE_VARIANTS, arcadeLayout, screenNames, WIDE_SCREEN, WIDE_SCREEN_SCALE, wideScreenLayout, wideScreenMinHeight, wideScreenRows } from "../src/lib/memorycard/arcade.ts";
 import { describeEligibility, eligibilityCount, formatAttempts, formatOrdinal, formatLongDate, formatRange, formatResult } from "../src/lib/memorycard/format.ts";
 import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
 import { paths } from "../src/lib/memorycard/paths.ts";
@@ -712,6 +712,7 @@ describe("Memorycard arcade cabinets", () => {
       assert.deepEqual(size(`cabinet-${game}-tall.png`), [ARCADE_ART.cabinetTall.width, ARCADE_ART.cabinetTall.height], game);
     }
     assert.deepEqual(size("screen.png"), [ARCADE_ART.screen.width, ARCADE_ART.screen.height]);
+    assert.deepEqual(size("screen-only-wide.png"), [WIDE_SCREEN.width, WIDE_SCREEN.height]);
     // The Daily winners' trophy (D106): ui/PixelTrophy.tsx gives it these dimensions.
     assert.deepEqual(size("../trophy.png"), [52, 55]);
   });
@@ -764,6 +765,32 @@ describe("Memorycard arcade cabinets", () => {
     assert.equal(screenNames("Juniper & Falcon & Otter", "screen"), "m"); // always on the neutral screen (D108)
     assert.equal(screenNames("Comet & Maximilian Featherstonehaugh & Juniper Wolfeschlegelstein", "screen"), "xs");
     assert.equal(screenNames("Maximilian Featherstonehaugh", "full"), undefined);
+  });
+
+  it("slice the wide screen around its corners with one scanline period between", () => {
+    const { slice, period, width, height } = WIDE_SCREEN;
+    // The corners hold the reflections (to y 154, from y 410) and the bottom curve (to x 490).
+    assert.ok(slice.top > 154 && height - slice.bottom <= 410);
+    assert.ok(slice.left > 490 && width - slice.right <= width - 491);
+    assert.equal(height - slice.top - slice.bottom, period); // the repeated band
+    assert.ok(slice.left + slice.right < width);
+    const layout = wideScreenLayout(0.1);
+    assert.equal(layout["--mc-crt-slice"], "270 500 269 500");
+    assert.equal(layout["--mc-crt-border"], "27px 50px 26.9px 50px");
+    assert.equal(layout["--mc-crt-period"], "2px");
+    assert.equal(layout["--mc-crt-min"], "53.9px");
+  });
+
+  it("grow the wide screen by whole scanline periods only", () => {
+    const min = wideScreenMinHeight(0.1); // 53.9
+    const p = WIDE_SCREEN.period * 0.1; // 2
+    assert.equal(wideScreenRows(40, 0.1), 0);
+    assert.equal(wideScreenRows(min, 0.1), 0);
+    assert.equal(wideScreenRows(min + 0.01, 0.1), 1);
+    assert.equal(wideScreenRows(min + p, 0.1), 1);
+    assert.equal(wideScreenRows(min + p + 0.5, 0.1), 2);
+    assert.equal(wideScreenRows(min + 10 * p, 0.1), 10);
+    assert.ok(wideScreenMinHeight() > 55 && wideScreenMinHeight() < 65, `${WIDE_SCREEN_SCALE}`);
   });
 
   it("give each result its unit, and say when a Tradle wasn't solved", () => {

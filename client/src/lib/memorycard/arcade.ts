@@ -90,3 +90,62 @@ export function arcadeLayout(variant: ArcadeVariant): Record<string, string> {
 export function screenNames(text: string, variant: ArcadeVariant): HeadlineSize | undefined {
   return [...text].length <= ARCADE_NAME_LIMIT[variant] ? headlineSize(text) : undefined;
 }
+
+/**
+ * The wide CRT screen (D117; the owner's screen-only-wide.png, unmodified): the phones' Daily
+ * winners. A nine-slice (memorycard.css, .mc-crt__frame: border-image) at one fixed scale, so the
+ * bezel is the same thickness on every card and at every width. Measured from the PNG:
+ * - the top corners hold their reflections (to y 154) and the bottom corners theirs (from y 410)
+ *   and the whole shallow bottom curve, which reaches about 490 px in from each side; so the
+ *   corner slices are 500 px wide, and keep their geometry unscaled;
+ * - the glass carries the artwork's own scanlines: 10 lit rows then 10 clear, a 20 px period.
+ *   Between the top and bottom slices is exactly one period, repeated (never stretched) as the
+ *   screen grows, so the scanlines keep their spacing; the top and bottom edges and the centre
+ *   stretch only horizontally, along the lines;
+ * - the opening (inside the bezel and its rim) is where the glass and the HTML go.
+ */
+export const WIDE_SCREEN = {
+  width: 2593,
+  height: 559,
+  slice: { top: 270, right: 500, bottom: 269, left: 500 },
+  period: 20,
+  opening: { top: 40, right: 44, bottom: 32, left: 44 },
+} as const;
+
+/** The phones' scale: about 60 px tall for one line of names, with a bezel of about 4 px. */
+export const WIDE_SCREEN_SCALE = 0.11;
+
+/** The wide screen's smallest height at a scale: the top and bottom slices, no repeated band. */
+export function wideScreenMinHeight(scale = WIDE_SCREEN_SCALE): number {
+  return (WIDE_SCREEN.slice.top + WIDE_SCREEN.slice.bottom) * scale;
+}
+
+/**
+ * How many scanline periods the wide screen adds to its smallest height to hold `needed` pixels
+ * (its content and padding). Whole periods only, so the repeated band always ends where the
+ * bottom slice's scanlines continue it: no seam, however tall the names wrap.
+ */
+export function wideScreenRows(needed: number, scale = WIDE_SCREEN_SCALE): number {
+  const extra = needed - wideScreenMinHeight(scale);
+  return extra <= 0 ? 0 : Math.ceil(extra / (WIDE_SCREEN.period * scale) - 1e-6);
+}
+
+/** The CSS custom properties that draw the wide screen at a scale (memorycard.css, .mc-crt). */
+export function wideScreenLayout(scale = WIDE_SCREEN_SCALE): Record<string, string> {
+  const { slice, opening, period } = WIDE_SCREEN;
+  const px = (n: number): string => `${Math.round(n * scale * 1e4) / 1e4}px`;
+  return {
+    "--mc-crt-slice": `${slice.top} ${slice.right} ${slice.bottom} ${slice.left}`,
+    "--mc-crt-border": `${px(slice.top)} ${px(slice.right)} ${px(slice.bottom)} ${px(slice.left)}`,
+    "--mc-crt-min": px(slice.top + slice.bottom),
+    "--mc-crt-period": px(period),
+    "--mc-crt-open-t": px(opening.top),
+    "--mc-crt-open-r": px(opening.right),
+    "--mc-crt-open-b": px(opening.bottom),
+    "--mc-crt-open-l": px(opening.left),
+    // The dark glass behind the artwork's transparent screen: inset under the opaque bezel, with
+    // rounder corners than the bezel's outline, so none of it shows outside the frame.
+    "--mc-crt-glass-inset": px(15),
+    "--mc-crt-glass-r": px(48),
+  };
+}
