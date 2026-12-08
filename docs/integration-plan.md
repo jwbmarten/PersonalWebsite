@@ -13,6 +13,7 @@ Living roadmap for Memorycard and its `/memorycard` page on this site. (It origi
 - **D122 (medals count from 2026-12-08):** released on 2026-12-08: in the bot patch (`memorycard:medal-cutoff-9f37749e17d8`, 17:48Z, the bot's permanent rollback target), then in the API with D121 (18:40Z).
 - **D123 (streak medals at 3, 5, 7, 10, 15 and 20 days):** released on 2026-12-08 in the bot patch (17:48Z), then in the API with D121 (18:40Z).
 - **D124 (the Medal Chest's final look: emerald laurels, "Multiwins"):** approved and released on 2026-12-08 with D121 (frontend at 18:44Z).
+- **D125 (selectable leaderboard ranking, Win Rate by default, or Average):** implemented locally on `memorycard-ranking-methods` (from `trunk` at `3fec7e5`), awaiting the owner's review; the final feature of this development cycle. API then frontend; no migration; the bot unchanged. Not pushed or deployed.
 
 | Phase | Status |
 | --- | --- |
