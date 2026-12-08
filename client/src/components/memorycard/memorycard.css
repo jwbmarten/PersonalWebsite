@@ -101,14 +101,16 @@
     --mc-tradle-ink: var(--color-cream-100);
     --mc-tradle-line: var(--color-vermilion-400);
 
-    /* Heatmap ramp for round scores out of 100: charcoal figures (5.2:1 or more on every
-       step), adjacent steps kept apart. */
-    --mc-heat-0: #ef7a5f;
-    --mc-heat-1: #f39d66;
-    --mc-heat-2: #f3c759;
-    --mc-heat-3: #d2dc6b;
-    --mc-heat-4: #8fcf86;
-    --mc-heat-5: #4fb37e;
+    /* Heatmap ramp for round scores out of 100 (D114): dark, muted semantic colours (red, orange,
+       amber, olive, green, a richer green for 95+) set in OKLCH with each step's hue and lightness
+       apart, so neighbouring tiers stay distinct (OKLab difference 4.7 or more) under cream
+       figures (4.9:1 or more on every step). The thresholds are in ui/heat.ts. */
+    --mc-heat-0: #75332f;
+    --mc-heat-1: #7e4921;
+    --mc-heat-2: #735c23;
+    --mc-heat-3: #505b2c;
+    --mc-heat-4: #2a5b36;
+    --mc-heat-5: #0b7450;
 
     /* GeoHistory tiers and Tradle outcomes */
     --mc-tier-perfect: var(--color-leaf-700);
@@ -131,11 +133,11 @@
     --mc-geo-cell-great: var(--mc-heat-4);
     --mc-geo-cell-ballpark: var(--mc-heat-2);
     --mc-geo-cell-off: var(--mc-heat-0);
-    --mc-geo-cell-zero: #8a97a1;
-    --mc-geo-cell-unknown: #b3bec5;
-    /* What a profile's GeoHistory round shares are tinted from (towards the cell colours): a
-       light cool grey, so their charcoal figures stay readable at every share. */
-    --mc-geo-mix: #cfd8de;
+    --mc-geo-cell-zero: #3a434c;
+    --mc-geo-cell-unknown: #505b66;
+    /* What a profile's GeoHistory round shares are tinted from (towards the cell colours): the
+       raised slate, so their cream figures stay readable at every share. */
+    --mc-geo-mix: var(--surface-elevated);
     --mc-solved: var(--color-leaf-400);
     --mc-failed: var(--color-vermilion-500);
 
@@ -146,18 +148,11 @@
 
     /* The results cards' group figures: on the showcase's darker ground */
     --mc-group-bg: var(--surface-panel-raised);
-    /* Inset modules on the Daily results cards (D107: the group statistics, Tradle's guesses):
-       a surface a step off the card's (slate blue), a thin lighter slate outline, and their own
-       ink. */
-    --mc-inset-bg: #213e53;
-    --mc-inset-line: #587c99;
-    --mc-inset-rule: #4b6880;
-    --mc-inset-ink: var(--color-cream-50);
-    --mc-inset-muted: #c2d2df;
-    --mc-inset-icon: #a9c1d4;
-    --mc-inset-chart-ink: #f6f2e8;
-    --mc-inset-chart-axis: rgb(246 242 232 / 0.85);
-    --mc-inset-chart-grid: rgb(194 214 228 / 0.3);
+    /* Raised modules on the Daily results cards (D107, flattened in D114: the group statistics,
+       Tradle's guesses): the raised slate, cream figures, muted labels and quiet rules. */
+    --mc-inset-ink: var(--ink-on-panel);
+    --mc-inset-muted: var(--ink-on-panel-muted);
+    --mc-inset-chart-grid: var(--mc-hairline);
 
     /* Charts on dark panels */
     --mc-chart-grid: rgb(245 236 216 / 0.22);
@@ -165,7 +160,7 @@
     --mc-chart-rolling: var(--color-sun-300);
 
     /* The dashboard's own surfaces */
-    --mc-heat-ink: var(--color-charcoal-900); /* figures on heatmap cells */
+    --mc-heat-ink: var(--ink-on-panel); /* figures on heatmap cells (D114: cream on the muted ramp) */
     --mc-heat-gutter: var(--surface-panel); /* the thin gaps between heatmap cells */
     --mc-nav-bg: #252d38; /* the navigation bars */
     --mc-tab-bg: #3a4555; /* inactive navigation tabs */
@@ -425,24 +420,31 @@
     text-decoration-line: underline;
     color: var(--ink-on-panel);
   }
-  /* A game's own panels (D78): the title banner in the game's colour, with its ink for the title
-     and icon (MapTap green with cream, GeoHistory blue with cream (D94), Tradle red with cream). */
+  /* A game's own panels (D78; neutral since D114): a dark neutral banner with a small vertical
+     accent and the icon in the game's colour (MapTap green, GeoHistory blue, Tradle red) and
+     the game's name in cream. */
   .mc-panel[data-game="maptap"] {
-    --mc-banner-bg: var(--mc-maptap);
-    --mc-banner-ink: var(--mc-maptap-ink);
+    --mc-banner-accent: var(--mc-maptap-line);
   }
   .mc-panel[data-game="geohistory"] {
-    --mc-banner-bg: var(--mc-geohistory);
-    --mc-banner-ink: var(--mc-geohistory-ink);
+    --mc-banner-accent: var(--mc-geohistory-line);
   }
   .mc-panel[data-game="tradle"] {
-    --mc-banner-bg: var(--mc-tradle);
-    --mc-banner-ink: var(--mc-tradle-ink);
+    --mc-banner-accent: var(--mc-tradle-line);
   }
   .mc-panel[data-game] .mc-panel__header {
     padding-top: 0.55rem;
-    background: var(--mc-banner-bg);
+    background: var(--surface-panel-raised);
     border-bottom: 1px solid var(--mc-frame);
+  }
+  .mc-panel[data-game] .mc-panel__title::before {
+    content: "";
+    flex: none;
+    align-self: stretch;
+    width: 3px;
+    margin-right: 0.15rem;
+    border-radius: 1px;
+    background: var(--mc-banner-accent);
   }
   /* The game's name keeps the display face (D113). */
   .mc-panel[data-game] .mc-panel__title {
@@ -452,12 +454,12 @@
     font-weight: 800;
     letter-spacing: 0.02em;
     line-height: 1.05;
-    color: var(--mc-banner-ink);
+    color: var(--ink-on-panel);
   }
   .mc-panel[data-game] .mc-panel__title svg {
     width: 1.15em;
     height: 1.15em;
-    color: currentColor;
+    color: var(--mc-banner-accent);
   }
 
   /* --- Slanted bars: banners, the date stepper, tabs ------------------------------------------- */
@@ -1297,8 +1299,8 @@
   .mc-gamecard__chart {
     padding: 0 var(--mc-pad) 0.25rem;
   }
-  /* Tradle's guesses (D107): the heading and the plot in an inset panel, the data-table toggle
-     under it. Beside the results (a wide card) the panel fills the column's height. */
+  /* Tradle's guesses (D107; D114): the heading and the plot in a raised module, the data-table
+     toggle under it. Beside the results (a wide card) the panel fills the column's height. */
   .mc-chartpanel {
     display: flex;
     flex-direction: column;
@@ -1308,11 +1310,10 @@
   .mc-chartpanel__title {
     margin: 0 0 0.15rem 0.3rem;
     font-family: var(--mc-font-ui);
-    font-size: 0.98rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
     line-height: 1.2;
-    text-transform: uppercase;
     color: var(--mc-inset-ink);
   }
   .mc-chartpanel__plot {
@@ -1746,40 +1747,22 @@
     padding: 0.2rem 0.45rem 0.5rem 3.05rem;
   }
 
-  /* An inset module (D107; ui/Inset.tsx): the outline and the surface are two chamfered layers
-     behind the content (not a clip on the module itself, so a chart's tooltip can leave it). */
+  /* A raised module (D107, flattened in D114; ui/Inset.tsx): the raised slate with small radii,
+     no outline and no chamfer; the chamfer is kept for panels. */
   .mc-inset {
-    --c: 9px; /* the corner cut */
-    --w: 1.5px; /* the outline */
-    position: relative;
-    isolation: isolate;
+    border-radius: 6px;
+    background: var(--surface-elevated);
     color: var(--mc-inset-ink);
   }
-  .mc-inset::before,
-  .mc-inset::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    clip-path: polygon(
-      var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)),
-      calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k)
-    );
-  }
-  .mc-inset::before {
-    --k: var(--c);
-    inset: 0;
-    background: var(--mc-inset-line);
-  }
-  .mc-inset::after {
-    --k: calc(var(--c) - var(--w) * 0.4142); /* the same line width along the cuts */
-    inset: var(--w);
-    background: var(--mc-inset-bg);
+  /* Tradle's guesses keep a quiet outline, so the chart stays a distinct area of the card. */
+  .mc-inset.mc-chartpanel {
+    border: 1px solid var(--mc-frame);
   }
 
-  /* The group's figures, under the showcase (D93): since D107 one scoreboard panel inset on the
-     showcase's ground: each label with a small icon above a large cream figure, thin rules
-     between them. Figures and labels step down
-     with the panel's width, so all three stay on one row on the narrowest phones. */
+  /* The group's figures, under the showcase (D93): one raised module on the showcase's ground
+     (D107; D114: flat, no icons), each large cream figure over a small muted label, thin rules
+     between them. Figures and labels step down with the module's width, so all three stay on
+     one row on the narrowest phones. */
   .mc-groupfig {
     container: mc-groupfig / inline-size;
     padding: 0.45rem max(var(--mc-pad), 4.5%) 0.75rem;
@@ -1796,9 +1779,10 @@
   .mc-groupfig__item {
     position: relative;
     display: flex;
-    flex-direction: column;
+    flex-direction: column-reverse; /* the figure over its label; the label comes first in the markup */
     align-items: center;
-    gap: 0.22rem;
+    justify-content: flex-end;
+    gap: 0.2rem;
     min-width: 0;
     padding: 0 0.3rem;
     text-align: center;
@@ -1806,40 +1790,23 @@
   .mc-groupfig__item + .mc-groupfig__item::before {
     content: "";
     position: absolute;
-    top: 0.6rem;
+    top: 0.15rem;
     bottom: 0.15rem;
     left: 0;
     width: 1px;
-    background: var(--mc-inset-rule);
+    background: var(--mc-frame);
   }
   .mc-groupfig__label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.42rem;
-    font-family: var(--mc-font-ui);
-    font-size: 0.74rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    line-height: 1.15;
-    text-transform: uppercase;
+    font-family: var(--mc-font-data);
+    font-size: 0.78rem;
+    font-weight: 500;
+    line-height: 1.2;
     color: var(--mc-inset-muted);
-  }
-  .mc-groupfig__icon {
-    display: inline-flex;
-    flex: none;
-    color: var(--mc-inset-icon);
-  }
-  .mc-groupfig__icon svg {
-    width: 1.05rem;
-    height: 1.05rem;
-  }
-  .mc-groupfig__icon .mc-groupfig__trophy {
-    color: var(--mc-trophy);
   }
   .mc-groupfig__value {
     margin: 0;
     font-size: clamp(1.1rem, 0.5rem + 4.3cqi, 1.9rem);
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.05;
     color: var(--mc-inset-ink);
     font-variant-numeric: tabular-nums;
@@ -1853,14 +1820,7 @@
       padding: 0 0.15rem;
     }
     .mc-groupfig__label {
-      gap: 0.28rem;
-      font-size: 0.64rem;
-      letter-spacing: 0.04em;
-      word-spacing: 0.12em;
-    }
-    .mc-groupfig__icon svg {
-      width: 0.85rem;
-      height: 0.85rem;
+      font-size: 0.7rem;
     }
   }
 
@@ -2198,12 +2158,12 @@
     border-collapse: separate;
     border-spacing: 0;
   }
-  /* Large, bold figures on the heat colours (no emoji, D85). */
+  /* Large figures in cream on the muted heat colours (no emoji, D85; D114). */
   .mc-heat td.mc-heat__cell {
     text-align: center;
     color: var(--mc-heat-ink);
     font-size: 1.1rem;
-    font-weight: 700;
+    font-weight: 600;
     min-width: 3.4rem;
     padding-top: 0.5rem;
     padding-bottom: 0.5rem;
@@ -2218,7 +2178,8 @@
     font-size: 1.05rem;
   }
   /* Recorded GeoHistory symbols: circles as flat discs (GeoSymbol), anything else, such as the
-     📜 scroll, as its emoji. A hairline edge keeps a yellow disc apart from a yellow cell. */
+     📜 scroll, as its emoji. A light hairline ring keeps every disc (the black one too) apart from
+     the dark cells. */
   .mc-geo-symbol {
     display: inline-grid;
     place-items: center;
@@ -2238,7 +2199,7 @@
   }
   .mc-geo-symbol--disc {
     border-radius: 50%;
-    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.22);
+    box-shadow: 0 0 0 1px rgb(245 236 216 / 0.55);
   }
   .mc-heat td.mc-heat__cell--symbol {
     padding-top: 0.35rem;
@@ -2268,7 +2229,7 @@
     height: 1.15rem;
     padding: 0 0.25rem;
     line-height: 1;
-    box-shadow: inset 0 0 0 1px rgb(21 21 21 / 0.35);
+    box-shadow: inset 0 0 0 1px rgb(245 236 216 / 0.18);
   }
   /* The sticky player column keeps a rule on its right edge, so cells scrolling under it are
      clearly cut off. */
@@ -2317,8 +2278,8 @@
   }
 
   /* The Overview's day heatmaps: each row's round blocks read as one strip with slightly rounded
-     outer ends (inner edges stay square), dark gutters between rows, alternating slate name and
-     total cells, and a larger total, the day's winner's in yellow. Names, totals and their
+     outer ends (inner edges stay square), dark gutters between rows, names and totals on the
+     panel (no alternating band since D114), and a larger total, the day's winner's in yellow. Names, totals and their
      headings are centred from 640px; phones keep the compact layout. */
   .mc-table.mc-heat--day tbody tr + tr > * {
     border-top: 0;
@@ -2334,10 +2295,6 @@
   .mc-heat--day td.mc-heat__cell:last-child {
     border-top-right-radius: 4px;
     border-bottom-right-radius: 4px;
-  }
-  .mc-panel .mc-table.mc-heat--day tbody tr:nth-child(even) > th,
-  .mc-panel .mc-table.mc-heat--day tbody tr:nth-child(even) > td.mc-heat__total {
-    background-color: var(--mc-row-alt);
   }
   .mc-table.mc-heat--day td.mc-heat__total {
     font-size: 1.3rem;

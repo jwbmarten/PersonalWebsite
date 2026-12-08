@@ -14,7 +14,7 @@ import { boardsByGame, winnerSummary, type WinnerSummary } from "../../../lib/me
 import type { Board, BoardEntry, Daily, GameSlug } from "../../../lib/memorycard/types";
 import { ArcadeCabinet, ArcadeLabel, ArcadeNames, ArcadeNote, ArcadePodium, ArcadeResult } from "../ui/ArcadeCabinet";
 import { FeatureCard } from "../ui/FeatureCard";
-import { AttemptsIcon, BarsIcon, ChevronLeft, ChevronRight, TargetIcon, TrophyIcon, UsersIcon } from "../ui/icons";
+import { ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
 import { Inset } from "../ui/Inset";
 
 // --- Date stepper ---------------------------------------------------------------------------
@@ -299,28 +299,29 @@ function StandingRow({ game, entry, expanded, onToggle }: {
 
 /**
  * The group's figures for one game, under the showcase: the existing per-game metrics as one
- * scoreboard panel (D107), each label with a small icon above its figure.
+ * raised module (D107; D114: each figure over a small muted label, no icons). The label comes
+ * first in the markup, so it is read first.
  */
 function GroupFigures({ game, board }: { game: GameSlug; board: Board }): JSX.Element {
   const tradle = game === "tradle";
-  const figures: Array<{ label: string; value: string; icon: ReactNode; title?: string }> = tradle
+  const figures: Array<{ label: string; value: string; title?: string }> = tradle
     ? [
-        { label: "Solved", value: formatPercent(board.group.solveRate), icon: <TargetIcon /> },
-        { label: "Played", value: formatInteger(board.participants), icon: <UsersIcon /> },
+        { label: "Solved", value: formatPercent(board.group.solveRate) },
+        { label: "Players", value: formatInteger(board.participants) },
         ...(board.group.solvedAverage !== undefined
-          ? [{ label: "Avg guesses", value: formatDecimal(board.group.solvedAverage), icon: <AttemptsIcon />,
+          ? [{ label: "Average guesses", value: formatDecimal(board.group.solvedAverage),
               title: "Average guesses of those who solved it" }]
           : []),
       ]
     : [
-        { label: "Avg score", value: formatDecimal(board.group.average), icon: <BarsIcon /> },
-        { label: "Played", value: formatInteger(board.participants), icon: <UsersIcon /> },
+        { label: "Average score", value: formatDecimal(board.group.average) },
+        { label: "Players", value: formatInteger(board.participants) },
         ...(board.winningMargin === undefined
           ? []
           : board.winningMargin > 0
-            ? [{ label: "Won by", value: formatInteger(board.winningMargin), icon: <TrophyIcon className="mc-groupfig__trophy" />,
+            ? [{ label: "Won by", value: formatInteger(board.winningMargin),
                 title: `Won by ${formatInteger(board.winningMargin)} points` }]
-            : [{ label: "Margin", value: "Tied", icon: <TrophyIcon className="mc-groupfig__trophy" />, title: "Tied for first" }]),
+            : [{ label: "Margin", value: "Tied", title: "Tied for first" }]),
       ];
   return (
     <div className="mc-groupfig">
@@ -329,10 +330,7 @@ function GroupFigures({ game, board }: { game: GameSlug; board: Board }): JSX.El
         <dl className="mc-groupfig__list">
           {figures.map((f) => (
             <div key={f.label} className="mc-groupfig__item" title={f.title}>
-              <dt className="mc-groupfig__label">
-                <span className="mc-groupfig__icon">{f.icon}</span>
-                {f.label}
-              </dt>
+              <dt className="mc-groupfig__label">{f.label}</dt>
               <dd className="mc-groupfig__value">{f.value}</dd>
             </div>
           ))}

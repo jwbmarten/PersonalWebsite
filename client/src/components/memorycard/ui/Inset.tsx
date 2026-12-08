@@ -1,6 +1,6 @@
-// An inset module inside a Daily results card (D107): a slightly lighter surface with a thin
-// outline and chamfered corners (memorycard.css, .mc-inset), for the group statistics and the
-// Tradle guesses chart. Used for these two areas only, so the cards don't fill with outlines.
+// A raised module inside a Daily results card (D107; flat since D114): the raised slate with small
+// radii (memorycard.css, .mc-inset), for the group statistics and the Tradle guesses chart (which
+// also has a quiet outline). Used for these two areas only.
 import type { JSX, ReactNode } from "react";
 
 export function Inset({ className, children }: { className?: string; children: ReactNode }): JSX.Element {

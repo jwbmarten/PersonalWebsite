@@ -136,24 +136,6 @@ export function LaurelTrophyIcon(props: IconProps): JSX.Element {
   );
 }
 
-/** Three rising bars: an average score (D107). */
-export function BarsIcon(props: IconProps): JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="M3 14h4.5v7H3v-7Zm6.75-5h4.5v12h-4.5V9ZM16.5 3H21v18h-4.5V3Z" />
-    </Svg>
-  );
-}
-
-/** Rows of guesses, each a square and a bar: Tradle's attempts (D107). */
-export function AttemptsIcon(props: IconProps): JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="M2 3h5v5H2V3Zm7 0h13v5H9V3Zm-7 7h5v5H2v-5Zm7 0h13v5H9v-5Zm-7 7h5v5H2v-5Zm7 0h9v5H9v-5Z" />
-    </Svg>
-  );
-}
-
 export function FlameIcon(props: IconProps): JSX.Element {
   return (
     <Svg {...props}>

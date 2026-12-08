@@ -549,12 +549,13 @@ export function TradleDistribution({ attempts, height = 210, counts = false, str
   }
   const top = ticks[ticks.length - 1];
   const players = (n: number) => `${formatInteger(n)} ${n === 1 ? "player" : "players"}`;
-  // In the inset panel (D107) the axes, ticks and bar values are bolder and in the panel's ink.
-  const ink = inset ? "var(--mc-inset-chart-ink)" : "var(--mc-chart-axis)";
-  const axisTitle = { fill: ink, fontSize: inset ? 13.5 : 12, fontWeight: inset ? 700 : 600, fontFamily: "var(--mc-font-ui)" };
-  const yTick = inset ? { ...chart.axisTick, fill: ink, fontSize: 14, fontWeight: 700 } : chart.axisTick;
-  const xTick = { ...chart.axisTick, ...(inset ? { fill: ink, fontSize: 15 } : {}), fontWeight: 700 };
-  const axisLine = inset ? { stroke: "var(--mc-inset-chart-axis)", strokeWidth: 2 } : chart.axisLine;
+  // In the Daily results' raised module (D107, quieter since D114): thin axis lines in the outline
+  // colour, muted ticks and axis titles, the bar values in cream and the guess counts a step larger.
+  const ink = "var(--mc-chart-axis)";
+  const axisTitle = { fill: ink, fontSize: inset ? 12.5 : 12, fontWeight: 600, fontFamily: "var(--mc-font-ui)" };
+  const yTick = inset ? { ...chart.axisTick, fontSize: 13 } : chart.axisTick;
+  const xTick = { ...chart.axisTick, ...(inset ? { fill: "var(--ink-on-panel)", fontSize: 14 } : {}), fontWeight: 700 };
+  const axisLine = inset ? { stroke: "var(--mc-frame)", strokeWidth: 1 } : chart.axisLine;
   const grid = inset ? { ...chart.grid, stroke: "var(--mc-inset-chart-grid)" } : chart.grid;
   return (
     <div className="flex flex-col gap-2">
@@ -611,11 +612,12 @@ export function TradleDistribution({ attempts, height = 210, counts = false, str
                 ? [players(Number(v)), "Players"]
                 : [`${formatPercent(Number(v))} (${(item.payload as { count: number }).count} results)`, "Share"]}
               labelFormatter={(l) => (counts && l === "X" ? "Not solved (X)" : `Guesses: ${l}`)} />
-            <Bar dataKey={counts ? "count" : "share"} isAnimationActive={false} stroke="var(--color-charcoal-950)" strokeWidth={2}>
+            <Bar dataKey={counts ? "count" : "share"} isAnimationActive={false}
+              stroke={inset ? "none" : "var(--color-charcoal-950)"} strokeWidth={inset ? 0 : 2}>
               {rows.map((r) => (
                 <Cell key={r.key} fill={r.key === "X" ? "var(--mc-failed)" : "var(--mc-solved)"} />
               ))}
-              <LabelList dataKey="label" position="top" fill={inset ? ink : "var(--mc-chart-label)"} fontSize={inset ? 14.5 : 12} fontWeight={700} />
+              <LabelList dataKey="label" position="top" fill={inset ? "var(--ink-on-panel)" : "var(--mc-chart-label)"} fontSize={inset ? 13.5 : 12} fontWeight={700} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
