@@ -285,6 +285,17 @@
     text-transform: uppercase;
   }
 
+  /* A chart's "Show data table" toggle (ChartFrame): underlined, a little dimmed. */
+  .mc-datatoggle {
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+    opacity: 0.8;
+  }
+  .mc-datatoggle:hover {
+    opacity: 1;
+  }
+
   .mc-num {
     font-variant-numeric: tabular-nums;
   }
@@ -481,6 +492,56 @@
   }
   .mc-panel--history .mc-panel__title svg {
     color: var(--accent);
+  }
+  /* Historical stats, simplified (D111): the chamfered outline stays, one pixel wide, with no
+     hard shadow (night keeps its soft lift); the header is part of the body (no darker band, no
+     rule), and its title is set in sentence case in the upright UI face, not the italic display
+     capitals. Separators and the quiet chart grid are light hairlines, so they hold on the dark
+     body in both themes. */
+  .mc-panel--history {
+    --mc-hairline: rgb(245 236 216 / 0.08);
+    --mc-perf-grid: rgb(245 236 216 / 0.08);
+    --mc-easy: var(--color-leaf-300);
+    --mc-hard: #f3a28c;
+    filter: var(--mc-elev);
+  }
+  .mc-panel--history .mc-panel__frame {
+    padding: 1px;
+  }
+  .mc-panel--history .mc-panel__body {
+    --b: calc(var(--mc-bevel) - 0.5px);
+  }
+  .mc-panel--history .mc-panel__header {
+    padding-top: 0.8rem;
+    background: transparent;
+    border-bottom: 0;
+  }
+  .mc-panel--history .mc-panel__title {
+    gap: 0.45rem;
+    font-family: var(--mc-font-ui);
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-style: normal;
+    letter-spacing: 0.01em;
+    text-transform: none;
+    line-height: 1.2;
+  }
+  .mc-panel--history .mc-panel__title svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .mc-panel--history .mc-panel__period {
+    font-weight: 500;
+  }
+  .mc-panel--history .mc-datatoggle {
+    text-decoration-line: none;
+    text-decoration-thickness: 1px;
+    opacity: 1;
+    color: var(--ink-on-panel-muted);
+  }
+  .mc-panel--history .mc-datatoggle:hover {
+    text-decoration-line: underline;
+    color: var(--ink-on-panel);
   }
   /* A game's own panels (D78): the title banner in the game's colour, with its ink for the title
      and icon (MapTap green with cream, GeoHistory blue with cream (D94), Tradle red with cream). */
@@ -1144,12 +1205,12 @@
     gap: var(--mc-game-gap);
   }
 
-  /* Historical stats (D93): Recent performance is the main card. From 1,280px it takes the left
-     two-thirds, with the leaderboard and streaks stacked in the right third; on tablets it runs
-     full width with the two side by side beneath; on phones all three stack, the leaderboard and
-     streaks first and Recent performance last (D105; OverviewView renders them in that order).
-     Panels keep their own heights (top-aligned), so a short list is never stretched into an
-     empty box. (Not .mc-history: that is the Analysis view's game history table.) */
+  /* Historical stats (D111): Recent performance is the main card, full width; the leaderboard
+     and streaks sit side by side under it from 768px (D93 put it in the left two-thirds from
+     1,280px). On phones all three stack, the leaderboard and streaks first and Recent performance
+     last (D105; OverviewView renders them in that order). Panels keep their own heights
+     (top-aligned), so a short list is never stretched into an empty box. (Not .mc-history: that
+     is the Analysis view's game history table.) */
   .mc-hstats,
   .mc-hstats__side {
     display: grid;
@@ -1162,70 +1223,212 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  /* From 1,280px the main card matches the right column's height (its chart is drawn a little
-     taller than elsewhere on the desktop), so the section ends on one line. */
-  @media (min-width: 1280px) {
-    .mc-hstats {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+
+  /* --- Recent performance (D111) -------------------------------------------------------------- */
+
+  /* In the header, after the title: the game selector (flat segments, the Leaderboard's, inline)
+     and the 10D / 30D text toggle on the right. The chart's axis labels and grid are quieter than
+     elsewhere; one muted caption names what it plots. */
+  .mc-hstats__performance {
+    --mc-chart-axis: var(--ink-on-panel-muted);
+  }
+  .mc-hstats__performance .mc-panel__actions {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    gap: 0.5rem 1.25rem;
+  }
+  .mc-hstats__performance .mc-seg--text {
+    align-self: center;
+  }
+  /* Phones: the controls take their own line under the title, the four games filling it. */
+  @media (max-width: 639.98px) {
+    .mc-hstats__performance .mc-panel__actions {
+      flex-basis: 100%;
+      flex-direction: column;
       align-items: stretch;
+      gap: 0.15rem;
     }
-    .mc-hstats__side {
-      grid-template-columns: minmax(0, 1fr);
-      align-content: start;
+    .mc-hstats__performance .mc-seg--text {
+      align-self: flex-end;
     }
-    .mc-hstats__performance {
-      --mc-chart-scale: 1.32;
+    .mc-seg--board.mc-seg--inline {
+      display: flex;
+      flex-wrap: nowrap;
+    }
+    .mc-seg--board.mc-seg--inline button {
+      flex: 1 1 auto;
+      padding: 0 0.3rem;
     }
   }
-  /* Recent performance follows its panel's width, not the viewport: the difficulty list sits
-     beside the chart only where there is room, otherwise under it with each game on one row. */
+  @media (max-width: 359.98px) {
+    .mc-seg--board.mc-seg--inline button {
+      padding: 0 0.2rem;
+      font-size: 0.66rem;
+      letter-spacing: 0.02em;
+    }
+  }
   .mc-hstats__performance .mc-panel__content {
-    container: mc-perf / inline-size;
+    padding-top: 0.35rem;
   }
-  @container mc-perf (min-width: 46rem) {
-    .mc-perf {
-      grid-template-columns: minmax(0, 1fr) 300px;
-    }
-    .mc-perf__side {
-      border-left: 2px solid var(--rule-panel);
-      padding-left: 1.25rem;
-    }
+  .mc-perf__caption {
+    margin: 0;
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+    color: var(--ink-on-panel-muted);
   }
-  .mc-perf__game {
+
+  /* The easiest and hardest puzzles under a single game's chart: two flat tiles, side by side
+     where there is room. A coloured label, the figure, then the date in small print. */
+  .mc-extremes {
+    display: grid;
+    margin-top: 0.6rem;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 0.6rem;
+  }
+  .mc-extreme {
     display: flex;
     flex-direction: column;
-    gap: 0.375rem;
-    padding-top: 0.75rem;
-    border-top: 2px solid rgb(245 233 206 / 0.16);
+    gap: 0.1rem;
+    padding: 0.6rem 0.8rem 0.65rem;
+    background: rgb(245 236 216 / 0.04);
+    border: 1px solid var(--mc-hairline);
   }
-  .mc-perf__game:first-child {
-    padding-top: 0;
+  .mc-extreme p {
+    margin: 0;
+  }
+  .mc-extreme__label {
+    font-family: var(--mc-font-data);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .mc-extreme--easy .mc-extreme__label,
+  .mc-extreme__label.mc-extreme--easy {
+    color: var(--mc-easy);
+  }
+  .mc-extreme--hard .mc-extreme__label,
+  .mc-extreme__label.mc-extreme--hard {
+    color: var(--mc-hard);
+  }
+  .mc-extreme__value {
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-on-panel);
+  }
+  .mc-extreme__unit {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ink-on-panel-muted);
+  }
+  .mc-extreme__meta,
+  .mc-extreme__none {
+    font-size: 0.75rem;
+    color: var(--ink-on-panel-muted);
+  }
+
+  /* All games: one compact chart per game, one under another, on the same days (the dates are
+     labelled under the last). Each row: the game's name and unit, its chart, and its easiest and
+     hardest puzzle. Every plot has the same width and inner height, so the days line up. Where
+     the card is narrow, the name and puzzles share a line above the chart. */
+  .mc-perfstack {
+    container: mc-perfstack / inline-size;
+    display: flex;
+    flex-direction: column;
+  }
+  .mc-perfstack__row {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr) 10.5rem;
+    grid-template-areas: "name plot aside";
+    align-items: center;
+    column-gap: 1rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--mc-hairline);
+  }
+  .mc-perfstack__row:first-child {
+    padding-top: 0.15rem;
     border-top: 0;
   }
-  .mc-perf__game-name {
+  /* The last row is taller by its date axis (22px), so its name and puzzles are lifted to stay
+     centred on the plot. */
+  .mc-perfstack__row--axis > :is(.mc-perfstack__name, .mc-perfstack__aside) {
+    margin-bottom: 22px;
+  }
+  .mc-perfstack__name {
+    grid-area: name;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
+    column-gap: 0.4rem;
     margin: 0;
-    font-size: 1.05rem;
+    font-family: var(--mc-font-ui);
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.25;
   }
-  .mc-perf__game-name svg {
+  .mc-perfstack__icon {
     flex: none;
-    width: 1rem;
-    height: 1rem;
+    width: 0.95rem;
+    height: 0.95rem;
   }
-  /* Under the chart: each game on one row, its name beside its easiest and hardest puzzles. */
-  @container mc-perf (max-width: 45.99rem) {
-    .mc-perf__game {
-      display: grid;
-      grid-template-columns: 7.75rem minmax(0, 1fr);
+  .mc-perfstack__unit {
+    flex-basis: 100%;
+    padding-left: 1.35rem;
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--ink-on-panel-muted);
+  }
+  .mc-perfstack__plot {
+    grid-area: plot;
+    min-width: 0;
+    height: 76px;
+  }
+  .mc-perfstack__row--axis .mc-perfstack__plot {
+    height: 98px;
+  }
+  .mc-perfstack__aside {
+    grid-area: aside;
+    min-width: 0;
+  }
+  .mc-stackx {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0;
+  }
+  .mc-stackx > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+  .mc-stackx dd {
+    margin: 0;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    color: var(--ink-on-panel-muted);
+  }
+  .mc-stackx strong {
+    margin-left: 0.3rem;
+    font-size: 0.85rem;
+    color: var(--ink-on-panel);
+  }
+  @container mc-perfstack (max-width: 34rem) {
+    .mc-perfstack__row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "name aside" "plot plot";
       align-items: start;
-      column-gap: 0.75rem;
+      row-gap: 0.35rem;
     }
-    .mc-perf__game-name {
-      justify-content: flex-start;
-      padding-top: 0.1rem;
+    .mc-perfstack__row--axis > :is(.mc-perfstack__name, .mc-perfstack__aside) {
+      margin-bottom: 0;
+    }
+  }
+  @container mc-perfstack (max-width: 19rem) {
+    .mc-perfstack__row {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "name" "aside" "plot";
     }
   }
   /* The secondary section reads as such: a smaller heading in the body ink. */
@@ -2067,39 +2270,6 @@
   .mc-seg--games button[aria-pressed="true"] svg {
     color: currentColor;
   }
-  /* The Overview's Performance selector: the same separate angular tabs with text labels,
-     inactive ones neutral dark with cream labels; All games selected in yellow, a game in its
-     colour. */
-  .mc-seg--perf {
-    gap: 3px;
-    border: 0;
-  }
-  .mc-seg--perf button {
-    background: var(--mc-seltab-bg);
-    color: var(--color-cream-100);
-  }
-  .mc-seg--perf button + button {
-    border-left: 0;
-  }
-  .mc-seg--perf button:hover {
-    background: var(--mc-seltab-bg-hover);
-  }
-  .mc-seg--perf button[aria-pressed="true"] {
-    background: var(--accent);
-    color: var(--ink-on-accent);
-  }
-  .mc-seg--perf button[data-value="maptap"][aria-pressed="true"] {
-    background: var(--mc-maptap);
-    color: var(--mc-maptap-ink);
-  }
-  .mc-seg--perf button[data-value="geohistory"][aria-pressed="true"] {
-    background: var(--mc-geohistory);
-    color: var(--mc-geohistory-ink);
-  }
-  .mc-seg--perf button[data-value="tradle"][aria-pressed="true"] {
-    background: var(--mc-tradle);
-    color: var(--mc-tradle-ink);
-  }
   /* Timeframe buttons (7D / 30D / All, the period presets): filled slate grey with cream text,
      the chosen one yellow; no frame, so they stay quieter than the game navigation. */
   .mc-seg--period {
@@ -2135,13 +2305,6 @@
   }
   .mc-root[data-theme="night"] .mc-seg--period button[aria-pressed="true"]:hover {
     background: var(--color-charcoal-800);
-  }
-  .mc-root[data-theme="night"] .mc-seg--perf button[data-value="all"][aria-pressed="true"] {
-    background: var(--color-charcoal-700);
-    color: var(--accent);
-  }
-  .mc-root[data-theme="night"] .mc-seg--perf button[data-value="all"][aria-pressed="true"]:hover {
-    background: var(--color-charcoal-600);
   }
 
   /* --- Tables ---------------------------------------------------------------------------------- */
@@ -2879,7 +3042,8 @@
 
   /* --- The Overview's leaderboard and streak lists (D110) ------------------------------------- */
 
-  /* Restrained, data-first panels, a contrast to the arcade cards above: in the darker header a
+  /* Restrained, data-first panels, a contrast to the arcade cards above (since D111 the header is
+     part of the body, medals mark the top three, and Recent performance shares the selector): in the header a
      full-width game selector (three equal flat segments, every game named with its icon, the
      chosen one in its game's colour, the others on one muted slate), then text timeframes on the
      right (the chosen one gold and underlined); in the body, one surface with hairline rules,
@@ -2910,7 +3074,7 @@
     align-items: center;
     justify-content: center;
     min-width: 0;
-    height: 1.875rem;
+    height: 1.75rem;
     padding: 0 0.35rem;
     font-size: 0.72rem;
     letter-spacing: 0.06em;
@@ -2948,6 +3112,20 @@
   .mc-seg--board button[data-value="tradle"][aria-pressed="true"] {
     background: var(--mc-tradle);
     color: var(--mc-tradle-ink);
+  }
+  /* Recent performance's selector (D111): the same segments at their own widths, four in a row
+     (All games and the three games); "All games" chosen is gold on a gold-tinted segment. */
+  .mc-seg--board.mc-seg--inline {
+    display: inline-flex;
+    flex-wrap: wrap;
+  }
+  .mc-seg--inline button {
+    flex: none;
+    padding: 0 0.65rem;
+  }
+  .mc-seg--board button[data-value="all"][aria-pressed="true"] {
+    background: color-mix(in srgb, var(--accent) 20%, var(--mc-board-seg-bg));
+    color: var(--accent);
   }
   /* Narrow panels (phones at 320 to 360px): the names stay, a little tighter. */
   @container mc-board (max-width: 330px) {
@@ -3021,10 +3199,10 @@
   .mc-table.mc-rows td {
     padding: 0.38rem 0.55rem;
     vertical-align: middle;
-    border-top: 1px solid rgb(245 236 216 / 0.09);
+    border-top: 1px solid var(--mc-hairline);
   }
   .mc-table.mc-rows tbody tr:last-child > * {
-    border-bottom: 1px solid rgb(245 236 216 / 0.09);
+    border-bottom: 1px solid var(--mc-hairline);
   }
   .mc-panel--dark .mc-table.mc-rows thead th {
     padding-top: 0.3rem;
@@ -3073,9 +3251,21 @@
     color: var(--color-vermilion-400);
   }
   .mc-table.mc-rows tbody tr.mc-rows__first > * {
-    background-color: color-mix(in srgb, var(--accent) 12%, var(--surface-panel));
+    background-color: color-mix(in srgb, var(--accent) 8%, var(--surface-panel));
   }
   .mc-table.mc-rows tr.mc-rows__first :is(.mc-rows__rank, .mc-rows__link) {
+    color: var(--accent);
+  }
+  /* Medals for the top three (D111), small enough to sit in the row; ranks below in plain figures. */
+  .mc-table.mc-rows .mc-medal svg {
+    width: 1rem;
+    height: 1.25rem;
+  }
+  .mc-table.mc-rows .mc-lb__ranknum {
+    font-weight: inherit;
+    color: inherit;
+  }
+  .mc-table.mc-rows tr.mc-rows__lead .mc-rows__figure {
     color: var(--accent);
   }
   .mc-rows__link {

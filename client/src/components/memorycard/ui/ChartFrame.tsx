@@ -23,8 +23,6 @@ interface ChartFrameProps {
  * the underlying data table for everyone.
  */
 export function ChartFrame({ summary, table, height = 220, header, below, inset, children }: ChartFrameProps): JSX.Element {
-  const [showTable, setShowTable] = useState(false);
-  const id = useId();
   const graphic = (
     <>
       {header && <div className="flex flex-col gap-1.5">{header}</div>}
@@ -43,10 +41,22 @@ export function ChartFrame({ summary, table, height = 220, header, below, inset,
           {graphic}
         </Inset>
       ) : graphic}
+      <DataTableToggle table={table} />
+    </figure>
+  );
+}
+
+/** A chart's data table behind a Show / Hide toggle (in a figure, as its caption): ChartFrame's,
+ *  and the Overview's stacked performance charts' (D111). */
+export function DataTableToggle({ table }: { table: ReactNode }): JSX.Element {
+  const [showTable, setShowTable] = useState(false);
+  const id = useId();
+  return (
+    <>
       <figcaption className="flex justify-end">
         <button
           type="button"
-          className="mc-label underline decoration-2 underline-offset-4 opacity-80 hover:opacity-100"
+          className="mc-label mc-datatoggle"
           aria-expanded={showTable}
           aria-controls={id}
           onClick={() => setShowTable((v) => !v)}
@@ -57,6 +67,6 @@ export function ChartFrame({ summary, table, height = 220, header, below, inset,
       <div id={id} hidden={!showTable}>
         {table}
       </div>
-    </figure>
+    </>
   );
 }

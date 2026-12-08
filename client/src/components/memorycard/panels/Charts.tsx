@@ -25,14 +25,15 @@ import {
   geoTiersShown,
   historySeries,
   performanceByDay,
+  scoreAxis,
   shares,
   unrecognisedGeoSymbols,
   type HistorySeriesPoint,
 } from "../../../lib/memorycard/transform";
 import type { AttemptsStats, Count, GameSlug, History, MapTapRound, PuzzleList, RoundSymbols } from "../../../lib/memorycard/types";
-import { ChartFrame } from "../ui/ChartFrame";
+import { ChartFrame, DataTableToggle } from "../ui/ChartFrame";
 import { GeoSymbol } from "../ui/GeoSymbol";
-import { LayersIcon, TargetIcon, TrophyIcon } from "../ui/icons";
+import { GameIcon, LayersIcon, TargetIcon, TrophyIcon } from "../ui/icons";
 import { StatStrip } from "../ui/StatStrip";
 import { useMediaQuery } from "../useMediaQuery";
 import { animate, chart } from "../ui/chartTheme";
@@ -58,40 +59,7 @@ function valueAxis(game: GameSlug, values: Array<number | null | undefined>) {
 
 // --- Group performance ----------------------------------------------------------------------
 
-const SCORE_AXIS = { domain: [0, 1000] as [number, number], ticks: [0, 200, 400, 600, 800, 1000] };
 const TRADLE_DASH = "7 4";
-
-function axisTitle(game: GameSlug): string {
-  return game === "tradle" ? `Tradle avg guesses (${TRADLE_X_SHORT}) · fewer is better ↑` : `${GAMES[game].name} avg score (out of 1,000)`;
-}
-
-/** A colour-coded key for line charts: a short line sample per series (dashed for Tradle). */
-function LineKey({ items }: { items: Array<{ game: GameSlug; note?: string }> }): JSX.Element {
-  return (
-    <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-sm">
-      {items.map(({ game, note }) => (
-        <li key={game} className="inline-flex items-center gap-2">
-          <svg width="26" height="10" aria-hidden="true" className="flex-none">
-            <line x1="1" y1="5" x2="25" y2="5" stroke={chart.line(game)} strokeWidth="3"
-              strokeDasharray={game === "tradle" ? "5 3" : undefined} />
-          </svg>
-          <span className="font-semibold">{GAMES[game].name}</span>
-          {note && <span className="text-xs opacity-70">{note}</span>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Axis titles above the plot: left axis on the left, right axis (if any) on the right. */
-function AxisTitles({ left, right }: { left: string; right?: string }): JSX.Element {
-  return (
-    <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm font-semibold text-[var(--mc-chart-axis)]">
-      <span>↑ {left}</span>
-      {right && <span className="text-right text-[var(--mc-tradle-line)]">{right}</span>}
-    </div>
-  );
-}
 
 function formatGameValue(game: GameSlug, value: number | null | undefined): string {
   if (value === null || value === undefined) return "no puzzle";
@@ -125,17 +93,40 @@ function useDateTickGap(): number {
   return useMediaQuery("(min-width: 768px)") ? 24 : 36;
 }
 
-export function PerformanceChart({ list, game, from, to }: { list: PuzzleList; game: GameSlug; from: string; to: string }): JSX.Element {
-  // Keyed by the game's slug, as in the combined chart, so the shared tooltip can name it.
+/** Recent performance's quieter chart styling (D111): lighter grid and axis labels, thinner lines. */
+const PERF_TICK = { ...chart.axisTick, fontSize: 11.5 };
+const PERF_GRID = { stroke: "var(--mc-perf-grid)", strokeDasharray: "2 5" };
+const formatTick = (v: number) => v.toLocaleString("en-US");
+
+/** A game's value axis for the performance charts: scores fitted to the values (scoreAxis),
+ *  Tradle's guesses reversed (fewer is better). */
+function perfAxis(game: GameSlug, values: Array<number | null | undefined>) {
+  return game === "tradle" ? { ...guessAxis(values), reversed: true } : { ...scoreAxis(values), reversed: false };
+}
+
+/** The axis's meaning, in one quiet line above a single game's chart. */
+function perfCaption(game: GameSlug): string {
+  return game === "tradle" ? `Group average guesses (${TRADLE_X_SHORT}) · fewer is better ↑` : "Group average score";
+}
+
+export function PerformanceChart({ list, game, from, to, below }: {
+  list: PuzzleList;
+  game: GameSlug;
+  from: string;
+  to: string;
+  /** Under the plot, above the data-table toggle (the Overview's easiest and hardest puzzles). */
+  below?: ReactNode;
+}): JSX.Element {
+  // Keyed by the game's slug, as in the stacked charts, so the shared tooltip can name it.
   const days = performanceByDay(list, from, to).map((d) => ({ ...d, [game]: d.value }));
   const played = days.filter((d) => d.value !== null);
   const tradle = game === "tradle";
-  const axis = tradle ? guessAxis(days.map((d) => d.value)) : SCORE_AXIS;
+  const axis = perfAxis(game, days.map((d) => d.value));
   const tickGap = useDateTickGap();
   const what = tradle ? `the group's average guesses (${TRADLE_X_RULE})` : "the group's average score out of 1,000";
   return (
     <ChartFrame
-      height={310}
+      height={260}
       summary={`${GAMES[game].name}: ${what} on each of ${played.length} days with public results; days without a puzzle are gaps.`}
       table={
         <div className="mc-table-wrap max-h-64">
@@ -162,19 +153,20 @@ export function PerformanceChart({ list, game, from, to }: { list: PuzzleList; g
           </table>
         </div>
       }
-      header={<AxisTitles left={axisTitle(game)} />}
+      header={<p className="mc-perf__caption">{perfCaption(game)}</p>}
+      below={below}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={days} margin={{ top: 8, right: 12, bottom: 0, left: -6 }}>
-          <CartesianGrid {...chart.grid} vertical={false} />
-          <XAxis dataKey="date" tickFormatter={(d: string) => formatShortDate(d)} tick={chart.axisTick}
-            axisLine={chart.axisLine} tickLine={false} minTickGap={tickGap} />
-          <YAxis domain={axis.domain} reversed={tradle} ticks={axis.ticks} interval={0} tick={chart.axisTick}
-            axisLine={false} tickLine={false} width={44} />
+        <LineChart data={days} margin={{ top: 8, right: 8, bottom: 0, left: -2 }}>
+          <CartesianGrid {...PERF_GRID} vertical={false} />
+          <XAxis dataKey="date" tickFormatter={(d: string) => formatShortDate(d)} tick={PERF_TICK}
+            axisLine={false} tickLine={false} minTickGap={tickGap} />
+          <YAxis domain={axis.domain} reversed={axis.reversed} ticks={axis.ticks} interval={0} tick={PERF_TICK}
+            tickFormatter={formatTick} axisLine={false} tickLine={false} width={44} />
           <Tooltip {...chart.tooltip} content={PerformanceTooltip} />
-          <Line type="linear" dataKey={game} name={GAMES[game].name} stroke={chart.line(game)} strokeWidth={2.5}
+          <Line type="linear" dataKey={game} name={GAMES[game].name} stroke={chart.line(game)} strokeWidth={2}
             strokeDasharray={tradle ? TRADLE_DASH : undefined}
-            dot={{ r: 3, fill: chart.line(game), strokeWidth: 0 }} activeDot={{ r: 5 }}
+            dot={{ r: 2.25, fill: chart.line(game), strokeWidth: 0 }} activeDot={{ r: 4.5 }}
             isAnimationActive={animate()} connectNulls={false} />
         </LineChart>
       </ResponsiveContainer>
@@ -183,77 +175,85 @@ export function PerformanceChart({ list, game, from, to }: { list: PuzzleList; g
 }
 
 /**
- * All three games over the same days. MapTap and GeoHistory share the left axis (both are
- * scores out of 1,000); Tradle has its own inverted guesses axis on the right and a dashed line.
- * Nothing is added or averaged across games.
+ * All games (D111): one compact chart per game, stacked on the same days so the dates line up
+ * (the same data rows, margins and axis width in every chart; the dates are labelled under the
+ * last one). Each game keeps its own scale, Tradle's reversed; nothing is combined across games.
+ * Each chart is its own described graphic; `aside` puts a summary beside it (the easiest and
+ * hardest puzzles), and one data table covers all three.
  */
-export function CombinedPerformanceChart({ lists, from, to }: {
+export function PerformanceStack({ lists, from, to, aside }: {
   lists: Partial<Record<GameSlug, PuzzleList>>;
   from: string;
   to: string;
+  aside?: (game: GameSlug, list: PuzzleList) => ReactNode;
 }): JSX.Element {
   const rows = combinedPerformance(lists, from, to);
-  const guesses = guessAxis(rows.map((r) => r.tradle));
+  const games = GAME_SLUGS.filter((g) => lists[g]);
   const tickGap = useDateTickGap();
-  const withData = rows.filter((r) => GAME_SLUGS.some((g) => r[g] !== null));
-  const counts = GAME_SLUGS.map((g) => `${GAMES[g].name} ${rows.filter((r) => r[g] !== null).length}`).join(", ");
+  const withData = rows.filter((r) => games.some((g) => r[g] !== null));
   return (
-    <ChartFrame
-      height={330}
-      summary={`Group results per day for all three games: MapTap and GeoHistory average scores out of 1,000 on the left axis, Tradle average guesses (${TRADLE_X_RULE}; fewer is better) on an inverted right axis. Days with results: ${counts}. Days without a puzzle are gaps.`}
-      table={
+    <figure className="m-0 flex flex-col gap-2">
+      <div className="mc-perfstack">
+        {games.map((game, i) => {
+          const last = i === games.length - 1;
+          const values = rows.map((r) => r[game]);
+          const axis = perfAxis(game, values);
+          const played = values.filter((v) => v !== null).length;
+          const tradle = game === "tradle";
+          const what = tradle ? `average guesses (${TRADLE_X_RULE}; fewer is better)` : "average score out of 1,000";
+          return (
+            <div key={game} className={`mc-perfstack__row${last ? " mc-perfstack__row--axis" : ""}`}>
+              <h4 className="mc-perfstack__name" style={{ color: `var(--mc-${game}-line)` }}>
+                <GameIcon game={game} className="mc-perfstack__icon" />
+                <span>{GAMES[game].name}</span>
+                <span className="mc-perfstack__unit">{tradle ? "avg guesses" : "avg score"}</span>
+              </h4>
+              <div className="mc-perfstack__plot" role="img"
+                aria-label={`${GAMES[game].name}: the group's ${what} on each of ${played} days with public results; days without a puzzle are gaps.`}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 7, left: -2 }}>
+                    <CartesianGrid {...PERF_GRID} vertical={false} />
+                    <XAxis dataKey="date" hide={!last} tickFormatter={(d: string) => formatShortDate(d)} tick={PERF_TICK}
+                      axisLine={false} tickLine={false} minTickGap={tickGap} height={22} />
+                    <YAxis domain={axis.domain} reversed={axis.reversed} ticks={[axis.domain[0], axis.domain[1]]} interval={0}
+                      tick={PERF_TICK} tickFormatter={formatTick} axisLine={false} tickLine={false} width={44} />
+                    <Tooltip {...chart.tooltip} content={PerformanceTooltip} />
+                    <Line type="linear" dataKey={game} name={GAMES[game].name} stroke={chart.line(game)} strokeWidth={2}
+                      strokeDasharray={tradle ? TRADLE_DASH : undefined}
+                      dot={{ r: 1.75, fill: chart.line(game), strokeWidth: 0 }} activeDot={{ r: 4 }}
+                      isAnimationActive={animate()} connectNulls={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+              {aside && <div className="mc-perfstack__aside">{aside(game, lists[game]!)}</div>}
+            </div>
+          );
+        })}
+      </div>
+      <DataTableToggle table={
         <div className="mc-table-wrap max-h-64">
           <table className="mc-table mc-table--compact">
             <caption className="mc-sr-only">Group results per day, each game on its own scale</caption>
             <thead>
               <tr>
                 <th scope="col">Day</th>
-                <th scope="col" className="mc-num">MapTap avg</th>
-                <th scope="col" className="mc-num">GeoHistory avg</th>
-                <th scope="col" className="mc-num">Tradle avg guesses</th>
+                {games.map((g) => (
+                  <th key={g} scope="col" className="mc-num">{g === "tradle" ? "Tradle avg guesses" : `${GAMES[g].name} avg`}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {withData.map((r) => (
                 <tr key={r.date}>
                   <th scope="row">{formatShortDate(r.date)}</th>
-                  <td className="mc-num">{formatDecimal(r.maptap)}</td>
-                  <td className="mc-num">{formatDecimal(r.geohistory)}</td>
-                  <td className="mc-num">{formatDecimal(r.tradle)}</td>
+                  {games.map((g) => <td key={g} className="mc-num">{formatDecimal(r[g])}</td>)}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      }
-      header={
-        <>
-          <LineKey items={[{ game: "maptap" }, { game: "geohistory" }, { game: "tradle", note: "right axis" }]} />
-          <AxisTitles left="MapTap & GeoHistory avg score (out of 1,000)" />
-        </>
-      }
-    >
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={rows} margin={{ top: 8, right: 0, bottom: 0, left: -6 }}>
-          <CartesianGrid {...chart.grid} vertical={false} />
-          <XAxis dataKey="date" tickFormatter={(d: string) => formatShortDate(d)} tick={chart.axisTick}
-            axisLine={chart.axisLine} tickLine={false} minTickGap={tickGap} />
-          <YAxis yAxisId="score" domain={SCORE_AXIS.domain} ticks={SCORE_AXIS.ticks} interval={0} tick={chart.axisTick}
-            axisLine={false} tickLine={false} width={44} />
-          <YAxis yAxisId="guesses" orientation="right" domain={guesses.domain} ticks={guesses.ticks} interval={0} reversed
-            tick={{ ...chart.axisTick, fill: "var(--mc-tradle-line)" }} axisLine={false} tickLine={false} width={32} />
-          <Tooltip {...chart.tooltip} content={PerformanceTooltip} />
-          {(["maptap", "geohistory"] as const).map((g) => (
-            <Line key={g} yAxisId="score" type="linear" dataKey={g} name={GAMES[g].name} stroke={chart.line(g)}
-              strokeWidth={2.5} dot={{ r: 2.5, fill: chart.line(g), strokeWidth: 0 }} activeDot={{ r: 5 }}
-              isAnimationActive={animate()} connectNulls={false} />
-          ))}
-          <Line yAxisId="guesses" type="linear" dataKey="tradle" name="Tradle" stroke={chart.line("tradle")}
-            strokeWidth={2.5} strokeDasharray={TRADLE_DASH} dot={{ r: 2.5, fill: chart.line("tradle"), strokeWidth: 0 }}
-            activeDot={{ r: 5 }} isAnimationActive={animate()} connectNulls={false} />
-        </LineChart>
-      </ResponsiveContainer>
-    </ChartFrame>
+      } />
+    </figure>
   );
 }
 

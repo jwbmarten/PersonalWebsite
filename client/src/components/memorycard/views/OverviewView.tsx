@@ -33,7 +33,7 @@ import { parseDate, withParams } from "../../../lib/memorycard/urlState";
 import { routes } from "../../../lib/memorycard/routes";
 import { useDashboard } from "../context";
 import { DateStepper, GameResults, SectionHead, WinnersStrip } from "../panels/DailyPanels";
-import { CombinedPerformanceChart, PerformanceChart, TradleDistribution } from "../panels/Charts";
+import { PerformanceChart, PerformanceStack, TradleDistribution } from "../panels/Charts";
 import { LeaderboardSnapshot, StreakList } from "../panels/LeaderboardPanels";
 import { GeoSymbol } from "../ui/GeoSymbol";
 import { Heatmap } from "../ui/Heatmap";
@@ -228,22 +228,21 @@ export function OverviewView(): JSX.Element {
 
       <section className="mc-section mc-section--history" aria-labelledby="mc-history-title">
         <SectionHead id="mc-history-title" icon={<ChartIcon className="mc-section__icon" />} title="Historical stats" />
-        {/* Recent performance leads from 768 px (the wide card on the left from 1,280 px), with the
-            leaderboard and streaks beside or under it (D93); on phones it comes last, after them
-            (D105). The panels are reordered, not just restyled, so reading and focus order follow
-            what is shown. */}
+        {/* Recent performance leads from 768 px, full width, with the leaderboard and streaks side
+            by side under it (D111; D93 had it on the left two-thirds from 1,280 px); on phones it
+            comes last, after them (D105). The panels are reordered, not just restyled, so reading
+            and focus order follow what is shown. */}
         <div className="mc-hstats">
           {!wide && side}
-          <Panel key="performance" title="Recent Performance" icon={<ChartIcon />} period={windowPeriod} headingLevel={3}
+          <Panel key="performance" title="Recent performance" icon={<ChartIcon />} period={windowPeriod} headingLevel={3}
             className="mc-panel--history mc-hstats__performance"
             actions={
               <>
-                <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} className="mc-seg--perf" value={performanceGame} onChange={setPerformanceGame} />
-                <SegmentedControl label="Period" options={WINDOW_OPTIONS} value={`${windowDays}`} className="mc-seg--period"
+                <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} className="mc-seg--board mc-seg--inline" value={performanceGame} onChange={setPerformanceGame} />
+                <SegmentedControl label="Period" options={WINDOW_OPTIONS} value={`${windowDays}`} className="mc-seg--text"
                   onChange={(v) => setChosenWindow(Number(v) as PerformanceWindow)} />
               </>
-            }
-            footer="Group average per day">
+            }>
             <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} days={windowDays} />
           </Panel>
           {wide && side}
@@ -312,7 +311,8 @@ function GeoSymbolKey({ rows }: { rows: HeatmapRow[] }): JSX.Element {
   );
 }
 
-/** The performance chart and the difficulty list, for one game or all three. */
+/** The performance chart and the easiest and hardest puzzles under it, for one game; for all
+ *  three, one compact chart per game, each with its easiest and hardest beside it (D111). */
 function PerformanceBody({ choice, puzzles, from, to, days }: {
   choice: PerformanceChoice;
   puzzles: Record<GameSlug, QueryState<PuzzleList>>;
@@ -325,10 +325,7 @@ function PerformanceBody({ choice, puzzles, from, to, days }: {
     return (
       <Query query={puzzles[choice]} rows={6} isEmpty={(l) => l.puzzles.length === 0} empty={none}>
         {(list) => (
-          <div className="mc-perf grid gap-[var(--mc-gap-sm)]">
-            <PerformanceChart list={list} game={choice} from={from} to={to} />
-            <PuzzleExtremes list={list} game={choice} />
-          </div>
+          <PerformanceChart list={list} game={choice} from={from} to={to} below={<PuzzleExtremes list={list} game={choice} />} />
         )}
       </Query>
     );
@@ -352,97 +349,85 @@ function PerformanceBody({ choice, puzzles, from, to, days }: {
           <button type="button" className="mc-button mc-slant" onClick={retryFailed}>Retry</button>
         </div>
       )}
-      <div className="mc-perf grid gap-[var(--mc-gap-sm)]">
-        <CombinedPerformanceChart lists={lists} from={from} to={to} />
-        <AllExtremes lists={lists} />
-      </div>
+      <PerformanceStack lists={lists} from={from} to={to} aside={(g, list) => <StackExtremes list={list} game={g} />} />
     </div>
   );
 }
 
-/** One rated puzzle: its date, then its figure (average score, or Tradle's solve rate and guesses). */
-function PuzzleFigure({ list, game, puzzleKey }: { list: PuzzleList; game: GameSlug; puzzleKey: string }): JSX.Element {
-  const p = list.puzzles.find((x) => x.puzzleKey === puzzleKey);
-  if (!p) return <>{puzzleKey}</>;
-  return (
-    <span className="flex flex-wrap items-baseline gap-x-2">
-      <span className="font-semibold">{p.puzzleDate ? formatShortDate(p.puzzleDate) : `#${puzzleKey}`}</span>
-      {game === "tradle" ? (
-        <span>
-          <strong className="mc-num">{formatPercent(p.solveRate)}</strong> <span className="text-xs opacity-75">solved</span>{" "}
-          <strong className="mc-num">{formatDecimal(p.adjustedAverage)}</strong> <span className="text-xs opacity-75">guesses</span>
-        </span>
-      ) : (
-        <span>
-          <strong className="mc-num">{formatDecimal(p.average)}</strong> <span className="text-xs opacity-75">avg</span>
-        </span>
-      )}
-    </span>
-  );
+/** A rated puzzle's figure: the group's average score, or Tradle's average guesses. */
+function puzzleValue(p: PuzzleList["puzzles"][number], game: GameSlug): string {
+  return formatDecimal(game === "tradle" ? p.adjustedAverage : p.average);
 }
 
-const EASY = "text-[var(--color-leaf-300)]";
-const HARD = "text-[#f3a28c]";
+function findPuzzle(list: PuzzleList, key: string | undefined) {
+  return key === undefined ? undefined : list.puzzles.find((x) => x.puzzleKey === key);
+}
 
-/** A label column (Easiest / Hardest) beside the puzzles it names. */
-function ExtremeRows({ list, game, keys, label, tone, empty }: {
+/** One flat tile under a single game's chart (D111): the label, the figure, then the date (and
+ *  Tradle's solve rate). The API's difficulty rating; puzzles with 3+ players only. */
+function ExtremeTile({ list, game, puzzleKey, label, tone }: {
   list: PuzzleList;
   game: GameSlug;
-  keys: string[];
+  puzzleKey: string | undefined;
   label: string;
-  tone: string;
-  empty: string;
+  tone: "easy" | "hard";
 }): JSX.Element {
+  const p = findPuzzle(list, puzzleKey);
   return (
-    <div className="grid grid-cols-[4.6rem_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1">
-      <dt className={`mc-label ${tone}`}>{label}</dt>
-      {keys.length === 0 ? (
-        <dd className="m-0 text-sm opacity-70">{empty}</dd>
+    <div className={`mc-extreme mc-extreme--${tone}`}>
+      <p className="mc-extreme__label">{label}</p>
+      {puzzleKey === undefined ? (
+        <p className="mc-extreme__meta">Needs puzzles with 3+ players</p>
+      ) : p ? (
+        <>
+          <p className="mc-extreme__value">
+            {puzzleValue(p, game)}
+            {game === "tradle" && <span className="mc-extreme__unit"> guesses</span>}
+          </p>
+          <p className="mc-extreme__meta">
+            {p.puzzleDate ? formatShortDate(p.puzzleDate) : `#${puzzleKey}`}
+            {game === "tradle" && <> · {formatPercent(p.solveRate)} solved</>}
+          </p>
+        </>
       ) : (
-        keys.map((key, i) => (
-          <dd key={key} className={`m-0 ${i > 0 ? "col-start-2" : ""}`}>
-            <PuzzleFigure list={list} game={game} puzzleKey={key} />
-          </dd>
-        ))
+        <p className="mc-extreme__meta">#{puzzleKey}</p>
       )}
-    </div>
-  );
-}
-
-/** Beside the chart where the panel is wide enough, under it otherwise (.mc-perf, a container query). */
-const SIDEBAR = "mc-perf__side m-0 flex flex-col gap-4 text-[0.95rem] leading-snug";
-
-/** Each game's easiest and hardest puzzle of the window (the API's difficulty ratings). */
-function AllExtremes({ lists }: { lists: Partial<Record<GameSlug, PuzzleList>> }): JSX.Element {
-  return (
-    <div className={SIDEBAR}>
-      {GAME_SLUGS.filter((g) => lists[g]).map((g) => {
-        const list = lists[g]!;
-        return (
-          <section key={g} className="mc-perf__game">
-            <h4 className="mc-perf__game-name mc-display" style={{ color: `var(--mc-${g}-line)` }}>
-              <GameIcon game={g} className="h-4 w-4" /> {GAMES[g].name}
-            </h4>
-            <dl className="m-0 flex flex-col gap-1">
-              <ExtremeRows list={list} game={g} keys={list.easiest.slice(0, 1)} label="Easiest" tone={EASY} empty="Not rated yet" />
-              <ExtremeRows list={list} game={g} keys={list.hardest.slice(0, 1)} label="Hardest" tone={HARD} empty="Not rated yet" />
-            </dl>
-          </section>
-        );
-      })}
-      <p className="m-0 border-t-2 border-[rgb(245_233_206_/_0.16)] pt-3 text-xs opacity-75">Difficulty is rated on puzzles with 3+ players. Choose a game for its top three.</p>
     </div>
   );
 }
 
 function PuzzleExtremes({ list, game }: { list: PuzzleList; game: GameSlug }): JSX.Element {
   return (
-    <div className={SIDEBAR}>
-      <dl className="m-0 flex flex-col gap-3">
-        <ExtremeRows list={list} game={game} keys={list.easiest.slice(0, 3)} label="Easiest" tone={EASY} empty="Needs puzzles with 3+ players" />
-        <ExtremeRows list={list} game={game} keys={list.hardest.slice(0, 3)} label="Hardest" tone={HARD} empty="Needs puzzles with 3+ players" />
-      </dl>
-      <p className="m-0 text-sm"><strong className="mc-num">{list.puzzles.length}</strong> puzzles with public results</p>
+    <div className="mc-extremes">
+      <ExtremeTile list={list} game={game} puzzleKey={list.easiest[0]} label="Easiest puzzle" tone="easy" />
+      <ExtremeTile list={list} game={game} puzzleKey={list.hardest[0]} label="Hardest puzzle" tone="hard" />
     </div>
+  );
+}
+
+/** Beside a game's compact chart (All games): its easiest and hardest puzzle, date and figure. */
+function StackExtremes({ list, game }: { list: PuzzleList; game: GameSlug }): JSX.Element {
+  const line = (key: string | undefined) => {
+    const p = findPuzzle(list, key);
+    if (key === undefined) return <span className="mc-extreme__none">Not rated yet</span>;
+    if (!p) return <>#{key}</>;
+    return (
+      <>
+        <span>{p.puzzleDate ? formatShortDate(p.puzzleDate) : `#${key}`}</span>{" "}
+        <strong className="mc-num">{puzzleValue(p, game)}</strong>
+      </>
+    );
+  };
+  return (
+    <dl className="mc-stackx">
+      <div>
+        <dt className="mc-extreme__label mc-extreme--easy">Easiest</dt>
+        <dd>{line(list.easiest[0])}</dd>
+      </div>
+      <div>
+        <dt className="mc-extreme__label mc-extreme--hard">Hardest</dt>
+        <dd>{line(list.hardest[0])}</dd>
+      </div>
+    </dl>
   );
 }

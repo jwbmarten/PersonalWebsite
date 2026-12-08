@@ -39,6 +39,7 @@ import {
   unrecognisedGeoSymbols,
   performanceByDay,
   performanceLevel,
+  scoreAxis,
   scoreboardRows,
   shares,
   sortEntries,
@@ -421,6 +422,20 @@ describe("Memorycard transforms", () => {
     assert.deepEqual(days.map((d) => d.date), ["2026-03-07", "2026-03-08", "2026-03-09", "2026-03-10"]);
     assert.deepEqual(days.map((d) => d.value), [800, null, 0, null]);
     assert.deepEqual(performanceByDay(undefined, "2026-03-07", "2026-03-08").map((d) => d.value), [null, null]);
+  });
+
+  it("fit the score axis to the values shown, ending at 1,000 (D111)", () => {
+    assert.deepEqual(scoreAxis([]), { domain: [0, 1000], ticks: [0, 200, 400, 600, 800, 1000] });
+    assert.deepEqual(scoreAxis([null, undefined]), { domain: [0, 1000], ticks: [0, 200, 400, 600, 800, 1000] });
+    assert.deepEqual(scoreAxis([676, 958.4, null]), { domain: [600, 1000], ticks: [600, 700, 800, 900, 1000] });
+    assert.deepEqual(scoreAxis([520, 900]), { domain: [400, 1000], ticks: [400, 600, 800, 1000] });
+    assert.deepEqual(scoreAxis([10, 990]), { domain: [0, 1000], ticks: [0, 200, 400, 600, 800, 1000] });
+    assert.deepEqual(scoreAxis([1000]), { domain: [900, 1000], ticks: [900, 1000] });
+    assert.deepEqual(scoreAxis([450]), { domain: [400, 1000], ticks: [400, 600, 800, 1000] });
+    for (const v of [0, 1, 99, 100, 401, 777, 1000]) {
+      const { domain } = scoreAxis([v]);
+      assert.ok(domain[0] <= v && v <= domain[1], `${v} is inside ${domain}`);
+    }
   });
 
   it("joins the games' daily values by date without combining them", () => {

@@ -363,6 +363,22 @@ export function combinedPerformance(
   }));
 }
 
+/**
+ * A score axis fitted to the values shown (D111): from a round hundred under the lowest value
+ * (with a little room) up to 1,000, so a line uses the plot's height; 0 to 1,000 without values.
+ * Steps of 100 up to a 500-point span, 200 beyond. Presentation only: no value changes.
+ */
+export function scoreAxis(values: Array<number | null | undefined>): { domain: [number, number]; ticks: number[] } {
+  const shown = values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  if (shown.length === 0) return { domain: [0, 1000], ticks: [0, 200, 400, 600, 800, 1000] };
+  const low = Math.max(0, Math.min(900, Math.floor((Math.min(...shown) - 25) / 100) * 100));
+  const step = 1000 - low <= 500 ? 100 : 200;
+  const start = 1000 - Math.floor((1000 - low) / step) * step;
+  const ticks: number[] = [];
+  for (let t = start; t <= 1000; t += step) ticks.push(t);
+  return { domain: [Math.min(low, start), 1000], ticks };
+}
+
 export interface HistorySeriesPoint {
   key: string;
   date?: string;

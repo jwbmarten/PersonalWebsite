@@ -257,9 +257,10 @@ export function LeaderboardTable({ board, game, sort, onSort, caption }: TablePr
 // --- Overview snapshot ----------------------------------------------------------------------
 
 /**
- * The Overview's leaderboard (D110): a compact, data-first list, the top five by average with
- * plain rank numbers (tied ranks share one), the first place in gold on a faint tint, the figure
- * right-aligned under a heading that names it, and the qualification rule in small print.
+ * The Overview's leaderboard (D110, D111): a compact, data-first list, the top five by average,
+ * small medals for ranks 1 to 3 and plain numbers after (tied ranks share one), the first place in
+ * gold on a faint tint, the figure right-aligned under a heading that names it. The qualification
+ * rule is in the table's caption for screen readers (the Leaderboards page shows it).
  */
 export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game: GameSlug }): JSX.Element {
   const { ranked } = splitLeaderboard(board);
@@ -267,7 +268,7 @@ export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game:
     <div className="mc-board">
       {ranked.length > 0 ? (
         <table className="mc-table mc-rows">
-          <caption className="mc-sr-only">Top {GAMES[game].name} players by average</caption>
+          <caption className="mc-sr-only">Top {GAMES[game].name} players by average. {describeEligibility(board.rule)}</caption>
           <thead>
             <tr>
               <th scope="col" className="mc-rows__rank">
@@ -282,7 +283,7 @@ export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game:
             {ranked.slice(0, 5).map((entry) => (
               <tr key={entry.player.slug} className={entry.rank === 1 ? "mc-rows__first" : undefined}>
                 <td className="mc-rows__rank">
-                  {entry.rank}
+                  <RankMark rank={entry.rank} />
                   {entry.rank === 1 && <span className="mc-sr-only">, first place</span>}
                 </td>
                 <th scope="row">
@@ -296,9 +297,8 @@ export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game:
           </tbody>
         </table>
       ) : (
-        <p className="mc-board__empty">Nobody ranked yet in this period.</p>
+        <p className="mc-board__empty">Nobody ranked yet in this period. {describeEligibility(board.rule)}</p>
       )}
-      <p className="mc-board__note">{describeEligibility(board.rule)}</p>
     </div>
   );
 }
@@ -317,12 +317,11 @@ export function StreakList({ board, game }: { board: Leaderboard; game: GameSlug
             <th scope="col">Player</th>
             <th scope="col" className="mc-num">Current</th>
             <th scope="col" className="mc-num" title="Longest ever">Best</th>
-            {game === "tradle" && <th scope="col" className="mc-num" title="Current solve streak">Solves</th>}
           </tr>
         </thead>
         <tbody>
-          {entries.slice(0, 6).map((entry) => (
-            <tr key={entry.player.slug}>
+          {entries.slice(0, 6).map((entry, i) => (
+            <tr key={entry.player.slug} className={i === 0 ? "mc-rows__lead" : undefined}>
               <th scope="row">
                 <Link className="mc-rows__link" to={routes.player(entry.player.slug, game)}>
                   {entry.player.name}
@@ -335,12 +334,10 @@ export function StreakList({ board, game }: { board: Leaderboard; game: GameSlug
               <td className="mc-num mc-rows__quiet">
                 {formatInteger(entry.streak.longest)}<span className="mc-rows__unit"> d</span>
               </td>
-              {game === "tradle" && <td className="mc-num mc-rows__quiet">{formatInteger(entry.attempts?.solveStreak?.current)}</td>}
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mc-board__note">Best is the longest ever.</p>
     </div>
   );
 }
