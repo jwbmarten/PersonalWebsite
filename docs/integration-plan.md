@@ -8,10 +8,11 @@ Living roadmap for Memorycard and its `/memorycard` page on this site. (It origi
 - **Phases 2, 3a and 3b:** complete on 2026-12-02, in the private Memorycard repository. The parsers needed no change after the real-history dry run (summary under Phase 3 below; details in [`decisions.md`](decisions.md)).
 - **Phase 4a** was split into five checkpoints, 4a.1–4a.5. 4a.1 is complete; the rest follow the milestone cadence below.
 - **The site redesign (D1, Phase 6) is deferred indefinitely** (2026-12-03).
-- **Deployed:** the website and API release (Checkpoint D) and the Memorycard launch (Checkpoint E) on 2026-12-06, and the D109–D119 frontend release on 2026-12-08 at `f742f7d`; see [`release-runbook.md`](release-runbook.md).
-- **D121 (the Medal Chest, server-computed medals):** implemented locally on 2026-12-08 on `memorycard-medal-chest` (and Memorycard's `medal-chest`), awaiting the owner's visual review; not deployed. Deploy order in [`tech-debt.md`](tech-debt.md) A.
-- **D122 (medals count from 2026-12-08):** implemented locally on 2026-12-08 in the API (on `memorycard-medal-chest`) and as a bot-only patch (Memorycard's `medal-cutoff`, under the rebased `medal-chest`); not deployed. The patch must run before the 2026-12-09 08:00 New York recap; it is also the bot's rollback target. Approved 2026-12-08.
-- **D123 (streak medals at 3, 5, 7, 10, 15 and 20 days):** implemented locally on 2026-12-08 in the API (on `memorycard-medal-chest`) and in the bot patch (`medal-cutoff`, pushed; image `memorycard:medal-cutoff-9f37749e17d8` built and scanned). Released (bot only) on 2026-12-08 at 17:48Z as `memorycard:medal-cutoff-9f37749e17d8`, the bot's permanent rollback target; the D121 API, bot and frontend await the owner's visual review.
+- **Deployed:** the website and API release (Checkpoint D) and the Memorycard launch (Checkpoint E) on 2026-12-06, the D109–D119 frontend release on 2026-12-08 at `f742f7d`, the D122–D123 bot patch on 2026-12-08, and the D121–D124 release (API, bot and frontend) on 2026-12-08 at `9af5225` (Memorycard `4b6d7d5`); see [`release-runbook.md`](release-runbook.md).
+- **D121 (the Medal Chest, server-computed medals):** released on 2026-12-08 with D122–D124 (API, then Memorycard's bot, then the frontend); `memorycard-medal-chest` fast-forwarded into `trunk` and Memorycard's `medal-chest` into `main`. Record in [`release-runbook.md`](release-runbook.md) §13.
+- **D122 (medals count from 2026-12-08):** released on 2026-12-08: in the bot patch (`memorycard:medal-cutoff-9f37749e17d8`, 17:48Z, the bot's permanent rollback target), then in the API with D121 (18:40Z).
+- **D123 (streak medals at 3, 5, 7, 10, 15 and 20 days):** released on 2026-12-08 in the bot patch (17:48Z), then in the API with D121 (18:40Z).
+- **D124 (the Medal Chest's final look: emerald laurels, "Multiwins"):** approved and released on 2026-12-08 with D121 (frontend at 18:44Z).
 
 | Phase | Status |
 | --- | --- |
