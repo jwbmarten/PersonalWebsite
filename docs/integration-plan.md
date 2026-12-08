@@ -9,6 +9,7 @@ Living roadmap for Memorycard and its `/memorycard` page on this site. (It origi
 - **Phase 4a** was split into five checkpoints, 4a.1–4a.5. 4a.1 is complete; the rest follow the milestone cadence below.
 - **The site redesign (D1, Phase 6) is deferred indefinitely** (2026-12-03).
 - **Deployed:** the website and API release (Checkpoint D) and the Memorycard launch (Checkpoint E) on 2026-12-06, and the D109–D119 frontend release on 2026-12-08 at `f742f7d`; see [`release-runbook.md`](release-runbook.md).
+- **D121 (the Medal Chest, server-computed medals):** implemented locally on 2026-12-08 on `memorycard-medal-chest` (and Memorycard's `medal-chest`), awaiting the owner's visual review; not deployed. Deploy order in [`tech-debt.md`](tech-debt.md) A.
 
 | Phase | Status |
 | --- | --- |

@@ -447,6 +447,8 @@ A board as built (from the synthetic preview fixtures; invented player):
 | `GET /games/{game}/rounds?from&to&player=` | With `player`, the same breakdown restricted to that public player's results (E2). `PlayerRounds` now carries `perfect[5]` and `averageWeightedLoss[5]` beside `averages[5]` (E3, additive) |
 | `GET /games/{game}/records?from&to&player=` | `{game, from, to, player?, topResults[≤5], biggestMargins[≤5]}`. A top result is `{player, puzzleKey, puzzleDate, value fields, rank, participants, winner}`, best first, then most recent; failures never count. A margin is `{puzzleKey, puzzleDate, winner, margin, participants}` for outright wins (margin > 0), largest first, then most recent (E4) |
 
+- **Added in D121 (2026-12-08, read-only, no migration):** `GET /games/medals` returns `{medals: [{key, name, kind, threshold, achievable}], players: [{player, counts: {key: n}}]}`: the nine medal definitions in display order (`kind` is `streak` or `multikill`; `achievable` is false for Overkill while there are three games) and every public player with a counted result, in player order, with a lifetime count for every medal (zero included). Computed on read from the public boards' winners (§13, Medals). Example (synthetic): `{"key":"killing_spree","name":"Killing Spree","kind":"streak","threshold":5,"achievable":true}` and `{"player":{"slug":"falcon","name":"Falcon"},"counts":{"killing_spree":4,"double_kill":26,"triple_kill":3,"…":0}}`.
+
   With `player`, every puzzle is ranked among **all public players first**, and only then filtered to that player: a personal best shows its real rank and participant count, and a "biggest win" is a margin over the rest of the public field. An unknown or hidden `player` gets the usual 404 `player_not_found`; a blank one a 400 `invalid_parameter`.
 
   Example (synthetic): `{"topResults":[{"player":{"slug":"falcon","name":"Falcon"},"puzzleKey":"2026-11-12","puzzleDate":"2026-11-12","score":967,"maxScore":1000,"rank":1,"participants":4,"winner":true}],"biggestMargins":[{"puzzleKey":"2026-11-12","puzzleDate":"2026-11-12","winner":{"slug":"falcon","name":"Falcon"},"margin":152,"participants":4}]}`.
@@ -592,7 +594,7 @@ Named checks keep it consistent: `posted` ⇔ a message ID; open (`claimed`/`sen
 
 | Endpoint (internal) | Behaviour |
 | --- | --- |
-| `GET /recaps/{date}` | `{recapDate, reportingZone, games}`: per game with results on that puzzle date, in catalog order: participants, competitive, group statistics, and entries (rank, winner, `discordUserId`, value, maximum), population ALL. Read-only, so it also serves previews. |
+| `GET /recaps/{date}` | `{recapDate, reportingZone, games, medals}`: per game with results on that puzzle date, in catalog order: participants, competitive, group statistics, and entries (rank, winner, `discordUserId`, value, maximum), population ALL. Read-only, so it also serves previews. `medals` (D121): the medals earned on that date, `[{discordUserId, medal, name, kind, value}]` (`value`: games won that day or the streak's days), ordered by each player's first win, multikill first; `[]` when none, `null` if the server could not compute them (logged). Boards and medals come from one repeatable-read snapshot. |
 | `POST /recaps/{date}/claim {channelId}` | `claimed` with a token (new, or a **takeover** after the lease expired, with `firstClaimedAt` and `sendAttempted`); `busy` with the lease end; `done` with the final status and message ID |
 | `POST /recaps/{date}/sending {channelId, claimToken}` | Moves to `sending` and renews the lease; 409 `claim_superseded`, `claim_expired` or `recap_finished` |
 | `PUT /recaps/{date} {channelId, claimToken, status, messageId}` | `posted` needs a message ID and is accepted from **any** holder while open (it reports a real message); the same ID again is idempotent; a different one is 409 `recap_already_posted` and logged. `skipped_empty` and `missed` need the current token; `skipped_empty` is refused after a send began (`recap_send_attempted`). |
@@ -683,6 +685,10 @@ These are computed over `counted_game_results` for the chosen population (D8, D1
   - Ineligible players stay visible, marked, with the rule explained.
   - Daily boards are never affected.
   - The rule was set on real data on 2026-12-03 (D39) and can be changed without code changes.
+- **Medals (D120, D121):** computed by `Medals` from the boards' winners, all history, by puzzle date.
+  - **Multikill:** 2, 3, or 4 or more different games won on one day (Double Kill, Triple Kill, Overkill); the highest only.
+  - **Killing spree:** consecutive puzzle dates with at least one win; several wins on a day count once, and a day without a win ends it. Awarded only on the day the streak reaches exactly 5, 10, 15, 20, 25 or 30 (Killing Spree, Killing Frenzy, Running Riot, Rampage, Untouchable, Invincible), so a 40-day streak has earned each once.
+  - Both kinds can be earned on one day. Lifetime counts are the number of awards of each medal. The recap reads population ALL, the website PUBLIC (D7).
 - **Difficulty (MVP):** group average or solve rate for puzzles with at least 3 participants. A player-normalized difficulty is **deferred**.
 - **Corrections:** everything is recomputed on read, so late submissions, edits, deletions and exclusions show up everywhere at once. Recaps already posted remain snapshots.
 

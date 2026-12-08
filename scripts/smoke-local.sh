@@ -176,6 +176,7 @@ check_status POST '/api/track' 400   # no path and no referer; writes nothing
 echo 'Memorycard public API (read-only; empty until results are imported):'
 check_json /api/games object games
 check_json /api/games/players object players
+check_json /api/games/medals object medals players
 check_json "/api/games/daily?date=$(TZ=America/New_York date +%F)" object date boards
 for game in maptap geohistory tradle; do
   check_json "/api/games/$game/leaderboard" object game available minPlayed rule players
