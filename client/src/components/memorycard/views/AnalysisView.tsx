@@ -63,7 +63,6 @@ export function AnalysisView(): JSX.Element {
       <div className="flex flex-col items-center gap-4">
         <GameNav game={game} label="Game" />
         <div className="mc-timeframe mc-timeframe--center">
-          <span className="mc-timeframe__label mc-display">Timeframe</span>
           <RangePicker key={range.kind} state={range} today={today} large
             onPreset={(kind) => setParams(withParams(params, { range: kind, from: null, to: null }))}
             onCustom={(from, to) => setParams(withParams(params, { range: "custom", from, to }))} />

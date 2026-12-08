@@ -28,7 +28,6 @@ export function LeaderboardsView(): JSX.Element {
     <div className="flex flex-col gap-[var(--mc-gap)]">
       <ViewHeader title="Leaderboards">
         <div className="mc-timeframe">
-          <span className="mc-timeframe__label mc-display">Timeframe</span>
           <RangePicker key={range.kind} state={range} today={today} large
             onPreset={(kind) => setParams(withParams(params, { range: kind, from: null, to: null }))}
             onCustom={(from, to) => setParams(withParams(params, { range: "custom", from, to }))} />

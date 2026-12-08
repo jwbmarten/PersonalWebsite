@@ -175,7 +175,7 @@
     --mc-stripe-solid: color-mix(in srgb, #f5ecd8 3.5%, var(--surface-panel));
     /* Hairline rules between rows and under column headings, and the quiet chart grid. */
     --mc-hairline: rgb(245 236 216 / 0.08);
-    --mc-lb-first: #3d3a1f; /* the full leaderboards' first-place rows */
+    --mc-lb-first: color-mix(in srgb, var(--accent) 8%, var(--surface-panel)); /* first-place rows (D110, D115) */
     --mc-thead-bg: var(--surface-panel); /* column headings: the panel itself, but opaque */
     --mc-board-seg-bg: #1f2c37; /* inactive segments of every segmented control (D110, D113) */
     --mc-board-seg-bg-hover: #2a3a47;
@@ -2676,7 +2676,7 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--mc-gain) 25%, transparent);
   }
 
-  /* The Leaderboards page's shared timeframe: a label and large angular buttons, unframed. */
+  /* The Leaderboards and Analysis timeframe (D115: no "Timeframe" label; the options say it). */
   .mc-timeframe {
     display: flex;
     flex-wrap: wrap;
@@ -2685,9 +2685,6 @@
     align-self: flex-start;
     max-width: 100%;
     padding: 0.35rem 0;
-  }
-  .mc-timeframe__label {
-    font-size: 1.15rem;
   }
   .mc-seg--large button {
     padding: 0.45rem 1rem;
@@ -2940,40 +2937,25 @@
     border-collapse: separate;
     border-spacing: 0;
   }
-  .mc-lb--maptap {
-    --mc-lb-head: var(--mc-maptap);
-    --mc-lb-ink: var(--mc-maptap-ink);
-  }
-  .mc-lb--geohistory {
-    --mc-lb-head: var(--mc-geohistory);
-    --mc-lb-ink: var(--mc-geohistory-ink);
-  }
-  .mc-lb--tradle {
-    --mc-lb-head: var(--mc-tradle);
-    --mc-lb-ink: var(--mc-tradle-ink);
-  }
+  /* D115: a neutral dark head row (the game is named by the panel's banner), hairline rows
+     instead of alternating bands, figures right-aligned, and the first place on a faint gold
+     tint with the name in gold, as on the Overview's Leaderboard (D110). */
   .mc-table.mc-lb th,
   .mc-table.mc-lb td {
     padding: 0.6rem 0.75rem;
-    background-color: var(--surface-raised);
+    background-color: var(--surface-panel);
   }
   .mc-table.mc-lb thead th {
-    background-color: var(--mc-lb-head);
-    color: var(--mc-lb-ink);
-    font-size: 0.85rem;
+    background-color: var(--surface-panel-raised);
   }
   .mc-table.mc-lb tbody td {
     font-size: 1.05rem;
   }
-  .mc-table.mc-lb th.mc-num,
-  .mc-table.mc-lb td.mc-num {
-    text-align: center;
-  }
-  .mc-table.mc-lb tbody tr:nth-child(even) > * {
-    background-color: var(--mc-stripe-solid);
-  }
   .mc-table.mc-lb tbody tr.mc-lb__first > * {
     background-color: var(--mc-lb-first);
+  }
+  .mc-table.mc-lb tbody tr.mc-lb__first .mc-lb__player {
+    color: var(--accent);
   }
   .mc-table.mc-lb .mc-lb__rank {
     position: sticky;
@@ -2991,11 +2973,11 @@
     left: var(--mc-lb-rank-w);
     z-index: 1;
     text-align: left;
-    box-shadow: inset -2px 0 0 var(--rule-soft);
+    box-shadow: inset -1px 0 0 var(--mc-hairline);
   }
   .mc-table.mc-lb tbody .mc-lb__player {
-    font-size: 1.1rem;
-    font-weight: 700;
+    font-size: 1.05rem;
+    font-weight: 600;
   }
   /* On desktop (from 1,024 px) the player column has one width in every game's table, so the
      rank and player columns line up down the page; the figures share the rest of each table's
@@ -3016,8 +2998,8 @@
     z-index: 2;
   }
   .mc-lb__avg {
-    font-size: 1.3rem;
-    font-weight: 800;
+    font-size: 1.2rem;
+    font-weight: 700;
   }
   .mc-lb__ranknum {
     font-weight: 700;
@@ -3056,16 +3038,17 @@
     font-size: 1.1rem;
     font-weight: 700;
   }
+  /* Not yet ranked (D115): a quiet neutral separator and a small muted heading. */
   .mc-table.mc-lb .mc-lb__divider th {
-    padding: 0.55rem 0.75rem 0.4rem;
-    border-top: 2px solid var(--rule);
-    background-color: var(--surface-sunken);
+    padding: 0.5rem 0.75rem 0.35rem;
+    border-top: 1px solid var(--mc-frame);
+    background-color: var(--surface-panel-raised);
     font-family: var(--mc-font-ui);
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--ink-muted);
+    color: var(--ink-on-panel-muted);
     text-align: left;
   }
   .mc-lb__divider th > span {
@@ -3079,7 +3062,7 @@
   }
   /* What the less obvious columns mean, under each table: closed by default. */
   .mc-lb-guide {
-    border-top: 1px solid var(--rule-soft);
+    border-top: 1px solid var(--mc-hairline);
     padding: 0.45rem var(--mc-pad) 0.5rem;
     font-size: 0.8rem;
     line-height: 1.4;
@@ -3089,9 +3072,8 @@
     width: fit-content;
     cursor: pointer;
     font-family: var(--mc-font-ui);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-weight: 600;
+    letter-spacing: 0.02em;
   }
   .mc-lb-guide dl {
     display: grid;
@@ -3419,9 +3401,9 @@
     }
   }
 
-  /* Game history: the Leaderboards' table (cream body, the game's colour in the head) with a
-     prominent date and an open/close chevron, centred figures, quiet difficulty tags, and a
-     "Show more" row instead of a scrolling box. */
+  /* Game history: the Leaderboards' table (neutral head since D115) with a prominent date and an
+     open/close chevron, right-aligned figures, quiet difficulty tags, and a "Show more" row
+     instead of a scrolling box. */
   .mc-table.mc-history th,
   .mc-table.mc-history td {
     vertical-align: middle;
@@ -3431,7 +3413,7 @@
     left: 0;
     z-index: 1;
     text-align: left;
-    box-shadow: inset -2px 0 0 var(--rule-soft);
+    box-shadow: inset -1px 0 0 var(--mc-hairline);
   }
   .mc-table.mc-history thead .mc-history__date {
     z-index: 2;
@@ -3495,7 +3477,7 @@
   }
   .mc-table.mc-history tbody tr.mc-history__board > td {
     padding: 0.55rem 1rem 0.8rem 2.3rem;
-    background-color: color-mix(in srgb, var(--surface-sunken) 85%, var(--surface-raised));
+    background-color: var(--surface-panel-raised);
     white-space: normal;
   }
   .mc-diff {
@@ -3530,7 +3512,7 @@
     justify-content: space-between;
     gap: 0.5rem 1rem;
     padding: 0.75rem 1rem;
-    border-top: 1px solid var(--rule-soft);
+    border-top: 1px solid var(--mc-hairline);
     font-size: 0.9rem;
     color: var(--ink-muted);
   }
