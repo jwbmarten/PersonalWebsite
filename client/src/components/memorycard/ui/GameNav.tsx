@@ -1,5 +1,5 @@
-// The prominent game bar (Players' "Game breakdown", Analysis): three equal angular tabs with
-// each game's icon and full name, the chosen one in its game's colour. Each tab is a link that
+// The game bar (Players' "Game breakdown", Analysis): three equal flat segments (D116) with each
+// game's icon and full name, the chosen one in its game's colour. Each tab is a link that
 // changes only ?game=, so direct links, Back and Forward work and other filters are kept.
 import type { JSX } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -19,10 +19,10 @@ export function GameNav({ game, labelledBy, label }: GameNavProps): JSX.Element 
   const [params] = useSearchParams();
   return (
     <nav className={`mc-gamenav mc-gamenav--${game}`} aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : label}>
-      <ul className="mc-gamenav__list mc-bevel">
+      <ul className="mc-gamenav__list">
         {GAME_SLUGS.map((g) => (
           <li key={g}>
-            <Link className={`mc-gamenav__link mc-gamenav__link--${g} mc-slant mc-display`}
+            <Link className={`mc-gamenav__link mc-gamenav__link--${g}`}
               to={{ search: `?${withParams(params, { game: g })}` }} aria-current={g === game ? "true" : undefined}>
               <GameIcon game={g} className="mc-gamenav__icon" aria-hidden="true" />
               <span>{GAMES[g].name}</span>

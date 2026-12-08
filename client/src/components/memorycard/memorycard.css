@@ -165,11 +165,9 @@
     /* The dashboard's own surfaces */
     --mc-heat-ink: var(--ink-on-panel); /* figures on heatmap cells (D114: cream on the muted ramp) */
     --mc-heat-gutter: var(--surface-panel); /* the thin gaps between heatmap cells */
-    --mc-nav-bg: #252d38; /* the navigation bars */
-    --mc-tab-bg: #3a4555; /* inactive navigation tabs */
-    --mc-tab-bg-hover: #4a5568;
-    --mc-gametab-bg: #3a4555; /* inactive game-bar tabs */
-    --mc-gametab-bg-hover: #4a5568;
+    --mc-nav-bg: var(--surface-panel-raised); /* the primary navigation bar (D116) */
+    --mc-tab-bg: var(--mc-board-seg-bg); /* its inactive tabs, the segments' slate (D116) */
+    --mc-tab-bg-hover: var(--mc-board-seg-bg-hover);
     --mc-winners-bg: var(--surface-panel);
     /* Alternate rows (D113): a faint cream tint, so rows stay apart without banding; the solid
        one is the same tint on the panel, for opaque (sticky) cells. */
@@ -1873,37 +1871,37 @@
     }
   }
 
-  /* The dashboard's primary navigation: a near-black bevelled bar in a yellow frame, four large
-     destinations (2 × 2 below 768px), inactive ones lightly filled, the current one yellow. */
+  /* The dashboard's primary navigation: a dark chamfered bar in the panels' one-pixel outline
+     with their soft lift (D116: no hard shadow, thinner frame and padding), four angled
+     destinations (2 × 2 below 768px), inactive ones slate, the current one gold. */
   .mc-nav {
     width: 100%;
     max-width: 56rem;
-    filter: drop-shadow(var(--mc-shadow-offset) var(--mc-shadow-offset) 0 var(--shadow)) var(--mc-elev);
+    filter: var(--mc-elev);
   }
   .mc-nav__frame {
     --b: var(--mc-bevel);
-    padding: var(--mc-border);
-    background: var(--mc-nav-frame); /* neutral (D79) */
+    padding: 1px;
+    background: var(--mc-frame);
   }
   /* Phones (D95): the 2 × 2 grid at about 60% of its former height (30 px buttons, thin frame,
      small gaps), labels still bold and readable. */
   .mc-nav__list {
-    --b: calc(var(--mc-bevel) - 1px);
+    --b: calc(var(--mc-bevel) - 0.5px);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.25rem;
     margin: 0;
-    padding: 0.22rem 0.3rem;
+    padding: 0.2rem 0.25rem;
     list-style: none;
     background: var(--mc-nav-bg);
   }
   @media (max-width: 767px) {
     .mc-nav__frame {
       --b: 9px;
-      padding: 2px;
     }
     .mc-nav__list {
-      --b: 8px;
+      --b: 8.5px;
     }
   }
   .mc-nav__link {
@@ -1938,7 +1936,7 @@
     .mc-nav__list {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 0.32rem;
-      padding: 0.44rem 0.72rem;
+      padding: 0.3rem 0.4rem;
     }
     .mc-nav__link {
       --s: 10px;
@@ -4060,49 +4058,48 @@
     }
   }
 
-  /* The game breakdown bar: the main navigation's angular style one step down (no frame,
-     smaller tabs), three equal tabs, the chosen one in its game's colour. */
+  /* The game bar (Analysis, a profile's Game breakdown; D116): the flat segments of the
+     Historical stats selectors (D110, D113), three equal slate segments a pixel apart, about 34px
+     tall, each with its game's icon and name; the chosen one in its game's colour. No frame,
+     angles or underline; the global focus ring. */
   .mc-gamenav {
     align-self: center;
     width: 100%;
     max-width: 50rem;
-    filter: var(--mc-elev);
   }
   .mc-gamenav__list {
-    --b: 10px;
-    --sel: var(--mc-maptap-line);
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.4rem;
+    gap: 1px;
     margin: 0;
-    padding: 0.4rem 0.5rem 0.45rem;
+    padding: 0;
     list-style: none;
-    background: var(--mc-nav-bg);
-    border-bottom: 4px solid var(--sel);
-  }
-  .mc-gamenav--geohistory .mc-gamenav__list {
-    --sel: var(--mc-geohistory-line);
-  }
-  .mc-gamenav--tradle .mc-gamenav__list {
-    --sel: var(--mc-tradle-line);
   }
   .mc-gamenav__link {
-    --s: 10px;
     --gl: var(--mc-maptap-line);
     --gb: var(--mc-maptap);
     --gi: var(--mc-maptap-ink);
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    min-height: 2.75rem;
-    padding: 0.45rem 0.9rem;
-    background: var(--mc-gametab-bg);
-    color: var(--color-cream-100);
-    font-size: 1.1rem;
-    letter-spacing: 0.04em;
+    gap: 0.45rem;
+    min-width: 0;
+    min-height: 2.125rem;
+    padding: 0 0.6rem;
+    background: var(--mc-board-seg-bg);
+    color: var(--ink-on-panel-muted);
+    font-family: var(--mc-font-ui);
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     text-decoration: none;
     white-space: nowrap;
+  }
+  .mc-gamenav__link > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .mc-gamenav__link--geohistory {
     --gl: var(--mc-geohistory-line);
@@ -4116,12 +4113,13 @@
   }
   .mc-gamenav__icon {
     flex: none;
-    width: 1.3em;
-    height: 1.3em;
+    width: 1.15em;
+    height: 1.15em;
     color: var(--gl);
   }
   .mc-gamenav__link:hover {
-    background: var(--mc-gametab-bg-hover);
+    background: var(--mc-board-seg-bg-hover);
+    color: var(--ink-on-panel);
   }
   .mc-gamenav__link[aria-current="true"] {
     background: var(--gb);
@@ -4130,23 +4128,17 @@
   .mc-gamenav__link[aria-current="true"] .mc-gamenav__icon {
     color: currentColor;
   }
-  .mc-root .mc-gamenav__link:focus-visible {
-    outline: 3px solid var(--color-sun-300);
-    outline-offset: -5px;
-    box-shadow: none;
+  /* Keep the ring above the neighbouring segments. */
+  .mc-gamenav__link:focus-visible {
+    position: relative;
+    z-index: 1;
   }
   @media (max-width: 479px) {
-    .mc-gamenav__list {
-      gap: 0.3rem;
-      padding: 0.35rem 0.4rem 0.4rem;
-    }
     .mc-gamenav__link {
-      --s: 6px;
-      flex-direction: column;
-      gap: 0.2rem;
-      padding: 0.4rem 0.3rem;
-      font-size: 0.82rem;
-      letter-spacing: 0.01em;
+      gap: 0.3rem;
+      padding: 0 0.3rem;
+      font-size: 0.74rem;
+      letter-spacing: 0.03em;
     }
   }
 
@@ -4408,7 +4400,7 @@
     }
     .mc-nav__list {
       gap: 0.32rem;
-      padding: 0.32rem 0.6rem;
+      padding: 0.25rem 0.35rem;
     }
     .mc-nav__link {
       --s: 10px;
