@@ -161,7 +161,7 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
         {/* One full-width card per game, one under another (D103), as the Overview's Daily results. */}
         <div className="mc-summary">
           {GAME_SLUGS.map((g) => (
-            <Panel key={g} title={GAMES[g].name} icon={<GameIcon game={g} />} game={g} headingLevel={3} className="mc-panel--summary">
+            <Panel key={g} title={GAMES[g].name} icon={<GameIcon game={g} />} game={g} headingLevel={3} className="mc-panel--summary mc-panel--tint">
               <Query query={boards[g]} rows={4}>
                 {(b) => <GameCard board={b} slug={slug} game={g} />}
               </Query>

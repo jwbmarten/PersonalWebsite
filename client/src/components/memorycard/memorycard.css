@@ -439,10 +439,13 @@
     background: var(--surface-panel-raised);
     border-bottom: 1px solid var(--mc-frame);
   }
-  /* Daily results (D118): the desktop Daily winners cards' soft wash of the game's colour, run
-     from the accent bar across the banner and fading out, so the header reads as that game's
-     without a solid fill. The panel body stays neutral. */
-  .mc-panel--daily[data-game] .mc-panel__header {
+  /* Tinted game banners (D118, D119): the Daily results, the Leaderboards tables and the
+     profiles' All-time summary cards take the desktop Daily winners cards' soft wash of the
+     game's colour (the same line colours), run from the accent bar across the banner and fading
+     out, so each header reads as its game's without a solid fill. Only the banner: the panel
+     body and its table headings stay neutral. Stronger than the cards' 10% because the banner
+     is a short strip; at 10% it barely shows. */
+  .mc-panel--tint[data-game] .mc-panel__header {
     background:
       linear-gradient(90deg,
         color-mix(in srgb, var(--mc-banner-accent) 24%, transparent),

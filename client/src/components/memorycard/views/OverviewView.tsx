@@ -131,7 +131,7 @@ export function OverviewView(): JSX.Element {
    */
   const gameCard = (game: GameSlug, detail: { label?: string; body: () => ReactNode; footer?: ReactNode }) => (
     <Panel title={GAMES[game].name} icon={<GameIcon game={game} />} game={game} flush headingLevel={3}
-      period={dayPeriod} footer={detail.footer} className="mc-panel--daily mc-gamecard">
+      period={dayPeriod} footer={detail.footer} className="mc-panel--daily mc-panel--tint mc-gamecard">
       <Query query={daily} rows={6} isEmpty={(d) => !boardsByGame(d)[game]}
         empty={<span className="block px-4 py-3">{waiting(GAMES[game].name)}</span>}>
         {() => (
