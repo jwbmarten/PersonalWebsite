@@ -67,6 +67,8 @@ function columnNotes(game: GameSlug): Partial<Record<SortKey, string>> {
   };
 }
 
+// The standard order (D119): average, win %, played, best, wins, form, streak, longest; Tradle's
+// solve columns follow. Presentation only: the rank is the backend's, by average.
 function columns(game: GameSlug): Column[] {
   const lower = GAMES[game].lowerIsBetter;
   const base: Column[] = [
@@ -76,6 +78,7 @@ function columns(game: GameSlug): Column[] {
       title: game === "tradle" ? `Average guesses, ${TRADLE_X_RULE}` : "Average score out of 1,000",
       render: (e) => <strong className="mc-lb__avg">{averageText(e)}</strong>,
     },
+    { key: "winPercent", header: "Win %", title: "Wins out of competitive puzzles played", render: (e) => formatPercent(e.winPercent) },
     { key: "played", header: "Played", render: (e) => formatInteger(e.played) },
     {
       key: "best",
@@ -84,7 +87,6 @@ function columns(game: GameSlug): Column[] {
       render: (e) => bestText(e),
     },
     { key: "wins", header: "Wins", render: (e) => formatInteger(e.wins) },
-    { key: "winPercent", header: "Win %", title: "Wins out of competitive puzzles played", render: (e) => formatPercent(e.winPercent) },
     {
       key: "form",
       header: "Form",
