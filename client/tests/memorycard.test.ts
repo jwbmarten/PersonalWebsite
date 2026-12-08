@@ -9,6 +9,17 @@ import { GAME_SLUGS } from "../src/lib/memorycard/games.ts";
 import { paths } from "../src/lib/memorycard/paths.ts";
 import { medalLabel, medalRequirement, playerChest } from "../src/lib/memorycard/medals.ts";
 import { parsePreviewParam } from "../src/lib/memorycard/preview/mode.ts";
+import {
+  appliedRanking,
+  DEFAULT_RANKING,
+  describeRanking,
+  parseRanking,
+  RANKING_METHODS,
+  RANKING_STORAGE_KEY,
+  rankingColumn,
+  readRanking,
+  writeRanking,
+} from "../src/lib/memorycard/ranking.ts";
 import { shouldPlaySplash, SPLASH_SESSION_KEY, SPLASH_TIMING } from "../src/lib/memorycard/splash.ts";
 import {
   addDays,
@@ -43,6 +54,7 @@ import {
   scoreAxis,
   scoreboardRows,
   shares,
+  defaultDirection,
   sortEntries,
   splitLeaderboard,
   winnerSummary,
@@ -350,7 +362,7 @@ describe("Memorycard transforms", () => {
   });
 
   it("sorts leaderboard columns without touching the API's ranks", () => {
-    const board = fixture<Leaderboard>(paths.leaderboard("tradle", ALL_TIME));
+    const board = fixture<Leaderboard>(paths.leaderboard("tradle", ALL_TIME, "win-rate"));
     const { ranked, ineligible } = splitLeaderboard(board);
     assert.ok(ranked.length > 0 && ineligible.length > 0, "the league has ranked and ineligible players");
     assert.ok(ineligible.every((e) => e.rank === undefined));
@@ -527,7 +539,7 @@ describe("Memorycard transforms", () => {
     // The preview's 30-day leaderboard: every public player with a result (eligible or not), each
     // row totalling their results (solved + failed, below the puzzles available: missed ones are
     // left out), shares totalling 100%.
-    const board = fixture<Leaderboard>(paths.leaderboard("tradle", { from: "2026-11-04", to: "2026-12-03" }));
+    const board = fixture<Leaderboard>(paths.leaderboard("tradle", { from: "2026-11-04", to: "2026-12-03" }, "win-rate"));
     const fromFixture = guessMix(board.players);
     assert.equal(fromFixture.rows.length, board.players.length);
     assert.ok(board.players.some((p) => !p.eligible), "includes players not yet eligible");
@@ -651,7 +663,7 @@ describe("Memorycard featured achievements", () => {
   it("take each personal best from the records, with the leaderboard's count when they agree", () => {
     const directory = fixture<PlayerDirectory>(paths.players());
     for (const game of GAME_SLUGS) {
-      const board = fixture<Leaderboard>(paths.leaderboard(game, ALL_TIME));
+      const board = fixture<Leaderboard>(paths.leaderboard(game, ALL_TIME, "win-rate"));
       for (const { player } of directory.players) {
         const records = fixture<Records>(paths.records(game, ALL_TIME, player.slug));
         const entry = board.players.find((p) => p.player.slug === player.slug);
@@ -670,13 +682,13 @@ describe("Memorycard featured achievements", () => {
       }
     }
     const falcon = personalBest(fixture<Records>(paths.records("tradle", ALL_TIME, "falcon")),
-      fixture<Leaderboard>(paths.leaderboard("tradle", ALL_TIME)).players.find((p) => p.player.slug === "falcon"));
+      fixture<Leaderboard>(paths.leaderboard("tradle", ALL_TIME, "win-rate")).players.find((p) => p.player.slug === "falcon"));
     assert.equal(falcon?.result.attempts, 1);
     assert.equal(falcon?.times, 7);
     // Without the leaderboard (or when it disagrees), no count is claimed.
     const records = fixture<Records>(paths.records("maptap", ALL_TIME, "falcon"));
     assert.equal(personalBest(records, undefined)?.times, undefined);
-    const other = { ...fixture<Leaderboard>(paths.leaderboard("maptap", ALL_TIME)).players[0], best: { value: 1, count: 9 } };
+    const other = { ...fixture<Leaderboard>(paths.leaderboard("maptap", ALL_TIME, "win-rate")).players[0], best: { value: 1, count: 9 } };
     assert.equal(personalBest(records, other)?.times, undefined);
     assert.equal(personalBest({ ...records, topResults: [] }, undefined), undefined);
   });
@@ -708,7 +720,7 @@ describe("Memorycard preview fixtures", () => {
     for (const game of GAME_SLUGS) {
       for (const kind of ["7d", "30d", "all"] as const) {
         const range = presetRange(kind, TODAY)!;
-        expected.add(paths.leaderboard(game, range));
+        for (const ranking of RANKING_METHODS) expected.add(paths.leaderboard(game, range, ranking));
         expected.add(paths.rounds(game, range));
         expected.add(paths.puzzles(game, range));
         expected.add(paths.records(game, range));
@@ -733,6 +745,111 @@ describe("Memorycard preview fixtures", () => {
     const directory = fixture<PlayerDirectory>(paths.players());
     assert.deepEqual(directory.players.map((p) => p.player.name), ["Comet", "Falcon", "Juniper", "Maple", "Otter", "Pixel"]);
     assert.doesNotMatch(JSON.stringify(FIXTURES), /\d{17,}/);
+  });
+});
+
+describe("Memorycard ranking methods (D125)", () => {
+  /** A localStorage stand-in. */
+  function memoryStorage(initial: Record<string, string> = {}) {
+    const values = new Map(Object.entries(initial));
+    return {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+      values,
+    };
+  }
+  const broken = {
+    getItem: () => {
+      throw new Error("SecurityError");
+    },
+    setItem: () => {
+      throw new Error("QuotaExceededError");
+    },
+  };
+
+  it("default to Win Rate and remember the visitor's choice", () => {
+    assert.equal(DEFAULT_RANKING, "win-rate");
+    assert.deepEqual(RANKING_METHODS, ["win-rate", "average"]);
+    const storage = memoryStorage();
+    assert.equal(readRanking(storage), "win-rate"); // no saved choice
+    writeRanking(storage, "average");
+    assert.equal(storage.values.get(RANKING_STORAGE_KEY), "average");
+    assert.equal(readRanking(storage), "average"); // a later visit
+    writeRanking(storage, "win-rate");
+    assert.equal(readRanking(storage), "win-rate");
+    // A value from elsewhere, no storage, or storage that throws: the default, and nothing breaks.
+    assert.equal(readRanking(memoryStorage({ [RANKING_STORAGE_KEY]: "best" })), "win-rate");
+    assert.equal(readRanking(undefined), "win-rate");
+    assert.equal(readRanking(broken), "win-rate");
+    assert.doesNotThrow(() => writeRanking(broken, "average"));
+    assert.equal(parseRanking("average"), "average");
+    assert.equal(parseRanking("Average"), null);
+    assert.equal(parseRanking(null), null);
+  });
+
+  it("are always named in leaderboard requests, after the range", () => {
+    assert.equal(paths.leaderboard("maptap", ALL_TIME, "win-rate"), "/games/maptap/leaderboard?ranking=win-rate");
+    assert.equal(paths.leaderboard("tradle", { from: "2026-11-04", to: "2026-12-03" }, "average"),
+      "/games/tradle/leaderboard?from=2026-11-04&to=2026-12-03&ranking=average");
+  });
+
+  it("follow what the API applied, and an API before D125 ranked by average", () => {
+    const board = fixture<Leaderboard>(paths.leaderboard("maptap", ALL_TIME, "win-rate"));
+    assert.equal(appliedRanking(board), "win-rate");
+    assert.equal(appliedRanking(fixture<Leaderboard>(paths.leaderboard("maptap", ALL_TIME, "average"))), "average");
+    const older: Leaderboard = { ...board };
+    delete older.ranking;
+    assert.equal(appliedRanking(older), "average");
+    assert.equal(rankingColumn("win-rate"), "winPercent");
+    assert.equal(rankingColumn("average"), "average");
+  });
+
+  it("are described in each game's direction", () => {
+    assert.equal(describeRanking("win-rate", "maptap"), "Ranked by win rate, then average score.");
+    assert.equal(describeRanking("average", "geohistory"), "Ranked by average score, then win rate.");
+    assert.equal(describeRanking("win-rate", "tradle"), "Ranked by win rate, then fewest average guesses.");
+    assert.equal(describeRanking("average", "tradle"), "Ranked by fewest average guesses, then win rate.");
+  });
+
+  it("rank the same players with the same figures, in a different order where the metrics disagree", () => {
+    for (const game of GAME_SLUGS) {
+      for (const kind of ["7d", "30d", "all"] as const) {
+        const range = presetRange(kind, TODAY)!;
+        const winRate = fixture<Leaderboard>(paths.leaderboard(game, range, "win-rate"));
+        const average = fixture<Leaderboard>(paths.leaderboard(game, range, "average"));
+        // Qualification and every figure are the same; only ranks and order may differ.
+        const figures = (b: Leaderboard) =>
+          b.players.map((e) => ({ ...e, rank: undefined })).sort((x, y) => x.player.slug.localeCompare(y.player.slug));
+        assert.deepEqual(figures(winRate), figures(average), `${game} ${kind}`);
+        assert.equal(winRate.minPlayed, average.minPlayed);
+        // Official order: the ranks never decrease down the ranked list.
+        for (const b of [winRate, average]) {
+          const ranks = splitLeaderboard(b).ranked.map((e) => e.rank!);
+          assert.deepEqual(ranks, [...ranks].sort((x, y) => x - y), `${game} ${kind} ${b.ranking}`);
+        }
+      }
+    }
+    // The synthetic league's GeoHistory: Comet has the second-best win rate but the lowest average.
+    const order = (ranking: "win-rate" | "average") =>
+      splitLeaderboard(fixture<Leaderboard>(paths.leaderboard("geohistory", ALL_TIME, ranking))).ranked
+        .map((e) => `${e.rank} ${e.player.slug}`);
+    assert.deepEqual(order("win-rate"), ["1 juniper", "2 comet", "3 otter", "4 falcon"]);
+    assert.deepEqual(order("average"), ["1 juniper", "2 otter", "3 falcon", "4 comet"]);
+    // Tradle's last 7 days: Falcon and Otter both won half; Falcon's 3.25 guesses beat Otter's
+    // 3.33 although both read 3.3 (exact values, D125).
+    const tradle = splitLeaderboard(fixture<Leaderboard>(paths.leaderboard("tradle", presetRange("7d", TODAY)!, "win-rate")));
+    assert.deepEqual(tradle.ranked.slice(0, 2).map((e) => [e.player.slug, e.rank, e.winPercent, e.average]),
+      [["falcon", 1, 50, 3.3], ["otter", 2, 50, 3.3]]);
+  });
+
+  it("keep official ranks when a column is sorted, and the rank column restores the official order", () => {
+    const board = fixture<Leaderboard>(paths.leaderboard("geohistory", ALL_TIME, "win-rate"));
+    const { ranked } = splitLeaderboard(board);
+    const byAverage = sortEntries(ranked, "average", "desc");
+    assert.deepEqual(byAverage.map((e) => e.player.slug), ["juniper", "otter", "falcon", "comet"]);
+    assert.deepEqual(byAverage.map((e) => e.rank), [1, 3, 4, 2]); // the win-rate ranks stay
+    assert.deepEqual(sortEntries(byAverage, "rank", "asc"), ranked);
+    assert.equal(defaultDirection("rank", false), "asc");
   });
 });
 

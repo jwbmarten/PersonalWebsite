@@ -19,6 +19,7 @@ import { ChartIcon, GameIcon, StarIcon, TrophyIcon, UsersIcon } from "../ui/icon
 import { Panel } from "../ui/Panel";
 import { RangePicker } from "../ui/RangePicker";
 import { Query } from "../ui/StatusState";
+import { useRanking } from "../useRanking";
 import { useGamesQuery } from "../useGamesQuery";
 import { ViewHeader } from "../ViewHeader";
 
@@ -29,12 +30,13 @@ export function AnalysisView(): JSX.Element {
   const [params, setParams] = useSearchParams();
   const game = parseGame(params);
   const range = parseRange(params, today);
+  const [ranking] = useRanking(); // no ranks here; it only shares the leaderboard request
   const breakdown = useGamesQuery<Breakdown>(range.range ? paths.rounds(game, range.range) : null);
   const puzzles = useGamesQuery<PuzzleList>(range.range ? paths.puzzles(game, range.range) : null);
   const records = useGamesQuery<Records>(range.range ? paths.records(game, range.range) : null);
   // Tradle's guesses by player come from the leaderboard's per-player distributions (every
   // public player with results in the period, eligible or not).
-  const leaderboard = useGamesQuery<Leaderboard>(game === "tradle" && range.range ? paths.leaderboard(game, range.range) : null);
+  const leaderboard = useGamesQuery<Leaderboard>(game === "tradle" && range.range ? paths.leaderboard(game, range.range, ranking) : null);
   const period = periodLabel(range);
   const name = GAMES[game].name;
   const noResults = <span className="block px-4">No public {name} results in this period.</span>;

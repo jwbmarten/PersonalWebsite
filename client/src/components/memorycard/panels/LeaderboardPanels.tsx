@@ -1,5 +1,6 @@
 // Leaderboards, the Overview's snapshot and the streaks list. Ranks, eligibility, averages,
-// form and streaks are the API's; sorting by a column only reorders the rows on screen.
+// form and streaks are the API's; sorting by a column only reorders the rows on screen. The
+// ranking method (D125) is the one the API reports it applied.
 import type { JSX, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -10,6 +11,7 @@ import {
   formatPercent,
 } from "../../../lib/memorycard/format";
 import { GAMES, TRADLE_X_RULE } from "../../../lib/memorycard/games";
+import { appliedRanking, rankingColumn, rankingMetric, type RankingMethod } from "../../../lib/memorycard/ranking";
 import { routes } from "../../../lib/memorycard/routes";
 import {
   defaultDirection,
@@ -27,9 +29,6 @@ function bestText(entry: LeaderboardEntry): string {
   return entry.best.count > 1 ? `${value} ×${entry.best.count}` : value;
 }
 
-function averageText(entry: LeaderboardEntry): string {
-  return formatDecimal(entry.average);
-}
 
 /** Recent form against the period average, in the game's own direction (Tradle: fewer is better). */
 function formTrend(entry: LeaderboardEntry, lowerIsBetter: boolean): { symbol: string; text: string; tone: "up" | "down" | "flat" } {
@@ -60,6 +59,7 @@ function columnNotes(game: GameSlug): Partial<Record<SortKey, string>> {
     average: game === "tradle"
       ? `This period. Average guesses per puzzle played, failed puzzles included: ${TRADLE_X_RULE}.`
       : undefined,
+    winPercent: "This period. Wins out of contested puzzles played: puzzles with at least one other player and a winner. A shared first place is a win for each; solo results and puzzles nobody solved don't count.",
     form: `This period. The average of the player's most recent results in the period against their average for the whole period: ▲ ${better}, ▼ worse, → about the same.`,
     streak: "Current, as of today. Consecutive puzzles played up to the player's latest, counted over all time; it stays current while they have played today's or yesterday's puzzle.",
     longest: "This period. The longest run of consecutive puzzles played within the period.",
@@ -67,18 +67,25 @@ function columnNotes(game: GameSlug): Partial<Record<SortKey, string>> {
   };
 }
 
+/** The ranking metric's figure, larger and bold (D125); the other metric reads like any column. */
+function metric(text: string, key: boolean): ReactNode {
+  return key ? <strong className="mc-lb__key">{text}</strong> : text;
+}
+
 // The standard order (D119): average, win %, played, best, wins, form, streak, longest; Tradle's
-// solve columns follow. Presentation only: the rank is the backend's, by average.
-function columns(game: GameSlug): Column[] {
+// solve columns follow. The order never changes with the ranking method (D125): the method's
+// column is emphasised instead. Presentation only: the rank is the backend's.
+function columns(game: GameSlug, ranking: RankingMethod): Column[] {
   const lower = GAMES[game].lowerIsBetter;
+  const key = rankingColumn(ranking);
   const base: Column[] = [
     {
       key: "average",
       header: game === "tradle" ? "Avg guesses" : "Avg",
       title: game === "tradle" ? `Average guesses, ${TRADLE_X_RULE}` : "Average score out of 1,000",
-      render: (e) => <strong className="mc-lb__avg">{averageText(e)}</strong>,
+      render: (e) => metric(formatDecimal(e.average), key === "average"),
     },
-    { key: "winPercent", header: "Win %", title: "Wins out of competitive puzzles played", render: (e) => formatPercent(e.winPercent) },
+    { key: "winPercent", header: "Win %", title: "Wins out of competitive puzzles played", render: (e) => metric(formatPercent(e.winPercent), key === "winPercent") },
     { key: "played", header: "Played", render: (e) => formatInteger(e.played) },
     {
       key: "best",
@@ -163,11 +170,14 @@ interface TableProps {
 /**
  * One game's leaderboard: the ranked players, then (in the same table, so every column lines
  * up) the players who don't yet qualify, quieter. Sorting reorders each group on its own; the
- * rank column always shows the backend's rank.
+ * rank column always shows the backend's rank, and choosing it restores the official order. The
+ * ranking method's column heading is gold and its figures bold (D125).
  */
 export function LeaderboardTable({ board, game, sort, onSort, caption }: TableProps): JSX.Element {
   const { ranked, ineligible } = splitLeaderboard(board);
-  const cols = columns(game);
+  const ranking = appliedRanking(board);
+  const rankingKey = rankingColumn(ranking);
+  const cols = columns(game, ranking);
   const order = (entries: LeaderboardEntry[]) =>
     sort.key === "rank" && sort.dir === "asc" ? entries : sortEntries(entries, sort.key, sort.dir);
   const width = cols.length + 2;
@@ -176,7 +186,7 @@ export function LeaderboardTable({ board, game, sort, onSort, caption }: TablePr
     const next: SortDir = active ? (sort.dir === "asc" ? "desc" : "asc") : defaultDirection(key, GAMES[game].lowerIsBetter);
     const noteId = note ? `mc-lb-${game}-${key}-note` : undefined;
     return (
-      <th key={key} scope="col" className={className}
+      <th key={key} scope="col" className={className} data-ranking={key === rankingKey || undefined}
         aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"} title={title}>
         <button type="button" className="mc-sort" data-active={active} onClick={() => onSort(key, next)}
           aria-describedby={noteId}>
@@ -210,10 +220,10 @@ export function LeaderboardTable({ board, game, sort, onSort, caption }: TablePr
     <>
       <div className="mc-table-wrap">
         <table className={`mc-table mc-lb mc-lb--${game}`}>
-          <caption className="mc-sr-only">{caption}</caption>
+          <caption className="mc-sr-only">{caption}, ranked by {rankingMetric(ranking, game)}</caption>
           <thead>
             <tr>
-              {header("rank", "#", "mc-lb__rank", "Rank by average")}
+              {header("rank", "#", "mc-lb__rank", `Rank by ${rankingMetric(ranking, game)}`)}
               {header("player", "Player", "mc-lb__player")}
               {cols.map((c) => header(c.key, c.header, "mc-num", c.title, c.note))}
             </tr>
@@ -259,18 +269,21 @@ export function LeaderboardTable({ board, game, sort, onSort, caption }: TablePr
 // --- Overview snapshot ----------------------------------------------------------------------
 
 /**
- * The Overview's leaderboard (D110, D111): a compact, data-first list, the top five by average,
- * small medals for ranks 1 to 3 and plain numbers after (tied ranks share one), the first place in
- * gold on a faint tint, the figure right-aligned under a heading that names it. The qualification
- * rule is in the table's caption for screen readers (the Leaderboards page shows it).
+ * The Overview's leaderboard (D110, D111): a compact, data-first list, the top five by the
+ * visitor's ranking method (D125), small medals for ranks 1 to 3 and plain numbers after (tied
+ * ranks share one), the first place in gold on a faint tint, the ranking figure (win % or the
+ * average) right-aligned under a heading that names it. The qualification rule is in the table's
+ * caption for screen readers (the Leaderboards page shows it).
  */
 export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game: GameSlug }): JSX.Element {
   const { ranked } = splitLeaderboard(board);
+  const ranking = appliedRanking(board);
+  const winRate = ranking === "win-rate";
   return (
     <div className="mc-board">
       {ranked.length > 0 ? (
         <table className="mc-table mc-rows">
-          <caption className="mc-sr-only">Top {GAMES[game].name} players by average. {describeEligibility(board.rule)}</caption>
+          <caption className="mc-sr-only">Top {GAMES[game].name} players by {rankingMetric(ranking, game)}. {describeEligibility(board.rule)}</caption>
           <thead>
             <tr>
               <th scope="col" className="mc-rows__rank">
@@ -278,7 +291,7 @@ export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game:
                 <span className="mc-sr-only">Rank</span>
               </th>
               <th scope="col">Player</th>
-              <th scope="col" className="mc-num">{game === "tradle" ? "Avg. guesses" : "Avg. score"}</th>
+              <th scope="col" className="mc-num">{winRate ? "Win %" : game === "tradle" ? "Avg. guesses" : "Avg. score"}</th>
             </tr>
           </thead>
           <tbody>
@@ -293,7 +306,7 @@ export function LeaderboardSnapshot({ board, game }: { board: Leaderboard; game:
                     {entry.player.name}
                   </Link>
                 </th>
-                <td className="mc-num mc-rows__figure">{formatDecimal(entry.average)}</td>
+                <td className="mc-num mc-rows__figure">{winRate ? formatPercent(entry.winPercent) : formatDecimal(entry.average)}</td>
               </tr>
             ))}
           </tbody>

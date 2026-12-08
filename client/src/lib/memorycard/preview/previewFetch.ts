@@ -61,7 +61,7 @@ function recorded(path: string, data: Fixtures): unknown {
 }
 
 function recordedRule(data: Fixtures): unknown {
-  return (data["/games/maptap/leaderboard"] as { rule: unknown }).rule;
+  return (data["/games/maptap/leaderboard?ranking=win-rate"] as { rule: unknown }).rule;
 }
 
 /** Synthetic lifetime counts with every achievable medal earned, rarer the longer the streak. */
@@ -107,7 +107,8 @@ function emptyResponse(path: string, data: Fixtures): unknown {
       return { game, ...range, puzzles: [], hardest: [], easiest: [] };
     case "leaderboard":
       // The rule as the recorded API applied it, so nothing here restates the configuration.
-      return { game, ...range, available: 0, minPlayed: 0, rule: recordedRule(data), players: [] };
+      return { game, ...range, available: 0, minPlayed: 0, rule: recordedRule(data),
+        ranking: params.get("ranking") ?? "average", players: [] };
     case "rounds":
       return { game, ...range, results: 0 };
     case "records":

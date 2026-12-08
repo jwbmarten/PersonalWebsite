@@ -5,6 +5,8 @@
 //
 // Erasable TypeScript only, so Node's test runner can load these modules directly.
 
+import type { RankingMethod } from "./ranking.ts";
+
 export type GameSlug = "maptap" | "geohistory" | "tradle";
 
 export interface Player {
@@ -176,6 +178,8 @@ export interface Leaderboard {
   available: number;
   minPlayed: number;
   rule: EligibilityRule;
+  /** The method the API ranked by (D125); absent from an API before D125, which ranked by average. */
+  ranking?: RankingMethod;
   players: LeaderboardEntry[];
 }
 

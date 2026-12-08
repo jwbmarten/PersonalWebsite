@@ -19,6 +19,7 @@ import { bestPlacing, personalBest, resultUnit, type ContextPart } from "../../.
 import type { ArcadeVariant } from "../../../lib/memorycard/arcade";
 import { describeError } from "../../../lib/memorycard/errors";
 import { GAME_SLUGS, GAMES, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
+import { appliedRanking, rankingMetric } from "../../../lib/memorycard/ranking";
 import { routes } from "../../../lib/memorycard/routes";
 import { calendarMonths, calendarWeeks, performanceLevel, type CalendarCell } from "../../../lib/memorycard/transform";
 import type { GameSlug, History, Leaderboard, LeaderboardEntry, Player, Records } from "../../../lib/memorycard/types";
@@ -59,8 +60,9 @@ function CardStat({ label, value, note, title, icon }: {
  * (container query), the average and rank sit on the left and the rest in one compact band on
  * the right; narrower (phones), the figures stack as before. The personal best is in the
  * Personal bests cards above, so it isn't repeated here. Every figure is the all-time
- * leaderboard's, so the rank here is the one on the Leaderboards and Overview, under the same
- * eligibility rule; the tooltips state each figure's definition and denominator.
+ * leaderboard's, so the rank here is the one on the Leaderboards and Overview, by the visitor's
+ * ranking method (D125) and under the same eligibility rule; the tooltips state each figure's
+ * definition and denominator.
  */
 export function GameCard({ board, slug, game }: { board: Leaderboard; slug: string; game: GameSlug }): JSX.Element {
   const entry = board.players.find((p) => p.player.slug === slug);
@@ -82,8 +84,8 @@ export function GameCard({ board, slug, game }: { board: Leaderboard; slug: stri
           <dd className="mc-gcard__lead">{formatDecimal(entry.average)}</dd>
           <dd className="mc-gcard__note">{tradle ? <>Fewer is better · <span className="whitespace-nowrap">{TRADLE_X_SHORT}</span></> : "Out of 1,000 points"}</dd>
         </dl>
-        <dl className="mc-gcard__rank" title={`All-time rank by average; ${criterion}`}>
-          <dt className="mc-gcard__label">Rank</dt>
+        <dl className="mc-gcard__rank" title={`All-time rank by ${rankingMetric(appliedRanking(board), game)}; ${criterion}`}>
+          <dt className="mc-gcard__label">Rank by {appliedRanking(board) === "win-rate" ? "win rate" : "average"}</dt>
           <dd className="mc-gcard__rank-mark">
             {entry.rank ? (
               <>

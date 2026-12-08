@@ -24,6 +24,7 @@ import { ChartIcon, GameIcon, StarIcon } from "../ui/icons";
 import { Panel } from "../ui/Panel";
 import { GameNav } from "../ui/GameNav";
 import { ErrorState, Loading, Query } from "../ui/StatusState";
+import { useRanking } from "../useRanking";
 import { useGamesQuery } from "../useGamesQuery";
 import { ViewHeader } from "../ViewHeader";
 
@@ -98,11 +99,13 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
   const [params] = useSearchParams();
   const game = parseGame(params);
   const span = windowEnding(today, PLAYER_WINDOW_DAYS);
+  // All-time ranks by the visitor's ranking method (D125), whatever the Leaderboards' period.
+  const [ranking] = useRanking();
 
   const boards = {
-    maptap: useGamesQuery<Leaderboard>(paths.leaderboard("maptap", ALL_TIME)),
-    geohistory: useGamesQuery<Leaderboard>(paths.leaderboard("geohistory", ALL_TIME)),
-    tradle: useGamesQuery<Leaderboard>(paths.leaderboard("tradle", ALL_TIME)),
+    maptap: useGamesQuery<Leaderboard>(paths.leaderboard("maptap", ALL_TIME, ranking)),
+    geohistory: useGamesQuery<Leaderboard>(paths.leaderboard("geohistory", ALL_TIME, ranking)),
+    tradle: useGamesQuery<Leaderboard>(paths.leaderboard("tradle", ALL_TIME, ranking)),
   };
   const history = useGamesQuery<History>(paths.history(game, slug, span));
   // Every game's all-time records: the personal bests use all three, the Records panel the chosen game's.

@@ -2834,6 +2834,44 @@
     font-size: 0.92rem;
     white-space: nowrap;
   }
+  /* The Leaderboards page's controls (D125): the timeframe on the left and the ranking method on
+     the right, on one line where both fit; below 640 px the ranking goes under the timeframe. */
+  .mc-lb-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+  }
+  .mc-rankby {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.35rem 0;
+  }
+  .mc-rankby__label {
+    font-family: var(--mc-font-ui);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--ink-on-panel-muted);
+  }
+  /* Phones: two equal buttons, a little taller than the timeframe's for an easier tap. */
+  @media (max-width: 639px) {
+    .mc-lb-controls {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .mc-rankby {
+      padding-top: 0;
+    }
+    .mc-seg--rankby button {
+      min-width: 6rem;
+      min-height: 2.25rem;
+    }
+  }
   @media (max-width: 479px) {
     .mc-timeframe {
       align-self: stretch;
@@ -3147,9 +3185,16 @@
   .mc-table.mc-lb thead .mc-lb__player {
     z-index: 2;
   }
-  .mc-lb__avg {
+  /* The ranking metric's figures (D125: the average or win %, whichever ranks); the average in
+     the Analysis history tables. */
+  .mc-lb__avg,
+  .mc-lb__key {
     font-size: 1.2rem;
     font-weight: 700;
+  }
+  /* The ranking metric's heading, in the site's gold (D125). */
+  .mc-table.mc-lb thead th[data-ranking] {
+    color: var(--accent);
   }
   .mc-lb__ranknum {
     font-weight: 700;
@@ -3184,7 +3229,7 @@
   .mc-table.mc-lb .mc-lb__unranked .mc-lb__player {
     font-weight: 600;
   }
-  .mc-lb__unranked .mc-lb__avg {
+  .mc-lb__unranked .mc-lb__key {
     font-size: 1.1rem;
     font-weight: 700;
   }
@@ -3267,7 +3312,8 @@
     .mc-table.mc-lb tbody .mc-lb__player {
       font-size: 1rem;
     }
-    .mc-lb__avg {
+    .mc-lb__avg,
+    .mc-lb__key {
       font-size: 1.15rem;
     }
     .mc-medal svg {

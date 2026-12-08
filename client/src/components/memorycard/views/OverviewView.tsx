@@ -42,6 +42,7 @@ import { Inset } from "../ui/Inset";
 import { Panel } from "../ui/Panel";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Empty, ErrorState, Loading, Query } from "../ui/StatusState";
+import { useRanking } from "../useRanking";
 import { useGamesQuery, type QueryState } from "../useGamesQuery";
 import { useLiveRefresh } from "../useLiveRefresh";
 import { useMediaQuery } from "../useMediaQuery";
@@ -93,11 +94,13 @@ export function OverviewView(): JSX.Element {
   const [snapshotGame, setSnapshotGame] = useState<GameSlug>("maptap");
   const [period, setPeriod] = useState<Exclude<RangeKind, "custom">>("30d");
   const [streakGame, setStreakGame] = useState<GameSlug>("maptap");
+  // The Leaderboard follows the visitor's ranking method (D125), chosen on the Leaderboards page.
+  const [ranking] = useRanking();
   const [performanceGame, setPerformanceGame] = useState<PerformanceChoice>("all");
 
   const daily = useGamesQuery<Daily>(paths.daily(date), live);
-  const snapshot = useGamesQuery<Leaderboard>(paths.leaderboard(snapshotGame, presetRange(period, today)!), live);
-  const streaks = useGamesQuery<Leaderboard>(paths.leaderboard(streakGame, ALL_TIME), live);
+  const snapshot = useGamesQuery<Leaderboard>(paths.leaderboard(snapshotGame, presetRange(period, today)!, ranking), live);
+  const streaks = useGamesQuery<Leaderboard>(paths.leaderboard(streakGame, ALL_TIME, ranking), live);
   const puzzles: Record<GameSlug, QueryState<PuzzleList>> = {
     maptap: useGamesQuery<PuzzleList>(paths.puzzles("maptap", span), live),
     geohistory: useGamesQuery<PuzzleList>(paths.puzzles("geohistory", span), live),

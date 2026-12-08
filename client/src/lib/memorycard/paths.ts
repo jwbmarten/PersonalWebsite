@@ -5,6 +5,7 @@
 // Erasable TypeScript only (Node runs the tests directly).
 
 import { rangeQuery, type DateRange } from "./ranges.ts";
+import type { RankingMethod } from "./ranking.ts";
 import type { GameSlug } from "./types.ts";
 
 function withPlayer(query: string, player: string | undefined): string {
@@ -19,7 +20,11 @@ export const paths = {
   daily: (date: string) => `/games/daily?date=${date}`,
   board: (game: GameSlug, key: string) => `/games/${game}/puzzles/${encodeURIComponent(key)}`,
   puzzles: (game: GameSlug, range: DateRange) => `/games/${game}/puzzles${rangeQuery(range)}`,
-  leaderboard: (game: GameSlug, range: DateRange) => `/games/${game}/leaderboard${rangeQuery(range)}`,
+  /** Always names the ranking (D125): an API without the parameter ranks by average. */
+  leaderboard: (game: GameSlug, range: DateRange, ranking: RankingMethod) => {
+    const query = rangeQuery(range);
+    return `/games/${game}/leaderboard${query}${query ? "&" : "?"}ranking=${ranking}`;
+  },
   rounds: (game: GameSlug, range: DateRange, player?: string) =>
     `/games/${game}/rounds${withPlayer(rangeQuery(range), player)}`,
   records: (game: GameSlug, range: DateRange, player?: string) =>

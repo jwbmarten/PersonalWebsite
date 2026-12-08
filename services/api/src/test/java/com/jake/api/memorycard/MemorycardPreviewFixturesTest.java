@@ -108,6 +108,16 @@ class MemorycardPreviewFixturesTest extends MemorycardDatabaseTest {
             assertThat(SNOWFLAKE.matcher(body).find()).as(path + " has no identifiers").isFalse();
             fixtures.set(path, mapper.readTree(body));
         }
+        // D125: the dashboard always names a ranking. A client that names none (the dashboard
+        // before D125, the owner's tools) still gets exactly the average ranking.
+        for (String game : GAMES) {
+            for (String preset : presets()) {
+                String unnamed = mvc.perform(get("/games/" + game + "/leaderboard" + preset)).andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+                assertThat(mapper.readTree(unnamed)).as(game + preset)
+                        .isEqualTo(fixtures.get(leaderboard(game, preset, "average")));
+            }
+        }
         // Medals count from 2026-12-08 (D122) and the whole league is older, so the endpoint
         // rightly reports none. The preview still needs earned medals to review the Medal Chest:
         // it records them as if eligibility began on the league's first day. The rest of the
@@ -143,7 +153,7 @@ class MemorycardPreviewFixturesTest extends MemorycardDatabaseTest {
         paths.add("/games");
         paths.add("/games/players");
         paths.add("/games/medals"); // every profile's Medal Chest (D121)
-        List<String> presets = List.of(range(TODAY.minusDays(6), TODAY), range(TODAY.minusDays(29), TODAY), "");
+        List<String> presets = presets();
         for (LocalDate day = STEPPER_START; !day.isAfter(TODAY); day = day.plusDays(1)) {
             // Overview: the day's boards (the scoreboard and both round heatmaps), its Tradle
             // breakdown (a one-day range), and the performance chart's 10 or 30 days ending on the
@@ -159,8 +169,10 @@ class MemorycardPreviewFixturesTest extends MemorycardDatabaseTest {
         }
         for (String game : GAMES) {
             for (String preset : presets) {
-                // Overview snapshot and streaks, Leaderboards, Analysis.
-                paths.add("/games/" + game + "/leaderboard" + preset);
+                // Overview snapshot and streaks, Leaderboards, Analysis, by either ranking (D125).
+                for (String ranking : RANKINGS) {
+                    paths.add(leaderboard(game, preset, ranking));
+                }
                 paths.add("/games/" + game + "/rounds" + preset);
                 paths.add("/games/" + game + "/puzzles" + preset);
                 paths.add("/games/" + game + "/records" + preset);
@@ -184,6 +196,19 @@ class MemorycardPreviewFixturesTest extends MemorycardDatabaseTest {
 
     static String range(LocalDate from, LocalDate to) {
         return "?from=" + from + "&to=" + to;
+    }
+
+    /** The Leaderboards page's presets: 7 days, 30 days, all time. */
+    static List<String> presets() {
+        return List.of(range(TODAY.minusDays(6), TODAY), range(TODAY.minusDays(29), TODAY), "");
+    }
+
+    /** The ranking methods (D125), as the client's {@code paths.leaderboard} names them. */
+    static final List<String> RANKINGS = List.of("win-rate", "average");
+
+    /** A leaderboard path as the client writes it: the range, then {@code ranking}. */
+    static String leaderboard(String game, String preset, String ranking) {
+        return "/games/" + game + "/leaderboard" + preset + (preset.isEmpty() ? "?" : "&") + "ranking=" + ranking;
     }
 
     /** One entry per line, so a change shows as a readable diff. */
