@@ -64,7 +64,7 @@ bash scripts/smoke-local.sh --track # also POSTs one /api/track row (refuses non
 # plus console-error and AnalyticsPing checks. Uses a local headless Chrome: set CHROME_PATH,
 # or it finds a Playwright headless shell under ~/.cache/ms-playwright. Writes local /api/track rows.
 node scripts/capture-screenshots.mjs
-# The Memorycard synthetic preview (Vite dev server only), both themes, four widths; ONLY=<regex> limits a run:
+# The Memorycard synthetic preview (Vite dev server only), five widths; ONLY=<regex> limits a run:
 BASE_URL=http://localhost:5173 MEMORYCARD_PREVIEW=1 node scripts/capture-screenshots.mjs .baseline/screenshots/memorycard
 
 # Web-layer controller tests (@WebMvcTest) need no database and no Docker:
