@@ -30,22 +30,6 @@ export function UsersIcon(props: IconProps): JSX.Element {
   );
 }
 
-export function TargetIcon(props: IconProps): JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Zm0 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" />
-    </Svg>
-  );
-}
-
-export function LayersIcon(props: IconProps): JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="m12 2 10 5-10 5L2 7l10-5Zm-7.6 8.6L12 14.4l7.6-3.8L22 12l-10 5-10-5 2.4-1.4Zm0 5L12 19.4l7.6-3.8L22 17l-10 5-10-5 2.4-1.4Z" />
-    </Svg>
-  );
-}
-
 export function PinIcon(props: IconProps): JSX.Element {
   return (
     <Svg {...props}>

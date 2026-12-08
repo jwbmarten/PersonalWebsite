@@ -33,7 +33,7 @@ import {
 import type { AttemptsStats, Count, GameSlug, History, MapTapRound, PuzzleList, RoundSymbols } from "../../../lib/memorycard/types";
 import { ChartFrame, DataTableToggle } from "../ui/ChartFrame";
 import { GeoSymbol } from "../ui/GeoSymbol";
-import { GameIcon, LayersIcon, TargetIcon, TrophyIcon } from "../ui/icons";
+import { GameIcon } from "../ui/icons";
 import { StatStrip } from "../ui/StatStrip";
 import { useMediaQuery } from "../useMediaQuery";
 import { animate, chart } from "../ui/chartTheme";
@@ -565,11 +565,9 @@ export function TradleDistribution({ attempts, height = 210, counts = false, str
         below={strip && (
           <StatStrip
             stats={[
-              { label: "Solve rate", value: formatPercent(attempts.solveRate), icon: <TargetIcon />, accent: "var(--color-leaf-400)" },
-              { label: "Avg guesses", value: formatDecimal(attempts.solvedAverage), note: "among solvers", icon: <LayersIcon />,
-                accent: "var(--color-sun-500)" },
-              { label: "First-guess solves", value: formatInteger(attempts.firstGuessSolves), icon: <TrophyIcon />,
-                accent: "var(--color-leaf-300)" },
+              { label: "Solve rate", value: formatPercent(attempts.solveRate) },
+              { label: "Avg guesses", value: formatDecimal(attempts.solvedAverage), note: "among solvers" },
+              { label: "First-guess solves", value: formatInteger(attempts.firstGuessSolves) },
             ]}
           />
         )}

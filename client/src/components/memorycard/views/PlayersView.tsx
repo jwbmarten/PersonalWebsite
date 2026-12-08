@@ -152,12 +152,12 @@ function PlayerProfile({ slug, directory }: { slug: string; directory?: PlayerDi
       </div>
 
       <section className="flex flex-col gap-3" aria-labelledby="mc-bests-title">
-        <h3 className="mc-subhead mc-display" id="mc-bests-title">Personal bests</h3>
+        <h3 className="mc-subhead" id="mc-bests-title">Personal bests</h3>
         <PersonalBests slug={slug} records={allRecords} boards={boards} />
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="mc-summary-title">
-        <h3 className="mc-subhead mc-display" id="mc-summary-title">All-time summary</h3>
+        <h3 className="mc-subhead" id="mc-summary-title">All-time summary</h3>
         {/* One full-width card per game, one under another (D103), as the Overview's Daily results. */}
         <div className="mc-summary">
           {GAME_SLUGS.map((g) => (
@@ -243,7 +243,7 @@ const ROUNDS_NOTES: Record<string, string | undefined> = {
 
 function BackToPlayers(): JSX.Element {
   return (
-    <Link className="mc-back mc-display" to="/memorycard/players">
+    <Link className="mc-back" to="/memorycard/players">
       <span aria-hidden="true">◀</span> All players
     </Link>
   );

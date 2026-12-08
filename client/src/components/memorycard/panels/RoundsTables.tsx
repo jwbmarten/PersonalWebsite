@@ -38,7 +38,7 @@ export function PlayersRoundsMatrix({ players }: { players: PlayerRounds[] }): J
           totalLabel="Results" playerLink={(slug) => routes.player(slug, "maptap")} />
       ) : (
         <div className="mc-table-wrap">
-          <table className="mc-table mc-table--compact mc-table--striped">
+          <table className="mc-table mc-table--compact">
             <caption className="mc-sr-only">
               {metric === "perfect" ? "Perfect MapTap rounds by player" : "Average weighted points lost per MapTap round, by player"}
             </caption>
@@ -142,14 +142,14 @@ export function GeoPlayersRounds({ players }: { players: PlayerRoundSymbols[] })
         </table>
       </div>
       <div className="mc-geopbr__foot">
-        <button type="button" className="mc-label underline decoration-2 underline-offset-4 opacity-80 hover:opacity-100"
+        <button type="button" className="mc-label mc-datatoggle"
           aria-expanded={showTable} aria-controls={tableId} onClick={() => setShowTable((v) => !v)}>
           {showTable ? "Hide data table" : "Show data table"}
         </button>
       </div>
       <div id={tableId} hidden={!showTable} className="mc-geopbr__data">
         <div className="mc-table-wrap">
-          <table className="mc-table mc-table--compact mc-table--striped">
+          <table className="mc-table mc-table--compact">
             <caption className="mc-sr-only">GeoHistory tiers per player and round: share of the round's results (count)</caption>
             <thead>
               <tr>
@@ -191,19 +191,19 @@ export function GeoPlayersRounds({ players }: { players: PlayerRoundSymbols[] })
 // --- Tradle guesses by player ----------------------------------------------------------------
 
 /**
- * A guess count's colour: a progressive scale from dark green (first guess) through lighter
- * greens, yellow and orange, with red for X. Puzzles allowing more than six guesses stretch the
- * scale (blending its steps) rather than repeating colours.
+ * A guess count's colour: a progressive muted scale (D115) from green (first guess) through
+ * olive, amber and orange to rust, with a deep red for X, all with cream text. Puzzles allowing
+ * more than six guesses stretch the scale (blending its steps) rather than repeating colours.
  */
 function guessColour(key: string, max: number): CSSProperties {
-  if (key === "X") return { background: "var(--mc-guess-x)", color: "var(--color-cream-50)" };
+  if (key === "X") return { background: "var(--mc-guess-x)", color: "var(--ink-on-panel)" };
   const t = max <= 1 ? 0 : ((Number(key) - 1) * 5) / (max - 1);
   const lo = Math.floor(t);
   const hi = Math.ceil(t);
   const background = lo === hi
     ? `var(--mc-guess-${lo})`
     : `color-mix(in oklab, var(--mc-guess-${lo}) ${Math.round((1 - (t - lo)) * 100)}%, var(--mc-guess-${hi}))`;
-  return { background, color: t < 0.5 ? "var(--color-cream-50)" : undefined };
+  return { background, color: "var(--ink-on-panel)" };
 }
 
 function guessName(key: string): string {
@@ -285,14 +285,14 @@ export function GuessesByPlayer({ entries }: { entries: LeaderboardEntry[] }): J
             </li>
           ))}
         </ul>
-        <button type="button" className="mc-label underline decoration-2 underline-offset-4 opacity-80 hover:opacity-100"
+        <button type="button" className="mc-label mc-datatoggle"
           aria-expanded={showTable} aria-controls={tableId} onClick={() => setShowTable((v) => !v)}>
           {showTable ? "Hide data table" : "Show data table"}
         </button>
       </div>
       <div id={tableId} hidden={!showTable} className="mc-geopbr__data">
         <div className="mc-table-wrap">
-          <table className="mc-table mc-table--compact mc-table--striped">
+          <table className="mc-table mc-table--compact">
             <caption className="mc-sr-only">Tradle guesses per player: count (share of the player's results)</caption>
             <thead>
               <tr>
