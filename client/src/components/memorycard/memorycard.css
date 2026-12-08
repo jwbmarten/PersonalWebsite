@@ -1920,6 +1920,14 @@
     align-items: center;
     gap: 0.45rem;
   }
+  /* A winner's trophy (D126), as in the round heatmaps. */
+  .mc-standings__trophy {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin-right: -0.2rem;
+    color: var(--mc-heat-trophy, var(--accent-strong));
+  }
   .mc-standings__toggle {
     display: grid;
     place-items: center;
@@ -3005,6 +3013,24 @@
     border-bottom-color: var(--accent);
   }
 
+  /* The Leaderboard's second row (D126): the ranking method on the left, the timeframe on the
+     right, both as text options. On phones the options get a taller tap area (they have no
+     fill, so nothing else changes). */
+  .mc-board__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 0.75rem;
+  }
+  .mc-board__controls .mc-seg--text {
+    align-self: auto;
+  }
+  @media (max-width: 639.98px) {
+    .mc-board__controls .mc-seg--text button {
+      height: 2.25rem;
+    }
+  }
   .mc-panel--board .mc-panel__content {
     padding: 0.3rem var(--mc-pad) 0.7rem;
   }

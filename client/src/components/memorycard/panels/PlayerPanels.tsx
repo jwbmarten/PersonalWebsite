@@ -18,7 +18,7 @@ import { formatCalendarDate } from "../../../lib/dates";
 import { bestPlacing, personalBest, resultUnit, type ContextPart } from "../../../lib/memorycard/achievements";
 import type { ArcadeVariant } from "../../../lib/memorycard/arcade";
 import { describeError } from "../../../lib/memorycard/errors";
-import { GAME_SLUGS, GAMES, TRADLE_X_SHORT } from "../../../lib/memorycard/games";
+import { GAME_SLUGS, GAMES } from "../../../lib/memorycard/games";
 import { appliedRanking, rankingMetric } from "../../../lib/memorycard/ranking";
 import { routes } from "../../../lib/memorycard/routes";
 import { calendarMonths, calendarWeeks, performanceLevel, type CalendarCell } from "../../../lib/memorycard/transform";
@@ -55,7 +55,8 @@ function CardStat({ label, value, note, title, icon }: {
 
 /**
  * A player's all-time card for one game (D86, compacted in D87; horizontal since D103): the
- * average and the rank, then wins and recent form (Tradle: wins and solve rate), the streaks,
+ * average (its label and figure only since D126; the scoring is explained in the column guides)
+ * and the rank, then wins and recent form (Tradle: wins and solve rate), the streaks,
  * and participation against the ranking threshold. Where the card is at least 42 rem wide
  * (container query), the average and rank sit on the left and the rest in one compact band on
  * the right; narrower (phones), the figures stack as before. The personal best is in the
@@ -82,7 +83,6 @@ export function GameCard({ board, slug, game }: { board: Leaderboard; slug: stri
         <dl className="mc-gcard__primary">
           <dt className="mc-gcard__label">{tradle ? "Average guesses" : "Average score"}</dt>
           <dd className="mc-gcard__lead">{formatDecimal(entry.average)}</dd>
-          <dd className="mc-gcard__note">{tradle ? <>Fewer is better · <span className="whitespace-nowrap">{TRADLE_X_SHORT}</span></> : "Out of 1,000 points"}</dd>
         </dl>
         <dl className="mc-gcard__rank" title={`All-time rank by ${rankingMetric(appliedRanking(board), game)}; ${criterion}`}>
           <dt className="mc-gcard__label">Rank by {appliedRanking(board) === "win-rate" ? "win rate" : "average"}</dt>

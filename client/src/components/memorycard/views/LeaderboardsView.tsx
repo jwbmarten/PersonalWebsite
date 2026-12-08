@@ -6,7 +6,7 @@
 import { useEffect, useRef, type JSX } from "react";
 import { useSearchParams } from "react-router-dom";
 import { describeEligibility } from "../../../lib/memorycard/format";
-import { appliedRanking, describeRanking, type RankingMethod } from "../../../lib/memorycard/ranking";
+import type { RankingMethod } from "../../../lib/memorycard/ranking";
 import { GAME_SLUGS, GAMES } from "../../../lib/memorycard/games";
 import { paths } from "../../../lib/memorycard/paths";
 import type { GameSlug, Leaderboard } from "../../../lib/memorycard/types";
@@ -75,7 +75,7 @@ function GameLeaderboard({ game, range, period, ranking }: {
       <Panel title={`${name} leaderboard`} icon={<GameIcon game={game} />} game={game} flush id={`mc-lb-${game}`} className="mc-panel--tint"
         period={period}
         footer={board.status === "success" && board.data.players.length > 0
-          ? `${describeRanking(appliedRanking(board.data), game)} ${describeEligibility(board.data.rule)}`
+          ? describeEligibility(board.data.rule)
           : undefined}>
         {range.range === null ? (
           <p className="m-0 p-4">{range.problem ?? "Choose a range."}</p>

@@ -11,7 +11,7 @@ import {
   formatPercent,
 } from "../../../lib/memorycard/format";
 import { GAMES, TRADLE_X_RULE } from "../../../lib/memorycard/games";
-import { appliedRanking, rankingColumn, rankingMetric, type RankingMethod } from "../../../lib/memorycard/ranking";
+import { appliedRanking, explainRanking, rankingColumn, rankingMetric, type RankingMethod } from "../../../lib/memorycard/ranking";
 import { routes } from "../../../lib/memorycard/routes";
 import {
   defaultDirection,
@@ -197,7 +197,8 @@ export function LeaderboardTable({ board, game, sort, onSort, caption }: TablePr
       </th>
     );
   };
-  const guide = cols.filter((c) => c.note);
+  // The rank entry first: the method and its tiebreaker (D126; the footer keeps the qualification rule).
+  const guide = [{ key: "rank", header: "Rank", note: explainRanking(ranking, game) }, ...cols.filter((c) => c.note)];
   const row = (entry: LeaderboardEntry, isRanked: boolean) => (
     <tr key={entry.player.slug} className={isRanked && entry.rank === 1 ? "mc-lb__first" : undefined}>
       <td className="mc-lb__rank">

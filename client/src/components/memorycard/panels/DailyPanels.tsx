@@ -1,6 +1,6 @@
 // The Overview's day-specific pieces: the date stepper, the section headings, the Daily winners
 // (featured achievement cards, D103) and one results card per game (D92): the winner showcase (on
-// the full arcade cabinet since D104), the other players' standings and the group's figures.
+// the full arcade cabinet since D104), the group's figures and the standings of everyone who played.
 // Games are never totalled or ranked against each other.
 import { useId, useState, type JSX, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -239,7 +239,11 @@ function Showcase({ game, summary, featured }: { game: GameSlug; summary: Winner
   );
 }
 
-/** Everyone else who played, in the game's daily rank order (tied ranks shared, as the API ranks them). */
+/**
+ * Everyone who played, winners included (D126), in the game's daily rank order (tied ranks shared,
+ * as the API ranks them); each winner of a competitive puzzle has a small gold trophy, as in the
+ * round heatmaps. Solo and unsolved results have no winner, so no trophy.
+ */
 function Standings({ game, entries }: { game: GameSlug; entries: BoardEntry[] }): JSX.Element | null {
   const [open, setOpen] = useState<string | null>(null);
   if (entries.length === 0) return null;
@@ -248,7 +252,7 @@ function Standings({ game, entries }: { game: GameSlug; entries: BoardEntry[] })
     <div className="mc-standings">
       <h4 className="mc-standings__head">Standings</h4>
       <table className="mc-standings__table">
-        <caption className="mc-sr-only">{GAMES[game].name}: the other players by daily rank</caption>
+        <caption className="mc-sr-only">{GAMES[game].name}: every player by daily rank</caption>
         <thead className="mc-sr-only">
           <tr>
             <th scope="col">Rank</th>
@@ -287,6 +291,12 @@ function StandingRow({ game, entry, expanded, onToggle }: {
                 aria-label={`${expanded ? "Hide" : "Show"} ${entry.player.name}'s guesses`} onClick={onToggle}>
                 {expanded ? "−" : "+"}
               </button>
+            )}
+            {entry.winner && (
+              <>
+                <TrophyIcon className="mc-standings__trophy" />
+                <span className="mc-sr-only">Winner: </span>
+              </>
             )}
             <Link className="mc-link" to={routes.player(entry.player.slug, game)}>
               {entry.player.name}
@@ -351,21 +361,20 @@ function GroupFigures({ game, board }: { game: GameSlug; board: Board }): JSX.El
 
 /**
  * One game's results for the day (D92, D93): the winner showcase (the card's lead), the group's
- * figures, then, where asked, the other players' standings in daily rank order. Each player
- * appears once: winners in the showcase (rank 1), everyone else in the standings. The Overview's
- * MapTap and GeoHistory cards leave the standings out, because their round heatmap lists every
- * player and score in the same order directly beneath.
+ * figures, then, where asked, every player's standings in daily rank order: since D126 the winners
+ * are listed there too (with a trophy) as well as in the showcase, as the round heatmaps list them.
+ * The Overview's MapTap and GeoHistory cards leave the standings out, because their round heatmap
+ * lists every player and score in the same order directly beneath.
  */
 export function GameResults({ game, board, standings = true }: { game: GameSlug; board: Board; standings?: boolean }): JSX.Element {
   const summary = winnerSummary(board);
   const featured =
     summary.kind === "winners" ? board.entries.filter((e) => e.winner) : summary.kind === "solo" ? [summary.result] : [];
-  const others = board.entries.filter((e) => !featured.includes(e));
   return (
     <div className="mc-results">
       <Showcase game={game} summary={summary} featured={featured} />
       <GroupFigures game={game} board={board} />
-      {standings && <Standings game={game} entries={others} />}
+      {standings && <Standings game={game} entries={board.entries} />}
     </div>
   );
 }

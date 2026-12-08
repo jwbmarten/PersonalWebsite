@@ -64,10 +64,20 @@ export function rankingMetric(method: RankingMethod, game: GameSlug): string {
 }
 
 /**
- * The table footer's sentence: "Ranked by win rate, then average score." Tradle's average reads
+ * The method in a sentence: "Ranked by win rate, then average score." Tradle's average reads
  * "fewest average guesses", its better end.
  */
 export function describeRanking(method: RankingMethod, game: GameSlug): string {
   const average = game === "tradle" ? "fewest average guesses" : "average score";
   return method === "win-rate" ? `Ranked by win rate, then ${average}.` : `Ranked by ${average}, then win rate.`;
+}
+
+/**
+ * The column guide's rank entry (D126; the footer keeps only the qualification rule): the method
+ * applied with its tiebreaker, shared ranks, and the other method.
+ */
+export function explainRanking(method: RankingMethod, game: GameSlug): string {
+  const other: RankingMethod = method === "win-rate" ? "average" : "win-rate";
+  const otherText = describeRanking(other, game).replace(/^Ranked by /, "").replace(/\.$/, "");
+  return `${describeRanking(method, game)} The second figure breaks ties, compared unrounded; players level on both share a rank. Rank by ${RANKING_LABELS[other]} ranks by ${otherText} instead.`;
 }

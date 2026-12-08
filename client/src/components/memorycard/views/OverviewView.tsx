@@ -17,6 +17,7 @@ import { useSearchParams } from "react-router-dom";
 import { formatDecimal, formatLongDate, formatPercent, formatShortDate, plural } from "../../../lib/memorycard/format";
 import { GAME_SLUGS, GAMES, GEO_TIERS } from "../../../lib/memorycard/games";
 import { paths } from "../../../lib/memorycard/paths";
+import { RANKING_LABELS, RANKING_METHODS } from "../../../lib/memorycard/ranking";
 import {
   ALL_TIME,
   maxSelectableDate,
@@ -73,6 +74,9 @@ const PERIODS: Array<{ value: Exclude<RangeKind, "custom">; label: string }> = [
   { value: "all", label: "All" },
 ];
 
+// The Leaderboard's ranking methods (D126), in the timeframes' text style.
+const RANKINGS = RANKING_METHODS.map((value) => ({ value, label: RANKING_LABELS[value] }));
+
 export function OverviewView(): JSX.Element {
   const { catalog, today } = useDashboard();
   const [params, setParams] = useSearchParams();
@@ -94,8 +98,8 @@ export function OverviewView(): JSX.Element {
   const [snapshotGame, setSnapshotGame] = useState<GameSlug>("maptap");
   const [period, setPeriod] = useState<Exclude<RangeKind, "custom">>("30d");
   const [streakGame, setStreakGame] = useState<GameSlug>("maptap");
-  // The Leaderboard follows the visitor's ranking method (D125), chosen on the Leaderboards page.
-  const [ranking] = useRanking();
+  // The Leaderboard's ranking method: the visitor's one preference (D125), also chosen here (D126).
+  const [ranking, setRanking] = useRanking();
   const [performanceGame, setPerformanceGame] = useState<PerformanceChoice>("all");
 
   const daily = useGamesQuery<Daily>(paths.daily(date), live);
@@ -163,7 +167,10 @@ export function OverviewView(): JSX.Element {
         actions={
           <>
             <SegmentedControl label="Game" options={BOARD_GAMES} className="mc-seg--board" value={snapshotGame} onChange={setSnapshotGame} />
-            <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} className="mc-seg--text" />
+            <div className="mc-board__controls">
+              <SegmentedControl label="Rank by" options={RANKINGS} value={ranking} onChange={setRanking} className="mc-seg--text" />
+              <SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} className="mc-seg--text" />
+            </div>
           </>
         }>
         <Query query={snapshot} rows={5} isEmpty={(b) => b.players.length === 0}

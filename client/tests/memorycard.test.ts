@@ -13,6 +13,7 @@ import {
   appliedRanking,
   DEFAULT_RANKING,
   describeRanking,
+  explainRanking,
   parseRanking,
   RANKING_METHODS,
   RANKING_STORAGE_KEY,
@@ -809,6 +810,9 @@ describe("Memorycard ranking methods (D125)", () => {
     assert.equal(describeRanking("average", "geohistory"), "Ranked by average score, then win rate.");
     assert.equal(describeRanking("win-rate", "tradle"), "Ranked by win rate, then fewest average guesses.");
     assert.equal(describeRanking("average", "tradle"), "Ranked by fewest average guesses, then win rate.");
+    // The column guide's rank entry (D126): the method, its tiebreaker and the other method.
+    assert.equal(explainRanking("win-rate", "maptap"), "Ranked by win rate, then average score. The second figure breaks ties, compared unrounded; players level on both share a rank. Rank by Average ranks by average score, then win rate instead.");
+    assert.match(explainRanking("average", "tradle"), /^Ranked by fewest average guesses, then win rate\. .* Rank by Win Rate ranks by win rate, then fewest average guesses instead\.$/);
   });
 
   it("rank the same players with the same figures, in a different order where the metrics disagree", () => {
