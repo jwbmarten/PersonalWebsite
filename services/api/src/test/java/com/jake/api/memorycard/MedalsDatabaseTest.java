@@ -112,11 +112,13 @@ class MedalsDatabaseTest extends MemorycardDatabaseTest {
         // Every public player with a counted result, in name order; Bob is hidden and absent.
         assertThat(table.players()).extracting(p -> p.player().slug()).containsExactly("alice", "carol", "dave");
         // Hidden Bob changes nothing public: Alice won both games on D1–D4 (Double Kills), all three
-        // on D5 (Triple Kill) and so reached a five-day streak on D5. Her Double Kills and winning
-        // days before D1 count for nothing: no Killing Frenzy on D5, although she has won ten days
-        // in a row, and her one Killing Spree is D5's, not December 7's.
+        // on D5 (Triple Kill), and reached three days on D3 (Killing Spree) and five on D5 (Killing
+        // Frenzy). Her Double Kills and winning days before D1 count for nothing: no Running Riot
+        // or Rampage, although she has won ten days in a row by D5, and her Killing Spree is D3's,
+        // not December 5's.
         assertThat(publicCounts("alice")).containsEntry("double_kill", 4).containsEntry("triple_kill", 1)
-                .containsEntry("killing_spree", 1).containsEntry("killing_frenzy", 0).containsEntry("overkill", 0);
+                .containsEntry("killing_spree", 1).containsEntry("killing_frenzy", 1)
+                .containsEntry("running_riot", 0).containsEntry("rampage", 0).containsEntry("overkill", 0);
         // Losses and a solo result win nothing: every medal is listed at zero.
         assertThat(publicCounts("carol").values()).hasSize(9).allMatch(n -> n == 0);
         assertThat(publicCounts("dave").values()).hasSize(9).allMatch(n -> n == 0);
@@ -142,7 +144,7 @@ class MedalsDatabaseTest extends MemorycardDatabaseTest {
         assertThat(json.get("players").get(0).get("counts").get("double_kill").asInt()).isEqualTo(4);
         assertThat(json.get("medals").get(0).toString())
                 .isEqualTo("{\"key\":\"killing_spree\",\"name\":\"Killing Spree\",\"kind\":\"streak\","
-                        + "\"threshold\":5,\"achievable\":true}");
+                        + "\"threshold\":3,\"achievable\":true}");
     }
 
     @Test
@@ -160,7 +162,7 @@ class MedalsDatabaseTest extends MemorycardDatabaseTest {
                 WHERE r.game = 'tradle' AND p.discord_user_id = ?""", Long.class, ALICE);
         admin.exclude(tradle, "synthetic exclusion");
         assertThat(publicCounts("alice")).containsEntry("double_kill", 5).containsEntry("triple_kill", 0)
-                .containsEntry("killing_spree", 1);
+                .containsEntry("killing_spree", 1).containsEntry("killing_frenzy", 1);
     }
 
     // --- Eligibility (D122) --------------------------------------------------------------------
@@ -247,7 +249,7 @@ class MedalsDatabaseTest extends MemorycardDatabaseTest {
                 Map.entry("triple_kill", 1));
         assertThat(announced.get(Long.toString(BOB))).containsOnly(Map.entry("double_kill", 1));
         assertThat(nonZero(publicCounts("alice"))).containsOnly(Map.entry("double_kill", 4),
-                Map.entry("triple_kill", 1), Map.entry("killing_spree", 1));
+                Map.entry("triple_kill", 1), Map.entry("killing_spree", 1), Map.entry("killing_frenzy", 1));
         assertThat(nonZero(publicCounts("carol"))).isEmpty();
     }
 
@@ -272,7 +274,7 @@ class MedalsDatabaseTest extends MemorycardDatabaseTest {
     @Test
     void recapMedalsFollowEachPlayersFirstWinThenMultikillBeforeSpree() {
         // E1–E5, after a gap: Carol wins MapTap every day and Alice GeoHistory; on E5 Alice also
-        // wins Tradle. Both reach five days on E5; Carol's first win (MapTap) is listed first,
+        // wins Tradle. Both reach three days on E3 and five on E5; Carol's first win (MapTap) is listed first,
         // although Alice has the lower internal ID.
         LocalDate e1 = D1.plusDays(10);
         for (int i = 0; i < 5; i++) {
@@ -286,11 +288,15 @@ class MedalsDatabaseTest extends MemorycardDatabaseTest {
                 post(CAROL, evening(day), mapTap(0, day, 950), geoHistory(1, day, 600));
             }
         }
+        assertThat(recaps.data(e1.plusDays(2)).medals()).extracting(RecapApi.RecapMedal::discordUserId,
+                RecapApi.RecapMedal::medal, RecapApi.RecapMedal::value).containsExactly(
+                        tuple(Long.toString(CAROL), "killing_spree", 3),
+                        tuple(Long.toString(ALICE), "killing_spree", 3));
         assertThat(recaps.data(e1.plusDays(3)).medals()).isEmpty();
         assertThat(recaps.data(e1.plusDays(4)).medals()).extracting(RecapApi.RecapMedal::discordUserId,
                 RecapApi.RecapMedal::medal, RecapApi.RecapMedal::value).containsExactly(
-                        tuple(Long.toString(CAROL), "killing_spree", 5),
+                        tuple(Long.toString(CAROL), "killing_frenzy", 5),
                         tuple(Long.toString(ALICE), "double_kill", 2),
-                        tuple(Long.toString(ALICE), "killing_spree", 5));
+                        tuple(Long.toString(ALICE), "killing_frenzy", 5));
     }
 }

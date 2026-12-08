@@ -570,14 +570,15 @@ describe("Memorycard Medal Chest", () => {
   });
 
   it("counts distinct medals earned, not the sum of the counts", () => {
-    // The synthetic league: Falcon has a partial collection, Comet only multikills, Pixel none.
-    assert.deepEqual(counts("falcon"), [4, 0, 0, 0, 0, 0, 26, 3]);
-    assert.equal(chest("falcon").earned, 3);
-    assert.deepEqual(counts("comet"), [0, 0, 0, 0, 0, 0, 3, 0]);
-    assert.equal(chest("comet").earned, 1);
+    // The synthetic league (streaks at 3, 5, 7, 10, 15 and 20 days, D123): Falcon and Comet have
+    // partial collections, Pixel none; ?preview=medals-full shows a full one.
+    assert.deepEqual(counts("falcon"), [11, 4, 0, 0, 0, 0, 26, 3]);
+    assert.equal(chest("falcon").earned, 4);
+    assert.deepEqual(counts("comet"), [5, 0, 0, 0, 0, 0, 3, 0]);
+    assert.equal(chest("comet").earned, 2);
     assert.deepEqual(counts("pixel"), [0, 0, 0, 0, 0, 0, 0, 0]);
     assert.deepEqual([chest("pixel").earned, chest("pixel").total], [0, 8]);
-    assert.ok(chest("falcon").streaks[1].earned === false && chest("falcon").streaks[0].earned);
+    assert.ok(chest("falcon").streaks[2].earned === false && chest("falcon").streaks[1].earned);
   });
 
   it("gives a player missing from a successful answer genuine zeros", () => {
@@ -594,14 +595,18 @@ describe("Memorycard Medal Chest", () => {
 
   it("words each requirement and accessible name", () => {
     const medal = (key: string) => table.medals.find((m) => m.key === key)!;
+    assert.equal(medalRequirement(medal("killing_spree"), table.medals),
+      "Earn at least one competitive win on 3 consecutive days.");
     assert.equal(medalRequirement(medal("running_riot"), table.medals),
-      "Earn at least one competitive win on 15 consecutive days.");
+      "Earn at least one competitive win on 7 consecutive days.");
+    assert.equal(medalRequirement(medal("invincible"), table.medals),
+      "Earn at least one competitive win on 20 consecutive days.");
     assert.equal(medalRequirement(medal("triple_kill"), table.medals), "Win three different games on the same day.");
     assert.equal(medalRequirement(medal("double_kill"), table.medals), "Win two different games on the same day.");
     assert.equal(medalRequirement(medal("overkill"), table.medals), "Win four or more different games on the same day.");
     const falcon = chest("falcon");
     assert.equal(medalLabel(falcon.multikills[0]), "Double Kill, earned 26 times");
-    assert.equal(medalLabel(falcon.streaks[1]), "Killing Frenzy, not earned yet");
+    assert.equal(medalLabel(falcon.streaks[2]), "Running Riot, not earned yet");
     assert.equal(medalLabel({ ...falcon.streaks[0], count: 1 }), "Killing Spree, earned once");
   });
 });

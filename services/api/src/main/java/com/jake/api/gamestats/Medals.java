@@ -29,12 +29,13 @@ import java.util.TreeSet;
  *       tier reached is awarded (Double Kill 2, Triple Kill 3, Overkill 4 or more).</li>
  *   <li><b>Killing spree:</b> consecutive days with at least one win. Several wins on one day
  *       count once, and a day without a win ends the streak. A spree medal is awarded only on the
- *       day the streak reaches its exact milestone (5, 10, 15, 20, 25, 30), so a streak of 6
- *       earns nothing new and a streak of 40 has earned each of the six once.</li>
+ *       day the streak reaches its exact milestone (3, 5, 7, 10, 15, 20 since D123), so a streak
+ *       of 4 earns nothing new. The streak goes on past Invincible (20) without resetting: a
+ *       streak of 40 has earned each of the six once, and only a new streak earns them again.</li>
  *   <li>A player can earn a multikill and a spree medal on the same day.</li>
  *   <li><b>Eligibility (D122):</b> only wins dated {@link #ELIGIBLE_FROM} or later count, so
  *       nothing is awarded retroactively and everyone starts level. A streak cannot reach back
- *       before that date: the earliest Killing Spree is its fifth day, 2026-12-12. Results before
+ *       before that date: the earliest Killing Spree is its third day, 2026-12-10. Results before
  *       it still count everywhere else (boards, personal bests, game streaks).</li>
  * </ul>
  */
@@ -73,12 +74,12 @@ public final class Medals {
 
     /** Every medal in display order: sprees by length, then multikills by size. */
     public static final List<Medal> ALL = List.of(
-            new Medal("killing_spree", "Killing Spree", Kind.STREAK, 5),
-            new Medal("killing_frenzy", "Killing Frenzy", Kind.STREAK, 10),
-            new Medal("running_riot", "Running Riot", Kind.STREAK, 15),
-            new Medal("rampage", "Rampage", Kind.STREAK, 20),
-            new Medal("untouchable", "Untouchable", Kind.STREAK, 25),
-            new Medal("invincible", "Invincible", Kind.STREAK, 30),
+            new Medal("killing_spree", "Killing Spree", Kind.STREAK, 3),
+            new Medal("killing_frenzy", "Killing Frenzy", Kind.STREAK, 5),
+            new Medal("running_riot", "Running Riot", Kind.STREAK, 7),
+            new Medal("rampage", "Rampage", Kind.STREAK, 10),
+            new Medal("untouchable", "Untouchable", Kind.STREAK, 15),
+            new Medal("invincible", "Invincible", Kind.STREAK, 20),
             new Medal("double_kill", "Double Kill", Kind.MULTIKILL, 2),
             new Medal("triple_kill", "Triple Kill", Kind.MULTIKILL, 3),
             new Medal("overkill", "Overkill", Kind.MULTIKILL, 4));
