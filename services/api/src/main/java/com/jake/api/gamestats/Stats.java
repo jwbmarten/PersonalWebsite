@@ -81,16 +81,18 @@ public final class Stats {
 
     /**
      * {@code available}: distinct puzzles in the range with at least one result of the
-     * population. Eligible players are ranked first; ineligible ones stay listed, unranked.
+     * population. Eligible players are ranked first, by {@code ranking} (D125); ineligible ones
+     * stay listed, unranked.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Leaderboard<P>(String game, LocalDate from, LocalDate to, int available, int minPlayed,
-                                 EligibilityRule rule, List<LeaderboardEntry<P>> players) {
+                                 EligibilityRule rule, Ranking ranking, List<LeaderboardEntry<P>> players) {
     }
 
     /**
      * {@code average}: the score, or the failure-adjusted guesses. {@code winPercent}: wins over
      * competitive puzzles played; null if none. A missed puzzle never counts against a player.
+     * Both are rounded for display; ranks compare the exact values (D125).
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record LeaderboardEntry<P>(Integer rank, P player, boolean eligible, int played, BigDecimal average,

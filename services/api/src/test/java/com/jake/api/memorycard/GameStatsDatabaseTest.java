@@ -36,6 +36,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jake.api.gamestats.DateRange;
 import com.jake.api.gamestats.GameStatsService;
 import com.jake.api.gamestats.PlayerView;
+import com.jake.api.gamestats.Ranking;
 import com.jake.api.gamestats.Stats;
 import com.jake.api.gamestats.StatsException;
 import com.jake.api.model.games.Game;
@@ -167,10 +168,10 @@ class GameStatsDatabaseTest extends MemorycardDatabaseTest {
         assertThat(publicBoard("maptap", "latest").puzzleKey()).isEqualTo(D1.toString());
 
         Stats.Leaderboard<PlayerView.PublicPlayer> leaderboard = stats.leaderboard(game("maptap"), DateRange.ALL_TIME,
-                bobOnly, PlayerView.PUBLIC);
+                bobOnly, PlayerView.PUBLIC, Ranking.API_DEFAULT);
         assertThat(leaderboard.available()).isEqualTo(1);
         assertThat(leaderboard.players()).extracting(e -> e.player().slug()).containsExactly("alice", "carol");
-        assertThat(stats.leaderboard(game("maptap"), DateRange.ALL_TIME, bobOnly, PlayerView.ALL).available())
+        assertThat(stats.leaderboard(game("maptap"), DateRange.ALL_TIME, bobOnly, PlayerView.ALL, Ranking.API_DEFAULT).available())
                 .isEqualTo(2);
 
         // Three participants with Bob, two without: rated for difficulty only internally.
@@ -186,7 +187,7 @@ class GameStatsDatabaseTest extends MemorycardDatabaseTest {
         admin.updatePlayer(ALICE, new AdminApi.PlayerUpdate(false, null, null));
         assertThat(publicBoard("maptap", D1.toString()).entries()).extracting(e -> e.player().name())
                 .containsExactly("Carol");
-        assertThat(stats.leaderboard(game("maptap"), DateRange.ALL_TIME, D1, PlayerView.PUBLIC).players())
+        assertThat(stats.leaderboard(game("maptap"), DateRange.ALL_TIME, D1, PlayerView.PUBLIC, Ranking.API_DEFAULT).players())
                 .extracting(e -> e.player().name()).containsExactly("Carol");
         assertThatThrownBy(() -> stats.publicHistory(game("maptap"), "alice", DateRange.ALL_TIME))
                 .isInstanceOf(StatsException.class).hasMessage("Not found.");
@@ -204,7 +205,7 @@ class GameStatsDatabaseTest extends MemorycardDatabaseTest {
         assertThat(daily.boards()).extracting(Stats.Board::game, Stats.Board::puzzleKey).containsExactly(
                 tuple("maptap", D1.toString()), tuple("tradle", Long.toString(number)));
         assertThat(daily.boards().get(1).puzzleDate()).isEqualTo(D1);
-        assertThat(stats.leaderboard(game("tradle"), new DateRange(D1, D1), D1, PlayerView.PUBLIC).available())
+        assertThat(stats.leaderboard(game("tradle"), new DateRange(D1, D1), D1, PlayerView.PUBLIC, Ranking.API_DEFAULT).available())
                 .isEqualTo(1);
     }
 
@@ -216,10 +217,10 @@ class GameStatsDatabaseTest extends MemorycardDatabaseTest {
         try {
             assertThat(stats.daily(D1, PlayerView.PUBLIC).boards()).extracting(Stats.Board::game)
                     .containsExactly("maptap");
-            assertThat(stats.leaderboard(game("tradle"), new DateRange(D1, D1), D1, PlayerView.PUBLIC).available())
+            assertThat(stats.leaderboard(game("tradle"), new DateRange(D1, D1), D1, PlayerView.PUBLIC, Ranking.API_DEFAULT).available())
                     .isZero();
             Stats.Leaderboard<PlayerView.PublicPlayer> allTime = stats.leaderboard(game("tradle"), DateRange.ALL_TIME,
-                    D1, PlayerView.PUBLIC);
+                    D1, PlayerView.PUBLIC, Ranking.API_DEFAULT);
             assertThat(allTime.available()).isEqualTo(1);
             assertThat(allTime.players().get(0).streak().current()).isNull();
             assertThat(publicBoard("tradle", Long.toString(number)).puzzleDate()).isNull();
@@ -375,6 +376,8 @@ class GameStatsDatabaseTest extends MemorycardDatabaseTest {
             "/games/maptap/leaderboard?from=2026-03-01", "/games/maptap/leaderboard?to=2026-03-01",
             "/games/maptap/leaderboard?from=2026-03-02&to=2026-03-01",
             "/games/maptap/leaderboard?from=2025-02-28&to=2026-03-01",
+            "/games/maptap/leaderboard?ranking=", "/games/maptap/leaderboard?ranking=WIN_RATE",
+            "/games/maptap/leaderboard?ranking=winrate", "/games/maptap/leaderboard?from=2026-03-01&to=2026-03-01&ranking=best",
             "/games/maptap/puzzles/1700", "/games/tradle/puzzles/2026-03-01", "/games/tradle/puzzles/0",
             "/games/tradle/puzzles/01700", "/games/maptap/rounds?from=x&to=y"})
     void badParametersAre400WithoutEchoingTheInput(String path) throws Exception {
@@ -383,6 +386,58 @@ class GameStatsDatabaseTest extends MemorycardDatabaseTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("2026-3-01", "tomorrow", "1700", "01700", "x&");
         assertThat(mapper.readTree(body).get("message").asText()).isEqualTo("The request is not valid.");
+    }
+
+    // --- Ranking methods (D125) ----------------------------------------------------------------
+
+    @Test
+    void theLeaderboardRanksByTheRequestedMethodAndDefaultsToAverage() throws Exception {
+        // Public: Alice wins D1 (Bob is hidden) and D2 narrowly; Carol wins D3 by a lot.
+        // Alice 2 of 3 wins, average 433.3; Carol 1 of 3, average 663.3.
+        post(ALICE, D1.plusDays(1), mapTap(0, D1.plusDays(1), 500));
+        post(CAROL, D1.plusDays(1), mapTap(0, D1.plusDays(1), 490));
+        post(ALICE, D1.plusDays(2), mapTap(0, D1.plusDays(2), 100));
+        post(CAROL, D1.plusDays(2), mapTap(0, D1.plusDays(2), 900));
+
+        String byDefault = mvc.perform(get("/games/maptap/leaderboard")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.ranking").value("average"))
+                .andExpect(jsonPath("$.players[0].player.slug").value("carol"))
+                .andExpect(jsonPath("$.players[0].rank").value(1))
+                .andExpect(jsonPath("$.players[1].player.slug").value("alice"))
+                .andExpect(jsonPath("$.players[1].rank").value(2))
+                .andReturn().getResponse().getContentAsString();
+        // Backwards compatible: no parameter is exactly the average ranking.
+        assertThat(mvc.perform(get("/games/maptap/leaderboard?ranking=average")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).isEqualTo(byDefault);
+
+        mvc.perform(get("/games/maptap/leaderboard?from=" + D1 + "&to=" + D1.plusDays(2) + "&ranking=win-rate"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ranking").value("win-rate"))
+                .andExpect(jsonPath("$.minPlayed").value(2))
+                .andExpect(jsonPath("$.players[0].player.slug").value("alice"))
+                .andExpect(jsonPath("$.players[0].rank").value(1))
+                .andExpect(jsonPath("$.players[0].winPercent").value(66.7))
+                .andExpect(jsonPath("$.players[1].player.slug").value("carol"))
+                .andExpect(jsonPath("$.players[1].rank").value(2));
+
+        // The same figures either way; only ranks and order change.
+        Stats.Leaderboard<PlayerView.PublicPlayer> winRate = stats.leaderboard(game("maptap"), DateRange.ALL_TIME, D1,
+                PlayerView.PUBLIC, Ranking.WIN_RATE);
+        Stats.Leaderboard<PlayerView.PublicPlayer> average = stats.leaderboard(game("maptap"), DateRange.ALL_TIME, D1,
+                PlayerView.PUBLIC, Ranking.AVERAGE);
+        assertThat(winRate.players()).extracting(e -> e.player().slug(), Stats.LeaderboardEntry::average)
+                .containsExactlyInAnyOrderElementsOf(average.players().stream()
+                        .map(e -> tuple(e.player().slug(), e.average())).toList());
+
+        // The owner's internal leaderboard takes the same parameter (population ALL: Bob won D1).
+        mvc.perform(get("/internal/memorycard/stats/maptap/leaderboard?ranking=win-rate")
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ranking").value("win-rate"));
+        mvc.perform(get("/internal/memorycard/stats/maptap/leaderboard?ranking=fastest")
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

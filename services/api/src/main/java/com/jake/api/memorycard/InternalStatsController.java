@@ -19,7 +19,9 @@ import com.jake.api.gamestats.DateRange;
 import com.jake.api.gamestats.GameStatsService;
 import com.jake.api.gamestats.GamesTime;
 import com.jake.api.gamestats.PlayerView;
+import com.jake.api.gamestats.Ranking;
 import com.jake.api.gamestats.Stats;
+import com.jake.api.model.games.Game;
 import com.jake.api.model.games.GameChannel;
 import com.jake.api.repo.games.GameChannelRepository;
 import com.jake.api.repo.games.GameFailureRepository;
@@ -113,13 +115,18 @@ public class InternalStatsController {
 
     // --- Owner statistics and import verification ------------------------------------------------
 
-    /** The leaderboard for every player (population ALL), for the owner's spot checks. */
+    /**
+     * The leaderboard for every player (population ALL), for the owner's spot checks; ranked like
+     * the public one, by {@code ranking} (D125, default average as before).
+     */
     @GetMapping("/stats/{game}/leaderboard")
     public Stats.Leaderboard<PlayerView.InternalPlayer> leaderboard(@PathVariable String game,
                                                                     @RequestParam(required = false) String from,
-                                                                    @RequestParam(required = false) String to) {
-        return stats.leaderboard(stats.game(game), DateRange.parse(from, to), GamesTime.reportingDate(clock.instant()),
-                PlayerView.ALL);
+                                                                    @RequestParam(required = false) String to,
+                                                                    @RequestParam(required = false) String ranking) {
+        Game known = stats.game(game);
+        return stats.leaderboard(known, DateRange.parse(from, to), GamesTime.reportingDate(clock.instant()),
+                PlayerView.ALL, Ranking.parse(ranking));
     }
 
     /** Counted results of one channel (latest wins within the channel), for {@code import verify}. */

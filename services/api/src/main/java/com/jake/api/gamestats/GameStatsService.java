@@ -128,10 +128,12 @@ public class GameStatsService {
         return calculator(game, view).puzzles(rangeRows(game, range, view), range.from(), range.to());
     }
 
-    public <P> Stats.Leaderboard<P> leaderboard(Game game, DateRange range, LocalDate today, PlayerView<P> view) {
+    /** A game's leaderboard for the range, its eligible players ranked by {@code ranking} (D125). */
+    public <P> Stats.Leaderboard<P> leaderboard(Game game, DateRange range, LocalDate today, PlayerView<P> view,
+                                                Ranking ranking) {
         List<StatsRow<P>> all = rangeRows(game, DateRange.ALL_TIME, view);
         List<StatsRow<P>> inRange = range.isAllTime() ? all : rangeRows(game, range, view);
-        return calculator(game, view).leaderboard(inRange, all, today, range.from(), range.to());
+        return calculator(game, view).leaderboard(inRange, all, today, range.from(), range.to(), ranking);
     }
 
     public <P> Stats.Breakdown<P> breakdown(Game game, DateRange range, PlayerView<P> view) {

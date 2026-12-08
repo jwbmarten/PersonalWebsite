@@ -31,6 +31,8 @@ import com.jake.api.model.games.ResultMetric;
  *   <li><b>Competitive puzzle:</b> at least 2 participants and a rank-1 entry that succeeded.
  *       Every rank-1 entry of a competitive puzzle is a winner.</li>
  *   <li><b>Only submitted results exist:</b> a missing result is never a failure or a loss.</li>
+ *   <li><b>Leaderboards</b> rank eligible players by win rate or by average (D125, {@link Ranking}),
+ *       each with the other as the tiebreaker, on exact values; equal on both share a rank.</li>
  *   <li><b>Failure-adjusted values:</b> a failure counts as that result's {@code maxAttempts + 1}
  *       (7 for X/6), so any valid maximum (1–9) is handled.</li>
  * </ul>
@@ -112,6 +114,15 @@ public final class StatsCalculator<P> {
         int[] ranks = new int[sorted.size()];
         for (int i = 0; i < sorted.size(); i++) {
             ranks[i] = i > 0 && key.applyAsLong(sorted.get(i)) == key.applyAsLong(sorted.get(i - 1)) ? ranks[i - 1] : i + 1;
+        }
+        return ranks;
+    }
+
+    /** Standard competition ranks of an already sorted list: neighbours the order finds equal share a rank. */
+    static <T> int[] competitionRanks(List<T> sorted, Comparator<? super T> order) {
+        int[] ranks = new int[sorted.size()];
+        for (int i = 0; i < sorted.size(); i++) {
+            ranks[i] = i > 0 && order.compare(sorted.get(i), sorted.get(i - 1)) == 0 ? ranks[i - 1] : i + 1;
         }
         return ranks;
     }
@@ -215,13 +226,57 @@ public final class StatsCalculator<P> {
 
     // --- Leaderboards ------------------------------------------------------------------------
 
+    /** {@link #leaderboard(List, List, LocalDate, LocalDate, LocalDate, Ranking)} by {@link Ranking#API_DEFAULT}. */
+    public Stats.Leaderboard<P> leaderboard(List<StatsRow<P>> rangeRows, List<StatsRow<P>> allRows, LocalDate today,
+                                            LocalDate from, LocalDate to) {
+        return leaderboard(rangeRows, allRows, today, from, to, Ranking.API_DEFAULT);
+    }
+
+    /** A leaderboard entry and the exact values behind its rounded figures, for ranking (D125). */
+    private record Standing<P>(Stats.LeaderboardEntry<P> entry, long playerId, long sum) {
+    }
+
+    /**
+     * Best average first, compared exactly: {@code sum / played} as a cross-multiplication, never
+     * the rounded figure. Higher is better for scores, lower for Tradle's guesses.
+     */
+    private Comparator<Standing<P>> byAverage() {
+        Comparator<Standing<P>> lowerFirst = (a, b) ->
+                Long.compare(a.sum() * b.entry().played(), b.sum() * a.entry().played());
+        return game.higherIsBetter() ? lowerFirst.reversed() : lowerFirst;
+    }
+
+    /**
+     * Highest win percentage first, compared exactly ({@code wins / competitivePlayed}); a player
+     * without a competitive puzzle has no win percentage and comes after everyone with one.
+     */
+    private static <P> Comparator<Standing<P>> byWinRate() {
+        return (a, b) -> {
+            int aPlayed = a.entry().competitivePlayed();
+            int bPlayed = b.entry().competitivePlayed();
+            if (aPlayed == 0 || bPlayed == 0) {
+                return Boolean.compare(aPlayed == 0, bPlayed == 0);
+            }
+            return Long.compare((long) b.entry().wins() * aPlayed, (long) a.entry().wins() * bPlayed);
+        };
+    }
+
+    /** The official order of a ranking method: its metric, then the other as the tiebreaker. */
+    private Comparator<Standing<P>> official(Ranking ranking) {
+        return switch (ranking) {
+            case WIN_RATE -> StatsCalculator.<P>byWinRate().thenComparing(byAverage());
+            case AVERAGE -> byAverage().thenComparing(byWinRate());
+        };
+    }
+
     /**
      * @param rangeRows the population's results in the range
      * @param allRows   the population's results of all time, for current streaks
      * @param today     today in the reporting zone
+     * @param ranking   how eligible players are ranked (D125); eligibility is the same for both
      */
     public Stats.Leaderboard<P> leaderboard(List<StatsRow<P>> rangeRows, List<StatsRow<P>> allRows, LocalDate today,
-                                            LocalDate from, LocalDate to) {
+                                            LocalDate from, LocalDate to, Ranking ranking) {
         Map<Long, Integer> wins = new HashMap<>();
         Map<Long, Integer> competitivePlayed = new HashMap<>();
         List<List<StatsRow<P>>> puzzles = byPuzzle(rangeRows);
@@ -240,8 +295,8 @@ public final class StatsCalculator<P> {
         int minPlayed = minPlayed(available, eligibility);
         Map<Long, List<StatsRow<P>>> allByPlayer = byPlayer(allRows);
 
-        List<Stats.LeaderboardEntry<P>> eligible = new ArrayList<>();
-        List<Stats.LeaderboardEntry<P>> ineligible = new ArrayList<>();
+        List<Standing<P>> eligible = new ArrayList<>();
+        List<Standing<P>> ineligible = new ArrayList<>();
         for (Map.Entry<Long, List<StatsRow<P>>> player : byPlayer(rangeRows).entrySet()) {
             List<StatsRow<P>> rows = player.getValue();
             long playerId = player.getKey();
@@ -259,30 +314,28 @@ public final class StatsCalculator<P> {
                     competitive == 0 ? null : percent(won, competitive),
                     new Stats.Form(recent.size(), mean(sum(recent), recent.size()), mean(sum(rows), played)),
                     streak, attempts);
-            (entry.eligible() ? eligible : ineligible).add(entry);
+            (entry.eligible() ? eligible : ineligible).add(new Standing<>(entry, playerId, sum(rows)));
         }
 
-        Comparator<Stats.LeaderboardEntry<P>> byAverage = Comparator.comparing(Stats.LeaderboardEntry::average);
-        if (game.higherIsBetter()) {
-            byAverage = byAverage.reversed();
-        }
-        Comparator<Stats.LeaderboardEntry<P>> byPlayer = Comparator.comparing(Stats.LeaderboardEntry::player, playerOrder);
-        // Best average first. Averages always have one decimal place, so the unscaled value is an
-        // exact rank key: players with the same displayed average share a rank.
-        eligible.sort(byAverage.thenComparing(byPlayer));
-        int[] ranks = competitionRanks(eligible, e -> e.average().unscaledValue().longValueExact()
-                * (game.higherIsBetter() ? -1 : 1));
-        ineligible.sort(Comparator.<Stats.LeaderboardEntry<P>>comparingInt(Stats.LeaderboardEntry::played).reversed()
-                .thenComparing(byAverage).thenComparing(byPlayer));
+        // The ranking method's order on exact values (D125): players equal on both metrics share a
+        // rank (1, 1, 3) and are listed in player order, then by internal ID.
+        Comparator<Standing<P>> official = official(ranking);
+        Comparator<Standing<P>> byPlayer = Comparator.<Standing<P>, P>comparing(s -> s.entry().player(), playerOrder)
+                .thenComparingLong(Standing::playerId);
+        eligible.sort(official.thenComparing(byPlayer));
+        int[] ranks = competitionRanks(eligible, official);
+        // The unranked: most played first, then in the same method's order.
+        ineligible.sort(Comparator.<Standing<P>>comparingInt(s -> s.entry().played()).reversed()
+                .thenComparing(official).thenComparing(byPlayer));
 
         List<Stats.LeaderboardEntry<P>> players = new ArrayList<>(eligible.size() + ineligible.size());
         for (int i = 0; i < eligible.size(); i++) {
-            Stats.LeaderboardEntry<P> e = eligible.get(i);
+            Stats.LeaderboardEntry<P> e = eligible.get(i).entry();
             players.add(new Stats.LeaderboardEntry<>(ranks[i], e.player(), true, e.played(), e.average(), e.best(),
                     e.wins(), e.competitivePlayed(), e.winPercent(), e.form(), e.streak(), e.attempts()));
         }
-        players.addAll(ineligible);
-        return new Stats.Leaderboard<>(game.slug(), from, to, available, minPlayed, eligibility, players);
+        ineligible.forEach(s -> players.add(s.entry()));
+        return new Stats.Leaderboard<>(game.slug(), from, to, available, minPlayed, eligibility, ranking, players);
     }
 
     /** {@code ceil(fraction × available)} (D10, D84); never more than {@code available}, since the fraction is at most 1. */

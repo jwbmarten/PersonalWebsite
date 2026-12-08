@@ -381,10 +381,15 @@ class StatsCalculatorTest {
                 rows.add(score("Bo", D1.plusDays(day), 800));
                 rows.add(score("Cy", D1.plusDays(day), 700));
             }
-            Stats.Leaderboard<String> board = calculator(MAPTAP).leaderboard(rows, rows, D1, null, null);
-            assertThat(board.players()).extracting(Stats.LeaderboardEntry::player, Stats.LeaderboardEntry::rank)
-                    .containsExactly(tuple("Al", 1), tuple("Bo", 1), tuple("Cy", 3));
-            assertThat(entry(board, "Al").winPercent()).isEqualByComparingTo("100.0");
+            // Equal on both metrics (the same average, and both win every puzzle, tied): a shared
+            // rank under either method (D125).
+            for (Ranking ranking : Ranking.values()) {
+                Stats.Leaderboard<String> board = calculator(MAPTAP).leaderboard(rows, rows, D1, null, null, ranking);
+                assertThat(board.players()).as(ranking.code())
+                        .extracting(Stats.LeaderboardEntry::player, Stats.LeaderboardEntry::rank)
+                        .containsExactly(tuple("Al", 1), tuple("Bo", 1), tuple("Cy", 3));
+                assertThat(entry(board, "Al").winPercent()).isEqualByComparingTo("100.0");
+            }
         }
 
         @Test
@@ -399,7 +404,10 @@ class StatsCalculatorTest {
             Stats.LeaderboardEntry<String> bo = entry(board, "Bo");
             assertThat(al.average()).isEqualByComparingTo("3.0");
             assertThat(bo.average()).isEqualByComparingTo("3.0"); // (7 + 2 × 4) / 5
-            assertThat(board.players()).extracting(Stats.LeaderboardEntry::rank).containsExactly(1, 1);
+            // Equal averages: the win percentage breaks the tie (D125; Bo 4 of 5, Al 1 of 5).
+            assertThat(board.ranking()).isEqualTo(Ranking.AVERAGE);
+            assertThat(board.players()).extracting(Stats.LeaderboardEntry::player, Stats.LeaderboardEntry::rank)
+                    .containsExactly(tuple("Bo", 1), tuple("Al", 2));
             assertThat(bo.best()).isEqualTo(new Stats.Best(2, 4));
             assertThat(bo.attempts().failed()).isEqualTo(1);
             assertThat(bo.attempts().solveRate()).isEqualByComparingTo("80.0");
@@ -435,6 +443,192 @@ class StatsCalculatorTest {
                     score("Al", D1.plusDays(2), 900));
             assertThat(entry(calculator(MAPTAP).leaderboard(rows, rows, D1, null, null), "Al").best())
                     .isEqualTo(new Stats.Best(950, 2));
+        }
+    }
+
+    // --- Ranking methods (D125) --------------------------------------------------------------
+
+    @Nested
+    class Rankings {
+
+        static Stats.Leaderboard<String> board(Game game, List<StatsRow<String>> rows, Ranking ranking) {
+            return calculator(game).leaderboard(rows, rows, D1, null, null, ranking);
+        }
+
+        static List<org.assertj.core.groups.Tuple> standings(Stats.Leaderboard<String> board) {
+            return board.players().stream().map(e -> tuple(e.player(), e.rank())).toList();
+        }
+
+        @Test
+        void winRateAndAverageCanDisagreeForScoredGames() {
+            for (Game game : List.of(MAPTAP, GEOHISTORY)) {
+                // Al wins two of three narrowly; Bo wins one by a lot. Cy played once: unranked.
+                List<StatsRow<String>> rows = List.of(
+                        score("Al", D1, 700), score("Bo", D1, 600), score("Cy", D1, 100),
+                        score("Al", D1.plusDays(1), 500), score("Bo", D1.plusDays(1), 490),
+                        score("Al", D1.plusDays(2), 100), score("Bo", D1.plusDays(2), 900));
+                Stats.Leaderboard<String> winRate = board(game, rows, Ranking.WIN_RATE);
+                Stats.Leaderboard<String> average = board(game, rows, Ranking.AVERAGE);
+                assertThat(entry(winRate, "Al").winPercent()).isEqualByComparingTo("66.7");
+                assertThat(entry(winRate, "Al").average()).isEqualByComparingTo("433.3");
+                assertThat(entry(winRate, "Bo").winPercent()).isEqualByComparingTo("33.3");
+                assertThat(entry(winRate, "Bo").average()).isEqualByComparingTo("663.3");
+
+                assertThat(winRate.ranking()).isEqualTo(Ranking.WIN_RATE);
+                assertThat(standings(winRate)).as(game.slug())
+                        .containsExactly(tuple("Al", 1), tuple("Bo", 2), tuple("Cy", null));
+                assertThat(average.ranking()).isEqualTo(Ranking.AVERAGE);
+                assertThat(standings(average)).as(game.slug())
+                        .containsExactly(tuple("Bo", 1), tuple("Al", 2), tuple("Cy", null));
+                // Eligibility is the same rule under both methods.
+                assertThat(winRate.minPlayed()).isEqualTo(average.minPlayed()).isEqualTo(2);
+                // Without a method, the API's default: average, as before D125.
+                assertThat(calculator(game).leaderboard(rows, rows, D1, null, null)).isEqualTo(average);
+            }
+        }
+
+        @Test
+        void winRateAndAverageCanDisagreeForTradleWhereFewerGuessesAreBetter() {
+            // Al always solves in 3; Bo wins three of four in 2 but fails one (counted as 7).
+            List<StatsRow<String>> rows = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                rows.add(tradle("Al", 1700 + i, 3, 6));
+                rows.add(tradle("Bo", 1700 + i, i == 1 ? null : 2, 6));
+            }
+            Stats.Leaderboard<String> winRate = board(TRADLE, rows, Ranking.WIN_RATE);
+            Stats.Leaderboard<String> average = board(TRADLE, rows, Ranking.AVERAGE);
+            assertThat(entry(average, "Al").average()).isEqualByComparingTo("3.0");
+            assertThat(entry(average, "Bo").average()).isEqualByComparingTo("3.3"); // 13 / 4 = 3.25
+            assertThat(entry(average, "Bo").winPercent()).isEqualByComparingTo("75.0");
+            assertThat(standings(winRate)).containsExactly(tuple("Bo", 1), tuple("Al", 2));
+            assertThat(standings(average)).containsExactly(tuple("Al", 1), tuple("Bo", 2));
+        }
+
+        @Test
+        void anEqualWinRateIsBrokenByTheBetterAverageInTheGamesDirection() {
+            // Scores: each wins one of two; Al's average is higher (750 against 725).
+            List<StatsRow<String>> scores = List.of(score("Al", D1, 900), score("Bo", D1, 800),
+                    score("Al", D1.plusDays(1), 600), score("Bo", D1.plusDays(1), 650));
+            assertThat(standings(board(MAPTAP, scores, Ranking.WIN_RATE)))
+                    .containsExactly(tuple("Al", 1), tuple("Bo", 2));
+            // Tradle: each wins one of two; Al averages fewer guesses (3.5 against 4.0).
+            List<StatsRow<String>> guesses = List.of(tradle("Bo", 1700, 4, 6), tradle("Al", 1700, 2, 6),
+                    tradle("Al", 1701, 5, 6), tradle("Bo", 1701, 4, 6));
+            Stats.Leaderboard<String> tradle = board(TRADLE, guesses, Ranking.WIN_RATE);
+            assertThat(entry(tradle, "Al").winPercent()).isEqualByComparingTo(entry(tradle, "Bo").winPercent());
+            assertThat(standings(tradle)).containsExactly(tuple("Al", 1), tuple("Bo", 2));
+        }
+
+        @Test
+        void anEqualAverageIsBrokenByTheHigherWinRate() {
+            // Both average 700; Bo is listed first by name only if nothing else separates them.
+            List<StatsRow<String>> rows = List.of(score("Al", D1, 900), score("Bo", D1, 800),
+                    score("Al", D1.plusDays(1), 700), score("Bo", D1.plusDays(1), 600),
+                    score("Al", D1.plusDays(2), 500), score("Bo", D1.plusDays(2), 700));
+            Stats.Leaderboard<String> average = board(MAPTAP, rows, Ranking.AVERAGE);
+            assertThat(entry(average, "Al").average()).isEqualByComparingTo(entry(average, "Bo").average());
+            assertThat(standings(average)).containsExactly(tuple("Al", 1), tuple("Bo", 2));
+        }
+
+        @Test
+        void averagesAreComparedUnrounded() {
+            // Al 4,802 / 6 = 800.33; Bo 8,003 / 10 = 800.3: both read 800.3, but Al is ahead.
+            List<StatsRow<String>> rows = new ArrayList<>();
+            for (int day = 0; day < 10; day++) {
+                if (day < 6) {
+                    rows.add(score("Al", D1.plusDays(day), day < 4 ? 800 : 801));
+                }
+                rows.add(score("Bo", D1.plusDays(day), day < 7 ? 800 : 801));
+            }
+            Stats.Leaderboard<String> average = board(MAPTAP, rows, Ranking.AVERAGE);
+            assertThat(entry(average, "Al").average()).isEqualByComparingTo("800.3");
+            assertThat(entry(average, "Bo").average()).isEqualByComparingTo("800.3");
+            assertThat(standings(average)).containsExactly(tuple("Al", 1), tuple("Bo", 2));
+        }
+
+        @Test
+        void winRatesAreComparedUnrounded() {
+            // 39 puzzles, all with Bo and Cy, the first 28 with Al. Al wins 5 of 28 (17.86%), Bo 7
+            // of 39 (17.95%): both read 17.9%, Bo is ahead although Al's average is far higher.
+            List<StatsRow<String>> rows = new ArrayList<>();
+            for (int day = 0; day < 39; day++) {
+                LocalDate date = D1.plusDays(day);
+                boolean alWins = day < 5;
+                boolean boWins = day >= 5 && day < 12;
+                if (day < 28) {
+                    rows.add(score("Al", date, alWins ? 900 : boWins ? 500 : 800));
+                }
+                rows.add(score("Bo", date, boWins ? 900 : 500));
+                rows.add(score("Cy", date, alWins || boWins ? 600 : 900));
+            }
+            Stats.Leaderboard<String> winRate = board(MAPTAP, rows, Ranking.WIN_RATE);
+            assertThat(entry(winRate, "Al").winPercent()).isEqualByComparingTo("17.9");
+            assertThat(entry(winRate, "Bo").winPercent()).isEqualByComparingTo("17.9");
+            assertThat(standings(winRate)).containsExactly(tuple("Cy", 1), tuple("Bo", 2), tuple("Al", 3));
+            assertThat(standings(board(MAPTAP, rows, Ranking.AVERAGE)))
+                    .containsExactly(tuple("Cy", 1), tuple("Al", 2), tuple("Bo", 3));
+        }
+
+        @Test
+        void zeroWinsRankAboveNoContestedPuzzlesAndTheUnqualifiedAreNeverRanked() {
+            // Day 0: Di wins once, then never plays again (1 of 8: unqualified, whatever the rate).
+            // Days 1-3: Bo beats Al. Days 4-7: Cy plays alone (eligible, no win rate).
+            List<StatsRow<String>> rows = new ArrayList<>();
+            for (int day = 0; day < 4; day++) {
+                rows.add(score("Al", D1.plusDays(day), 500));
+                rows.add(score("Bo", D1.plusDays(day), 600));
+            }
+            rows.add(score("Di", D1, 1000));
+            for (int day = 4; day < 8; day++) {
+                rows.add(score("Cy", D1.plusDays(day), 999));
+            }
+            Stats.Leaderboard<String> winRate = board(MAPTAP, rows, Ranking.WIN_RATE);
+            assertThat(winRate.minPlayed()).isEqualTo(3);
+            assertThat(entry(winRate, "Al").winPercent()).isEqualByComparingTo("0.0");
+            assertThat(entry(winRate, "Cy").winPercent()).isNull();
+            assertThat(entry(winRate, "Di").winPercent()).isEqualByComparingTo("100.0");
+            assertThat(standings(winRate))
+                    .containsExactly(tuple("Bo", 1), tuple("Al", 2), tuple("Cy", 3), tuple("Di", null));
+            assertThat(standings(board(MAPTAP, rows, Ranking.AVERAGE)))
+                    .containsExactly(tuple("Cy", 1), tuple("Bo", 2), tuple("Al", 3), tuple("Di", null));
+        }
+
+        @Test
+        void winRateKeepsItsDefinitionForSoloUnsolvedAndTiedPuzzles() {
+            // 1700: Al and Bo tie in 2 (both win). 1701: both fail (not competitive). 1702: Al
+            // alone (not competitive). 1703: Bo beats Al.
+            List<StatsRow<String>> rows = List.of(tradle("Al", 1700, 2, 6), tradle("Bo", 1700, 2, 6),
+                    tradle("Al", 1701, null, 6), tradle("Bo", 1701, null, 6), tradle("Al", 1702, 1, 6),
+                    tradle("Al", 1703, 4, 6), tradle("Bo", 1703, 3, 6));
+            Stats.Leaderboard<String> winRate = board(TRADLE, rows, Ranking.WIN_RATE);
+            Stats.LeaderboardEntry<String> al = entry(winRate, "Al");
+            Stats.LeaderboardEntry<String> bo = entry(winRate, "Bo");
+            assertThat(al.wins()).isEqualTo(1);
+            assertThat(al.competitivePlayed()).isEqualTo(2);
+            assertThat(al.winPercent()).isEqualByComparingTo("50.0");
+            assertThat(bo.wins()).isEqualTo(2);
+            assertThat(bo.competitivePlayed()).isEqualTo(2);
+            assertThat(bo.winPercent()).isEqualByComparingTo("100.0");
+            assertThat(standings(winRate)).containsExactly(tuple("Bo", 1), tuple("Al", 2));
+            // Averages: Al (2 + 7 + 1 + 4) / 4 = 3.5, Bo (2 + 7 + 3) / 3 = 4.0.
+            assertThat(standings(board(TRADLE, rows, Ranking.AVERAGE))).containsExactly(tuple("Al", 1), tuple("Bo", 2));
+        }
+
+        @Test
+        void theRankingParameterIsParsedStrictly() {
+            assertThat(Ranking.parse(null)).isEqualTo(Ranking.AVERAGE);
+            assertThat(Ranking.parse("win-rate")).isEqualTo(Ranking.WIN_RATE);
+            assertThat(Ranking.parse("average")).isEqualTo(Ranking.AVERAGE);
+            for (String bad : List.of("", "WIN_RATE", "Win-Rate", "winrate", " average")) {
+                org.assertj.core.api.Assertions.assertThatThrownBy(() -> Ranking.parse(bad))
+                        .isInstanceOf(StatsException.class).hasMessage("The request is not valid.");
+            }
+        }
+
+        @Test
+        void theRankingIsWrittenAsItsCode() throws Exception {
+            assertThat(JSON.writeValueAsString(Ranking.WIN_RATE)).isEqualTo("\"win-rate\"");
+            assertThat(JSON.writeValueAsString(Ranking.AVERAGE)).isEqualTo("\"average\"");
         }
     }
 

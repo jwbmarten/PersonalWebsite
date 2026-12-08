@@ -62,12 +62,17 @@ public class PublicGamesController {
         return ok(stats.board(stats.game(game), key, PlayerView.PUBLIC));
     }
 
+    /**
+     * {@code ranking}: {@code win-rate} or {@code average} (D125); without it, {@link Ranking#API_DEFAULT}
+     * (average), as before D125. The response names the ranking it applied.
+     */
     @GetMapping("/{game}/leaderboard")
     public ResponseEntity<Stats.Leaderboard<PlayerView.PublicPlayer>> leaderboard(
             @PathVariable String game, @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to) {
-        return ok(stats.leaderboard(stats.game(game), DateRange.parse(from, to),
-                GamesTime.reportingDate(clock.instant()), PlayerView.PUBLIC));
+            @RequestParam(required = false) String to, @RequestParam(required = false) String ranking) {
+        Game known = stats.game(game);
+        return ok(stats.leaderboard(known, DateRange.parse(from, to), GamesTime.reportingDate(clock.instant()),
+                PlayerView.PUBLIC, Ranking.parse(ranking)));
     }
 
     @GetMapping("/{game}/players/{player}/history")
