@@ -2,7 +2,7 @@
 
 The procedure for the first production release of the Memorycard work and for later releases like it. It is public: it contains no hostnames beyond the site's own, no Discord IDs, no player names and no secrets. Memorycard's private repository holds the bot's own production runbook (`docs/discord-operations.md` §9) and the owner keeps the consent register outside both repositories.
 
-Status (2026-12-06): Checkpoints A (local release candidate), B (real-data dress rehearsal, D97), C (production-host rehearsal on the Pi, D99) D (the website and API release, D101) and E (the Memorycard launch and frontend release, D102) are complete. Memorycard is live: the bot runs on the Pi, `/memorycard` is public, reactions apply to new posts and the silent daily recap is scheduled for 08:00 New York. Every production step needs the owner's explicit approval at the time.
+Status (2026-12-06): Checkpoints A (local release candidate), B (real-data dress rehearsal, D97), C (production-host rehearsal on the Pi, D99) D (the website and API release, D101) and E (the Memorycard launch and frontend release, D102) are complete. Memorycard is live: the bot runs on the Pi, `/memorycard` is public, reactions apply to new posts and the silent daily recap is scheduled for 08:00 New York. The Memorycard visual refinement (D109–D119) was released on 2026-12-08 as a frontend-only release (below) at `f742f7d`: verified `dist` backup, `--apply`, production smoke test, and every built asset compared byte for byte through Cloudflare; no container restarted. Every production step needs the owner's explicit approval at the time.
 
 Conventions used below, on the Pi in the website checkout (`/home/<user>/app`, Compose project `app`):
 
