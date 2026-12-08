@@ -4,8 +4,8 @@
 // with a compact winners strip first where the cards aren't side by side; then Historical stats
 // (recent performance, leaderboard, streaks). The GeoHistory round heatmap comes from the same
 // daily boards; the Tradle breakdown is a single-day range of the /rounds endpoint the Analysis
-// view uses for its periods. Each panel states its period in its footer (the date, the 10 or 30
-// days ending on it, the snapshot's preset ending today, or "as of today"), so daily, period and
+// view uses for its periods. Daily panels state their date in the footer; the Historical stats
+// panels say their window in their own selectors (10D/30D, 7D/30D/All; D115), so daily, period and
 // all-time figures are never confused.
 //
 // Without ?date= the page follows today (New York): it shows today even before anyone has played,
@@ -14,7 +14,7 @@
 // page refetches about once a minute in the background while its tab is visible.
 import { useState, type JSX, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { formatDecimal, formatLongDate, formatPercent, formatRange, formatShortDate, plural } from "../../../lib/memorycard/format";
+import { formatDecimal, formatLongDate, formatPercent, formatShortDate, plural } from "../../../lib/memorycard/format";
 import { GAME_SLUGS, GAMES, GEO_TIERS } from "../../../lib/memorycard/games";
 import { paths } from "../../../lib/memorycard/paths";
 import {
@@ -88,7 +88,6 @@ export function OverviewView(): JSX.Element {
   const windowDays: PerformanceWindow = chosenWindow ?? (wide ? 30 : 10);
   const span = windowEnding(date, windowDays);
   // "Past N days" only when the window really ends today; otherwise it names its last day.
-  const windowPeriod = `${date === today ? `Past ${windowDays} days` : `${windowDays} days to ${formatShortDate(date)}`} · ${formatRange(span.from, span.to)}`;
   const dayPeriod = formatLongDate(date);
 
   const [snapshotGame, setSnapshotGame] = useState<GameSlug>("maptap");
@@ -234,7 +233,7 @@ export function OverviewView(): JSX.Element {
             and focus order follow what is shown. */}
         <div className="mc-hstats">
           {!wide && side}
-          <Panel key="performance" title="Recent performance" icon={<ChartIcon />} period={windowPeriod} headingLevel={3}
+          <Panel key="performance" title="Recent performance" icon={<ChartIcon />} headingLevel={3}
             className="mc-panel--history mc-hstats__performance"
             actions={
               <>

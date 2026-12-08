@@ -2763,8 +2763,15 @@
     background: var(--mc-tradle);
     color: var(--mc-tradle-ink);
   }
+  /* "All games" chosen (D115): a neutral raised segment with gold text and a gold underline, not
+     the first game's fill. */
+  .mc-seg--board button[data-value="all"][aria-pressed="true"] {
+    background: color-mix(in srgb, var(--ink-on-panel) 10%, var(--mc-board-seg-bg));
+    color: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
   /* Recent performance's selector (D111): the same segments at their own widths, four in a row
-     (All games and the three games); "All games" chosen is gold on a gold-tinted segment. */
+     (All games and the three games). */
   .mc-seg--board.mc-seg--inline {
     display: inline-flex;
     flex-wrap: wrap;
