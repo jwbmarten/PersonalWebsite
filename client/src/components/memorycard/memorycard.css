@@ -5100,10 +5100,9 @@
     .mc-tagline {
       color: var(--ink);
     }
-    /* Daily winners (D134): stacked, the heading shows centred at the top of the shared panel,
-       under the date controls, in the section headings' type (a copy, .mc-winners__title), the
-       real heading in the heading row being for assistive technology only; compact, the real
-       heading is centred in the heading row, the status still at its right. */
+    /* Daily winners (D134, D139): the heading shows centred under the date controls (a copy,
+       .mc-winners__title): at the top of the shared panel when stacked, above the cards when
+       compact; the real heading in the heading row is for assistive technology only. */
     .mc-winners .mc-section__title {
       position: absolute;
       width: 1px;
@@ -5269,37 +5268,6 @@
     .mc-winners[data-layout="stacked"] .mc-winners__title {
       margin: 0.2rem 0 0;
       line-height: 1.1;
-    }
-    /* Compact: the real heading centred in the heading row between equal side columns, the
-       status in the right one (a wider status, such as Back to today on the narrowest phones,
-       pushes the heading left rather than over it), the date bar on the row under them. */
-    .mc-winners[data-layout="compact"] .mc-section__head {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
-      align-items: center;
-    }
-    .mc-winners[data-layout="compact"] .mc-section__title {
-      color: var(--accent);
-      position: static;
-      grid-column: 2;
-      grid-row: 1;
-      width: auto;
-      height: auto;
-      margin: 0;
-      overflow: visible;
-      clip-path: none;
-    }
-    .mc-winners[data-layout="compact"] .mc-section__controls > :not(.mc-stepper) {
-      grid-column: 3;
-      grid-row: 1;
-      justify-self: end;
-    }
-    .mc-winners[data-layout="compact"] .mc-section__controls > .mc-stepper {
-      grid-column: 1 / -1;
-      grid-row: 2;
-    }
-    .mc-winners[data-layout="compact"] .mc-winners__title {
-      display: none;
     }
     .mc-winners[data-layout="stacked"] .mc-feat {
       display: flex;
