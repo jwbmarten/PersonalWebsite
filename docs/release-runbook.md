@@ -229,3 +229,16 @@ Memorycard as a standalone app with its own sticky navigation (D127), the quiete
 - **Rollback (frontend only; no database, API or bot step):** `tar -xzf ~/website-backups/dist-20261209T053523Z.tgz -C ~/app/client dist/index.html`. The previous hashed assets are still on disk because the deploy never deletes. For an exact tree, extract the archive into a scratch directory and `rsync -a --delete` its `dist/` over `~/app/client/dist/`.
 - **Retention:** remove this release's `dist-*` copy by hand with sections 13 and 14's copies once the release is accepted, no later than 2026-12-23 (section 11).
 - **Remaining maintenance (no feature work):** as in section 14, plus optionally deleting the merged remote branch `memorycard-standalone-nav`.
+
+## 16. Release record: D142 (2026-12-09)
+
+The phones' Overview refinements from the owner's production review on a Pixel 8 (D142): the stacked winner screens shrink moderately before falling back to the compact layout, the compact rows no longer spread apart, and the Back to today / Follow today status is a small text button closer under the masthead. Approved by the owner and released as a frontend-only release (§4). The API, Memorycard's bot, PostgreSQL, Caddy, the Compose files, the tunnel and `.env` were not changed, rebuilt or restarted.
+
+- **Before (desktop):** `npm ci`, `tsc -b`, `npm run build`, lint (the 14 baseline problems), `npm test` (68 passed) and `check-memorycard-build.mjs` (OK). The local stack was already shut down, so the SPA routes were checked by the production smoke run below instead of `smoke-local.sh` locally. `memorycard-standalone-nav` pushed; `trunk` fast-forwarded from `413f74d` to `3eb664c` and pushed. The review screenshots (before and after at 412 × 807, 375 × 667 and 412 × 760) are kept in `.baseline/review/d142/` (gitignored).
+- **Backup (Pi, 12:43Z):** `client/dist` archived to `~/website-backups/dist-20261209T124358Z.tgz` (mode 600): 381 files, extracted and byte-identical to the live directory.
+- **Frontend:** `deploy-frontend.sh --dry-run`, then `--apply`, from `3eb664c` with a clean tree (nothing deleted). Checked:
+  - All 204 built files, `index.html` included, are byte-identical through Cloudflare, and the live Memorycard stylesheet has the D142 compact-panel rule.
+  - `SMOKE_BASE_URL=https://jakemarten.dev bash scripts/smoke-local.sh` passed (without `--track`).
+- **Not verified live:** the owner's browser visit on the Pixel 8: the stacked layout today and on a pinned date, the status button's touch target, and the layout unchanged as the toolbar collapses.
+- **Rollback (frontend only):** `tar -xzf ~/website-backups/dist-20261209T124358Z.tgz -C ~/app/client dist/index.html` returns to the D127–D141 release (`7ed51b2`); the previous hashed assets are still on disk. For an exact tree, extract the archive into a scratch directory and `rsync -a --delete` its `dist/` over `~/app/client/dist/`. Section 15's archive is the step before that.
+- **Retention:** remove this archive with sections 13–15's once the release is accepted, no later than 2026-12-23 (section 11).
