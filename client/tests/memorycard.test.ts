@@ -28,6 +28,8 @@ import {
   customRangeProblem,
   daysBetween,
   isCalendarDate,
+  gamesAheadOf,
+  latestListedDate,
   latestResultsDate,
   maxSelectableDate,
   overviewDate,
@@ -160,8 +162,20 @@ describe("Memorycard dates and ranges", () => {
     // The latest day with results (D143): today once any game has one, else the newest earlier day.
     assert.equal(latestResultsDate(catalog(["2026-12-03", "2026-12-01"]), today), today);
     assert.equal(latestResultsDate(catalog(["2026-12-01", "2026-12-02", null]), today), "2026-12-02");
-    // A puzzle already dated tomorrow means today's play is under way: today, never tomorrow.
-    assert.equal(latestResultsDate(catalog(["2026-12-04", "2026-12-01"]), today), today);
+    // A game already on tomorrow's puzzle (D144): its own latest result on or before today
+    // decides, read from its puzzle list; tomorrow's results never make today the default.
+    const tomorrow = catalog(["2026-12-04", "2026-12-01"]);
+    assert.deepEqual(gamesAheadOf(tomorrow, today), ["g0"]);
+    assert.equal(latestResultsDate(tomorrow, today, { g0: "2026-12-02" }), "2026-12-02");
+    assert.equal(latestResultsDate(tomorrow, today, { g0: null }), "2026-12-01");
+    assert.equal(latestResultsDate(tomorrow, today, { g0: today }), today);
+    assert.equal(latestResultsDate(catalog(["2026-12-04"]), today, { g0: null }), today); // nothing earlier: today's empty state
+    const list = (days: Array<[string, number]>): PuzzleList => ({
+      game: "g0", puzzles: days.map(([puzzleDate, participants]) => ({ puzzleKey: puzzleDate, puzzleDate, participants, competitive: participants > 1 })),
+      hardest: [], easiest: [],
+    });
+    assert.equal(latestListedDate(list([["2026-12-04", 3], ["2026-12-03", 0], ["2026-12-02", 2], ["2026-11-30", 1]]), today), "2026-12-02");
+    assert.equal(latestListedDate(list([["2026-12-04", 3]]), today), null);
     // No results at all: today and its empty state.
     assert.equal(latestResultsDate(catalog([null, null]), today), today);
 

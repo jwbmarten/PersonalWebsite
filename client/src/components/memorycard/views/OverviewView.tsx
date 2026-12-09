@@ -22,6 +22,8 @@ import { paths } from "../../../lib/memorycard/paths";
 import { RANKING_LABELS, RANKING_METHODS } from "../../../lib/memorycard/ranking";
 import {
   ALL_TIME,
+  gamesAheadOf,
+  latestListedDate,
   latestResultsDate,
   maxSelectableDate,
   overviewDate,
@@ -80,11 +82,45 @@ const PERIODS: Array<{ value: Exclude<RangeKind, "custom">; label: string }> = [
 // The Leaderboard's ranking methods (D126), in the timeframes' text style.
 const RANKINGS = RANKING_METHODS.map((value) => ({ value, label: RANKING_LABELS[value] }));
 
+/** How far back a game already on a later-dated puzzle is searched for its latest result on or
+ *  before today (D144); one request, and only in that case. */
+const AHEAD_LOOKBACK_DAYS = 90;
+
+/**
+ * The Overview's day: a chosen ?date=, or the latest results (latestResultsDate). That comes from
+ * the catalog, except for a game already on a later-dated puzzle, whose latest result on or before
+ * today is read from its puzzle list (D144); until that arrives the page shows its loading state,
+ * so it never opens on a day it then leaves. The lists refresh with the catalog's minute while
+ * the page is following, so a first result today from such a game is seen too.
+ */
 export function OverviewView(): JSX.Element {
   const { catalog, today } = useDashboard();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const max = maxSelectableDate(catalog, today);
-  const { date, following } = overviewDate(parseDate(params), latestResultsDate(catalog, today), max);
+  const requested = parseDate(params);
+  const auto = requested === undefined || requested > max;
+  const ahead = auto ? gamesAheadOf(catalog, today) : [];
+  const tick = useLiveRefresh(ahead.length > 0);
+  const lookback = windowEnding(today, AHEAD_LOOKBACK_DAYS);
+  const lists: Record<GameSlug, QueryState<PuzzleList>> = {
+    maptap: useGamesQuery<PuzzleList>(ahead.includes("maptap") ? paths.puzzles("maptap", lookback) : null, { refresh: tick }),
+    geohistory: useGamesQuery<PuzzleList>(ahead.includes("geohistory") ? paths.puzzles("geohistory", lookback) : null, { refresh: tick }),
+    tradle: useGamesQuery<PuzzleList>(ahead.includes("tradle") ? paths.puzzles("tradle", lookback) : null, { refresh: tick }),
+  };
+  const earlier: Record<string, string | null> = {};
+  for (const slug of ahead) {
+    const list = lists[slug as GameSlug];
+    if (list?.status === "loading" || list?.status === "idle") return <Loading rows={6} label="Loading the latest results" />;
+    // A failed list counts as no earlier result: the other games still decide the day.
+    earlier[slug] = list?.status === "success" ? latestListedDate(list.data, today) : null;
+  }
+  const { date, following } = overviewDate(requested, latestResultsDate(catalog, today, earlier), max);
+  return <OverviewDay date={date} following={following} max={max} />;
+}
+
+function OverviewDay({ date, following, max }: { date: string; following: boolean; max: string }): JSX.Element {
+  const { today } = useDashboard();
+  const [params, setParams] = useSearchParams();
   const isToday = date === today;
   // Today's results (and a later-dated puzzle day's) are still arriving: refresh them quietly.
   const refresh = useLiveRefresh(date >= today);

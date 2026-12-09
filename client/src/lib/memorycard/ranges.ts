@@ -7,7 +7,7 @@
 //
 // Erasable TypeScript only (Node runs the tests directly).
 
-import type { Catalog } from "./types.ts";
+import type { Catalog, PuzzleList } from "./types.ts";
 
 const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_MS = 86_400_000;
@@ -81,20 +81,36 @@ export function latestPuzzleDate(catalog: Catalog): string | null {
 }
 
 /**
- * The Overview's default day (D143): the latest reporting date (America/New_York) with at least
- * one public result, never later than today. Today once any game has a result dated today, or a
- * later-dated puzzle (a Berlin MapTap or Tradle's UTC day is posted only once that game's day has
- * already moved past New York's, by which time today's results are in); otherwise the newest
- * earlier date with one (each game's latest result is in the catalog, so their newest is the
- * latest day with any result); today when there are no results at all.
+ * The games whose latest result is dated after today (a Berlin MapTap or Tradle's UTC day, already
+ * on tomorrow's puzzle): the catalog can't say whether they have a result on or before today, so
+ * the Overview reads that from their puzzle lists (latestListedDate) for latestResultsDate (D144).
  */
-export function latestResultsDate(catalog: Catalog, today: string): string {
+export function gamesAheadOf(catalog: Catalog, today: string): string[] {
+  return catalog.games.filter((g) => (g.latestPuzzle?.puzzleDate ?? "") > today).map((g) => g.slug);
+}
+
+/** The latest puzzle date on or before `today` with at least one result in a puzzle list, or null. */
+export function latestListedDate(list: PuzzleList, today: string): string | null {
+  let latest: string | null = null;
+  for (const p of list.puzzles) {
+    if (p.puzzleDate && p.participants > 0 && p.puzzleDate <= today && (latest === null || p.puzzleDate > latest)) latest = p.puzzleDate;
+  }
+  return latest;
+}
+
+/**
+ * The Overview's default day (D143, D144): the latest reporting date (America/New_York) on or
+ * before today with at least one public result, or today, with its empty state, when there is
+ * none. Each game's latest result is in the catalog, so the newest of those no later than today is
+ * the answer, except for a game already on a later-dated puzzle (gamesAheadOf): for those,
+ * `earlier` gives their latest date on or before today (latestListedDate; null for none).
+ */
+export function latestResultsDate(catalog: Catalog, today: string, earlier: Record<string, string | null> = {}): string {
   let latest: string | null = null;
   for (const game of catalog.games) {
-    const date = game.latestPuzzle?.puzzleDate;
-    if (!date) continue;
-    if (date >= today) return today;
-    if (latest === null || date > latest) latest = date;
+    const last = game.latestPuzzle?.puzzleDate;
+    const date = last && last > today ? earlier[game.slug] : last;
+    if (date && date <= today && (latest === null || date > latest)) latest = date;
   }
   return latest ?? today;
 }
