@@ -5206,20 +5206,23 @@
     }
     /* Two layouts (D133), chosen by useWinnersLayout (useFirstScreen.ts) as data-layout: the
        stacked screens where the section fits the small viewport, otherwise the compact cards.
-       Compact (D117, D128): the three cards as they were, each its own card with the trophy, the
-       screen and the game's chip; the first screen's spare height is shared evenly around them. */
-    /* Compact (D140): the heading close under the date line and over the cards, and the
-       section's gaps tighter, so the pointer stays in view on 375 × 667. */
-    .mc-winners[data-layout="compact"] {
-      gap: 0.5rem;
-    }
-    .mc-winners[data-layout="compact"] .mc-winners__title {
-      margin: -0.3rem 0 -0.1rem;
-      line-height: 1.1;
-    }
+       Compact (D117, D128; D141): the three rows (the trophy, the screen and the game's chip) in
+       the same shared panel as the stacked screens, under its heading, without cards of their
+       own; the panel's spare height is shared evenly around them. */
     .mc-winners[data-layout="compact"] .mc-feats {
       flex: 1 0 auto;
       align-content: space-evenly;
+      gap: 0.25rem;
+    }
+    .mc-winners[data-layout="compact"] .mc-feat {
+      filter: none;
+    }
+    .mc-winners[data-layout="compact"] .mc-feat--crt .mc-feat__card {
+      padding-top: 0.25rem;
+      padding-bottom: 0.25rem;
+      clip-path: none;
+      background: none;
+      box-shadow: none;
     }
     /* Stacked (D131, D132, D133): one shared panel, the Medal Chest's (D121, D124): the soft lift,
        a one-pixel chamfered frame, and the slate ground with the gold tint rising from the bottom
@@ -5228,19 +5231,21 @@
        so most of the extra height goes into the screens rather than the gaps: each growing size
        below adds 0.214% of its base per px (about 70% of the extra height across the three
        screens, so a taller phone never needs more than it gains). */
-    .mc-winners[data-layout="stacked"] {
+    .mc-winners[data-layout] {
       gap: 0.5rem; /* the heading row, the panel and the pointer a little closer (D134) */
+    }
+    .mc-winners[data-layout="stacked"] {
       --mc-stack-x: clamp(0px, 100vh - 844px, 100px);
       --mc-stack-x: clamp(0px, 100svh - 844px, 100px);
     }
-    .mc-winners[data-layout="stacked"] .mc-winners__panel {
+    .mc-winners[data-layout] .mc-winners__panel {
       display: flex;
       flex-direction: column;
       flex: 1 0 auto;
       filter: var(--mc-elev);
     }
-    .mc-winners[data-layout="stacked"] .mc-winners__frame,
-    .mc-winners[data-layout="stacked"] .mc-winners__body {
+    .mc-winners[data-layout] .mc-winners__frame,
+    .mc-winners[data-layout] .mc-winners__body {
       display: flex;
       flex-direction: column;
       flex: 1 0 auto;
@@ -5253,12 +5258,12 @@
         0 var(--b)
       );
     }
-    .mc-winners[data-layout="stacked"] .mc-winners__frame {
+    .mc-winners[data-layout] .mc-winners__frame {
       --b: var(--mc-bevel);
       padding: 1px;
       background: var(--mc-frame);
     }
-    .mc-winners[data-layout="stacked"] .mc-winners__body {
+    .mc-winners[data-layout] .mc-winners__body {
       --b: calc(var(--mc-bevel) - 0.5px);
       padding: 0.5rem 0; /* 0.6rem until D134 put the heading in the panel */
       background:
@@ -5274,7 +5279,7 @@
       gap: 0.5rem; /* 0.6rem until D134 */
     }
     /* The heading at the panel's top; the screens' even spacing starts under it. */
-    .mc-winners[data-layout="stacked"] .mc-winners__title {
+    .mc-winners[data-layout] .mc-winners__title {
       margin: 0.2rem 0 0;
       line-height: 1.1;
     }
