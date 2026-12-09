@@ -3,7 +3,6 @@
 // links' target), Leaderboards, Players and Analysis.
 import { useEffect, useMemo, useState, type JSX } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
-import NavBar from "../layout/NavBar";
 import "../memorycard/memorycard.css";
 import { fetchGames, loadContext, previewMode, type DashboardContext } from "../../lib/memorycard/client";
 import { PREVIEW_DESCRIPTIONS, type PreviewMode } from "../../lib/memorycard/preview/mode";
@@ -102,33 +101,39 @@ export default function Memorycard(): JSX.Element {
     <div className="mc-root">
       {/* First, so it covers the page from the dashboard's first frame (D90). */}
       <BootSplash />
-      {/* The site navigation sticks to the top on a solid band of the page colour, so it never
-          floats over the dashboard's content. */}
-      <div className="mc-sitebar sticky top-0 z-50 flex justify-center px-3 py-2">
-        <NavBar />
+      {/* Memorycard is a standalone app within the site (D127): no site navigation, only a quiet
+          way back to the site, which scrolls away with the page. */}
+      <div className="mx-auto w-full max-w-[var(--mc-shell-max)] px-3 pt-2 sm:px-5 lg:px-8 2xl:px-12">
+        <a className="mc-backlink" href="/">
+          <span aria-hidden="true">←</span> jakemarten.dev
+        </a>
       </div>
-      <div className="mx-auto w-full max-w-[var(--mc-shell-max)] px-3 pt-5 pb-16 sm:px-5 lg:px-8 lg:pt-7 2xl:px-12">
+      {/* The view navigation sticks to the top on a solid band of the page colour, so it never
+          floats over the dashboard's content (D127; above the logo again, as in D91). */}
+      <div className="mc-sitebar sticky top-0 z-50 px-3 py-1.5 sm:px-5 md:py-2 lg:px-8 2xl:px-12">
+        <nav aria-label="Memorycard views" className="mc-nav mx-auto">
+          <div className="mc-nav__frame mc-bevel">
+            <ul className="mc-nav__list mc-bevel">
+              {TABS.map(({ to, label, end, Icon }) => (
+                <li key={to}>
+                  <NavLink to={to} end={end} className="mc-nav__link mc-slant mc-display">
+                    <Icon className="mc-nav__icon" />
+                    <span>{label}</span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </nav>
+      </div>
+      <div className="mx-auto w-full max-w-[var(--mc-shell-max)] px-3 pt-5 pb-8 sm:px-5 lg:px-8 lg:pt-7 2xl:px-12">
         {/* The synthetic league (?preview=1) shows the dashboard exactly as in production, so it has
             no banner (leave it with ?preview=0); the forced test states keep theirs. Either way the
             preview exists only on the development server. */}
         {import.meta.env.DEV && mode !== "off" && mode !== "on" && <PreviewBanner mode={mode} />}
-        {/* The logo, then the view navigation under its tagline (D117; D91 had the navigation first). */}
-        <header className="mb-[var(--mc-masthead-mb)] flex flex-col items-center gap-[var(--mc-masthead-gap)]">
+        {/* The masthead: the logo, its tagline and the games (the navigation is above it, D127). */}
+        <header className="mb-[var(--mc-masthead-mb)] flex flex-col items-center">
           <LogoBlock />
-          <nav aria-label="Memorycard views" className="mc-nav">
-            <div className="mc-nav__frame mc-bevel">
-              <ul className="mc-nav__list mc-bevel">
-                {TABS.map(({ to, label, end, Icon }) => (
-                  <li key={to}>
-                    <NavLink to={to} end={end} className="mc-nav__link mc-slant mc-display">
-                      <Icon className="mc-nav__icon" />
-                      <span>{label}</span>
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </nav>
         </header>
 
         {dashboard ? (
@@ -147,6 +152,11 @@ export default function Memorycard(): JSX.Element {
             {error ? <ErrorState error={error} onRetry={() => setAttempt((n) => n + 1)} /> : <Loading rows={6} />}
           </Panel>
         )}
+        <footer className="mc-footer">
+          <a className="mc-backlink" href="/">
+            <span aria-hidden="true">←</span> jakemarten.dev
+          </a>
+        </footer>
       </div>
     </div>
   );

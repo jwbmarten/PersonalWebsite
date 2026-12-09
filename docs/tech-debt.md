@@ -53,7 +53,7 @@ Items tied to the site redesign (Phase 5/6 below) are deferred with it (2026-12-
 | Touch devices get no chart tooltips | `MetricChart`/`SiteStats` set `pointerEvents: none` on coarse pointers (the scroll fix) | Keep the scroll fix. Consider tap-friendly alternatives during the redesign. |
 | Limited frontend tests | Pure helpers are tested with Node's built-in runner (`npm test`, no dependencies). There are no component or browser tests. | Vitest or Testing Library only if approved (decision 10). The screenshot and smoke scripts cover integration. |
 | Invisible Home nav still intercepts clicks | `Home.tsx`: the nav fades to opacity 0 but stays fixed at `z-50` | Fix in the shell redesign (Phase 6). |
-| Mobile nav focuses the hamburger on every page load | `NavBar.tsx` lines 59–66 (the close-focus effect runs on mount) | Phase 6. |
+| Mobile nav focuses the hamburger on every page load (not on Memorycard, which has no site navigation since D127) | `NavBar.tsx` lines 59–66 (the close-focus effect runs on mount) | Phase 6. |
 
 ## C. Later or opportunistic
 

@@ -41,6 +41,16 @@ html[data-mc] body,
 html[data-mc] #root {
   background-color: #10151f; /* Memorycard's --surface-page */
 }
+/* Memorycard's sticky navigation band (D127; about 85 px on phones, 67 px from 768 px): keyboard
+   focus and scrolled-to sections (a Leaderboards ?game=) stop a little below it, never under it. */
+html[data-mc] {
+  scroll-padding-top: 6rem;
+}
+@media (min-width: 768px) {
+  html[data-mc] {
+    scroll-padding-top: 5rem;
+  }
+}
 
 /* Memorycard's boot splash (D90): while it plays, the page behind is the dashboard's colour and
    doesn't scroll. index.html sets the attribute before the dashboard loads; the splash removes it

@@ -68,7 +68,6 @@
     --mc-shell-max: 1840px; /* the dashboard's content width */
     --mc-logo-max: 360px; /* the masthead logo from 640px (D93: larger) */
     --mc-masthead-mb: 2rem;
-    --mc-masthead-gap: 1.25rem; /* between the logo's tagline and the view navigation under it (D117) */
     /* Daily winners' space from the masthead above and the panels below (D91); the section's
        margins make up the difference from the masthead's margin and the page's gap. */
     --mc-winners-space: 2.25rem; /* phones: about as before */
@@ -282,7 +281,7 @@
   /* The logo intro over the whole viewport in the night page colour, the logo centred and as large
      as the smallest of a width cap, a share of the viewport's width and a share of its height (so
      it also fits a phone held sideways), keeping the logo frame's aspect ratio. Above the sticky
-     site navigation. The fade's length comes from SPLASH_TIMING. */
+     view navigation. The fade's length comes from SPLASH_TIMING. */
   .mc-splash {
     --mc-splash-logo-max: 600px;
     --mc-splash-logo-vw: 82vw;
@@ -570,12 +569,41 @@
     cursor: pointer;
   }
 
-  /* The sticky site band: a faint edge and a soft shadow, so it reads as raised above the page
-     scrolling under it. */
+  /* The sticky band holding the view navigation (D127): opaque in the page colour, with a faint
+     edge and a soft shadow, so it reads as raised above the page scrolling under it. Its height
+     sets the page's scroll padding (index.css). */
   .mc-sitebar {
     background: var(--surface-page);
     border-bottom: 1px solid var(--mc-sitebar-edge);
     box-shadow: 0 8px 18px -12px var(--mc-sitebar-shadow);
+  }
+
+  /* The way back to the site (D127): small muted text above the navigation and in the footer, no
+     button or panel; hover brightens and underlines it, keyboard focus has the global gold ring.
+     At least 24 px tall, as a tap target. */
+  .mc-backlink {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    min-height: 1.5rem;
+    color: var(--ink-muted);
+    font-family: var(--mc-font-data);
+    font-size: 0.8rem;
+    line-height: 1.2;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: transparent;
+    text-underline-offset: 3px;
+    transition: color 120ms ease-out, text-decoration-color 120ms ease-out;
+  }
+  .mc-backlink:is(:hover, :focus-visible) {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+  .mc-footer {
+    display: flex;
+    justify-content: center;
+    margin-top: 3rem;
   }
 
   /* --- Overview sections (D92) ---------------------------------------------------------------
@@ -3320,10 +3348,6 @@
       gap: 0;
     }
   }
-  /* Room under the sticky site band when a table is scrolled to. */
-  .mc-lb-section {
-    scroll-margin-top: 6rem;
-  }
   @media (max-width: 639px) {
     .mc-table.mc-lb {
       --mc-lb-rank-w: 2.6rem;
@@ -4920,7 +4944,6 @@
       --mc-shell-max: 1520px;
       --mc-logo-max: 330px;
       --mc-masthead-mb: 1.35rem;
-      --mc-masthead-gap: 1.25rem;
       --mc-winners-space: 2.75rem; /* 44px */
       --mc-winners-after: 3.5rem; /* 56px */
       --mc-section-gap: 3rem;
