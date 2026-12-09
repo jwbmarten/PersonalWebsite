@@ -247,7 +247,7 @@ The phones' Overview refinements from the owner's production review on a Pixel 8
 
 The Overview's default date follows the latest results (D143): without `?date=`, it shows the latest New York date on or before today with a public result. A game already on a later-dated puzzle is resolved from its puzzle list (D144, a 90-day lookback). Approved by the owner and released as a frontend-only release (§4). The API, Memorycard's bot, PostgreSQL, Caddy, the Compose files, the tunnel and `.env` were not changed, rebuilt or restarted; no API change was needed.
 
-- **Before (desktop):** `npm ci`, `tsc -b`, `npm run build`, lint (the 14 baseline problems), `npm test` (68 passed) and `check-memorycard-build.mjs` (OK). `memorycard-standalone-nav` pushed; `trunk` fast-forwarded from `6cfcb55` to `fe42b23` and pushed. The D143 review screenshots are kept in the local scratch area only (no new baseline).
+- **Before (desktop):** `npm ci`, `tsc -b`, `npm run build`, lint (the 14 baseline problems), `npm test` (68 passed) and `check-memorycard-build.mjs` (OK). `memorycard-standalone-nav` pushed; `trunk` fast-forwarded from `6cfcb55` to `fe42b23` and pushed. The D143 review screenshots (the latest-results default and the stepped-to empty today) are kept in `.baseline/review/d143/` (gitignored).
 - **Backup (Pi, 12:58Z):** `client/dist` archived to `~/website-backups/dist-20261209T125842Z.tgz` (mode 600): 384 files, extracted and byte-identical to the live directory.
 - **Frontend:** `deploy-frontend.sh --dry-run`, then `--apply`, from `fe42b23` with a clean tree (nothing deleted). Checked:
   - All 204 built files, `index.html` included, are byte-identical through Cloudflare, and the live Memorycard chunk has D144's loading state.
