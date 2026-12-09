@@ -5208,6 +5208,15 @@
        stacked screens where the section fits the small viewport, otherwise the compact cards.
        Compact (D117, D128): the three cards as they were, each its own card with the trophy, the
        screen and the game's chip; the first screen's spare height is shared evenly around them. */
+    /* Compact (D140): the heading close under the date line and over the cards, and the
+       section's gaps tighter, so the pointer stays in view on 375 × 667. */
+    .mc-winners[data-layout="compact"] {
+      gap: 0.5rem;
+    }
+    .mc-winners[data-layout="compact"] .mc-winners__title {
+      margin: -0.3rem 0 -0.1rem;
+      line-height: 1.1;
+    }
     .mc-winners[data-layout="compact"] .mc-feats {
       flex: 1 0 auto;
       align-content: space-evenly;
