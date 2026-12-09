@@ -5066,7 +5066,30 @@
        panel on phones, where the "Daily results" pointer (about 3 rem) and its gap sit in
        between (D137). */
     .mc-section + .mc-section--history {
-      margin-top: calc(var(--mc-winners-after) + 3.45rem);
+      margin-top: calc(var(--mc-winners-after) + 3.45rem - 1rem);
+    }
+    /* Daily results and Historical stats (D138): larger, a little higher in the gap above (1rem
+       moved from above the heading to below it), between thin rules as section breaks. */
+    .mc-winners + .mc-section--daily {
+      margin-top: calc(var(--mc-winners-after) - 1rem);
+    }
+    .mc-section--daily .mc-section__head,
+    .mc-section--history .mc-section__head {
+      flex-wrap: nowrap;
+      padding-bottom: 1rem;
+    }
+    .mc-section--daily .mc-section__head::before,
+    .mc-section--daily .mc-section__head::after,
+    .mc-section--history .mc-section__head::before,
+    .mc-section--history .mc-section__head::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: rgb(245 236 216 / 0.22);
+    }
+    .mc-section--daily .mc-section__title,
+    .mc-section--history .mc-section__title {
+      font-size: 1.45rem;
     }
     /* The section headings centred (D134). */
     .mc-section--daily .mc-section__head,
@@ -5101,7 +5124,7 @@
       letter-spacing: 0.01em;
       line-height: 1.2;
       text-align: center;
-      color: var(--ink);
+      color: var(--accent); /* gold since D138 */
     }
 
     /* Daily winners: the status ("Today", or Back to today / Follow today) at the right of the
@@ -5256,6 +5279,7 @@
       align-items: center;
     }
     .mc-winners[data-layout="compact"] .mc-section__title {
+      color: var(--accent);
       position: static;
       grid-column: 2;
       grid-row: 1;
