@@ -5142,6 +5142,30 @@
       order: 1;
       margin-left: auto;
     }
+    /* Back to today / Follow today (D142): a small right-aligned text link in muted cream, no
+       fill or outline, no taller than the "Today" status; its padding, taken back by negative
+       margins, keeps a touch target of about 32 px without reserving the height. */
+    .mc-root .mc-winners .mc-section__controls > .mc-button--quiet {
+      margin: -0.5rem -0.35rem -0.35rem auto;
+      padding: 0.5rem 0.35rem 0.35rem;
+      background: none;
+      border: 0;
+      color: rgb(245 233 206 / 0.68);
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      line-height: 1.25;
+    }
+    .mc-root .mc-winners .mc-section__controls > .mc-button--quiet:hover {
+      background: none;
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+    /* The date and status controls closer under the masthead (D142): 13 px, was 20. */
+    .mc-section.mc-winners {
+      margin-top: -0.45rem;
+    }
     .mc-winners .mc-live {
       gap: 0.4rem;
       font-size: 0.85rem;
@@ -5208,11 +5232,13 @@
        stacked screens where the section fits the small viewport, otherwise the compact cards.
        Compact (D117, D128; D141): the three rows (the trophy, the screen and the game's chip) in
        the same shared panel as the stacked screens, under its heading, without cards of their
-       own; the panel's spare height is shared evenly around them. */
+       own. Since D142 the panel keeps its natural height and the rows a fixed 0.5 rem apart; any
+       spare height of the first screen goes under the pointer, never between the rows. */
+    .mc-section.mc-winners[data-layout="compact"] :is(.mc-winners__panel, .mc-winners__frame, .mc-winners__body) {
+      flex-grow: 0;
+    }
     .mc-winners[data-layout="compact"] .mc-feats {
-      flex: 1 0 auto;
-      align-content: space-evenly;
-      gap: 0.25rem;
+      gap: 0.5rem;
     }
     .mc-winners[data-layout="compact"] .mc-feat {
       filter: none;
@@ -5230,7 +5256,9 @@
        viewport's height past 844 px (to 100 px), enlarges the screens' content on taller phones,
        so most of the extra height goes into the screens rather than the gaps: each growing size
        below adds 0.214% of its base per px (about 70% of the extra height across the three
-       screens, so a taller phone never needs more than it gains). */
+       screens, so a taller phone never needs more than it gains). On a phone slightly too short
+       for the base size, useWinnersLayout sets it inline below zero, to -80px at most (D142),
+       shrinking the same sizes moderately instead of falling back to the compact layout. */
     .mc-winners[data-layout] {
       gap: 0.5rem; /* the heading row, the panel and the pointer a little closer (D134) */
     }

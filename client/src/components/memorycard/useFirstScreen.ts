@@ -35,15 +35,24 @@ export function useFirstScreenTop(ref: RefObject<HTMLElement | null>): void {
 }
 
 const PHONE = "(max-width: 639px)";
+/** How far, in px of `--mc-stack-x`, the stacked screens may shrink below their base size before
+ *  the compact layout takes over (D142): every growing size at about 83% of its base, the game's
+ *  name still 0.75 rem. Tried in STACK_STEP steps, the largest that fits winning. */
+const STACK_MIN_X = -80;
+const STACK_STEP = 10;
 
 /**
- * The phones' Daily winners layout (D133): the stacked screens (D132) where the whole section,
- * from its top to the bottom of the "Daily results" pointer, fits the small viewport (browser
- * toolbars shown: `100svh`), otherwise the compact cards (D117, D128). Sets `data-layout`
+ * The phones' Daily winners layout (D133, D142): the stacked screens (D132) where the whole
+ * section, from its top to the bottom of the "Daily results" pointer, fits the small viewport
+ * (browser toolbars shown: `100svh`), at their base size or, on a slightly shorter phone, shrunk
+ * moderately (an inline `--mc-stack-x` down to STACK_MIN_X); otherwise the compact cards (D117,
+ * D128). Until D142 the base size was also the minimum, so a phone only 22 px shorter than the
+ * 390 × 844 the size was set on (a Pixel 8 in Chrome: 412 × 807) fell back to compact. Sets `data-layout`
  * ("stacked" or "compact") on the section; the stylesheet does the rest.
  *
  * The test lays the section out stacked at its natural height (no first-screen minimum, the
- * screens sized to their content), reads where the pointer ends, then settles on a layout, all
+ * screens sized to their content), reads where the pointer ends (at each size tried), then settles
+ * on a layout, all
  * synchronously, so nothing in between is painted; transitions are off meanwhile
  * (`data-measuring`), since the reduced-motion rule gives every property a tiny one and a
  * synchronous read would otherwise see the old values. Its inputs (the small viewport's height, the
@@ -72,13 +81,25 @@ export function useWinnersLayout(ref: RefObject<HTMLElement | null>, content: un
       const more = el.querySelector<HTMLElement>(".mc-winners__more");
       if (!more) return;
       const minHeight = el.style.minHeight;
+      const room = probe.getBoundingClientRect().height + 0.5;
       el.dataset.measuring = "";
       el.dataset.layout = "stacked";
       el.style.minHeight = "0px";
-      screens();
-      const needed = more.getBoundingClientRect().bottom + window.scrollY;
+      const fits = () => {
+        screens();
+        return more.getBoundingClientRect().bottom + window.scrollY <= room;
+      };
+      // The base size (or the taller phones' larger one, from the stylesheet) first; then smaller
+      // steps down to STACK_MIN_X before giving up on the stacked layout (D142).
+      el.style.removeProperty("--mc-stack-x");
+      let layout = fits() ? "stacked" : "compact";
+      for (let x = -STACK_STEP; layout === "compact" && x >= STACK_MIN_X; x -= STACK_STEP) {
+        el.style.setProperty("--mc-stack-x", `${x}px`);
+        if (fits()) layout = "stacked";
+      }
+      if (layout === "compact") el.style.removeProperty("--mc-stack-x");
       el.style.minHeight = minHeight;
-      el.dataset.layout = needed <= probe.getBoundingClientRect().height + 0.5 ? "stacked" : "compact";
+      el.dataset.layout = layout;
       screens();
       delete el.dataset.measuring;
     };
