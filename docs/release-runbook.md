@@ -242,3 +242,17 @@ The phones' Overview refinements from the owner's production review on a Pixel 8
 - **Not verified live:** the owner's browser visit on the Pixel 8: the stacked layout today and on a pinned date, the status button's touch target, and the layout unchanged as the toolbar collapses.
 - **Rollback (frontend only):** `tar -xzf ~/website-backups/dist-20261209T124358Z.tgz -C ~/app/client dist/index.html` returns to the D127–D141 release (`7ed51b2`); the previous hashed assets are still on disk. For an exact tree, extract the archive into a scratch directory and `rsync -a --delete` its `dist/` over `~/app/client/dist/`. Section 15's archive is the step before that.
 - **Retention:** remove this archive with sections 13–15's once the release is accepted, no later than 2026-12-23 (section 11).
+
+## 17. Release record: D143–D144 (2026-12-09)
+
+The Overview's default date follows the latest results (D143): without `?date=`, it shows the latest New York date on or before today with a public result. A game already on a later-dated puzzle is resolved from its puzzle list (D144, a 90-day lookback). Approved by the owner and released as a frontend-only release (§4). The API, Memorycard's bot, PostgreSQL, Caddy, the Compose files, the tunnel and `.env` were not changed, rebuilt or restarted; no API change was needed.
+
+- **Before (desktop):** `npm ci`, `tsc -b`, `npm run build`, lint (the 14 baseline problems), `npm test` (68 passed) and `check-memorycard-build.mjs` (OK). `memorycard-standalone-nav` pushed; `trunk` fast-forwarded from `6cfcb55` to `fe42b23` and pushed. The D143 review screenshots are kept in the local scratch area only (no new baseline).
+- **Backup (Pi, 12:58Z):** `client/dist` archived to `~/website-backups/dist-20261209T125842Z.tgz` (mode 600): 384 files, extracted and byte-identical to the live directory.
+- **Frontend:** `deploy-frontend.sh --dry-run`, then `--apply`, from `fe42b23` with a clean tree (nothing deleted). Checked:
+  - All 204 built files, `index.html` included, are byte-identical through Cloudflare, and the live Memorycard chunk has D144's loading state.
+  - `SMOKE_BASE_URL=https://jakemarten.dev bash scripts/smoke-local.sh` passed (without `--track`).
+  - **Default date, from the public API:** at release, New York today was 2026-12-09 with no results (`/api/games/daily?date=2026-12-09`: 0 boards), and every game's latest result was 2026-12-08 (3 boards), none later-dated, so `/memorycard` opens on 2026-12-08 with "Latest results".
+- **Not verified live:** the owner's browser visit (no automated browser runs against production): the 2026-12-08 default and its "Latest results" label, stepping to today's empty state, and the move to today, with "Live · Today", within about a minute of today's first result.
+- **Rollback (frontend only):** `tar -xzf ~/website-backups/dist-20261209T125842Z.tgz -C ~/app/client dist/index.html` returns to the D142 release (`3eb664c`); the previous hashed assets are still on disk. For an exact tree, extract the archive into a scratch directory and `rsync -a --delete` its `dist/` over `~/app/client/dist/`.
+- **Retention:** remove this archive with sections 13–16's once the release is accepted, no later than 2026-12-23 (section 11).
