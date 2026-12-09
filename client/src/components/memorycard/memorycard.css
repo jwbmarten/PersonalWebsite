@@ -2437,11 +2437,22 @@
   }
   .mc-geo-symbol--disc {
     border-radius: 50%;
-    box-shadow: 0 0 0 1px rgb(245 236 216 / 0.55);
   }
+  /* The black disc keeps a faint rim, so it shows on the dark cells (D135). */
+  .mc-geo-symbol--dark {
+    box-shadow: 0 0 0 1px rgb(245 236 216 / 0.4);
+  }
+  /* GeoHistory round results (D135): the symbol alone on a neutral slate cell; the tier is in
+     the symbol (and the key), not the cell. */
   .mc-heat td.mc-heat__cell--symbol {
     padding-top: 0.35rem;
     padding-bottom: 0.35rem;
+    background: #1c2b35;
+  }
+  .mc-geo-key__swatch--plain {
+    min-width: 0;
+    padding: 0;
+    box-shadow: none;
   }
   /* The GeoHistory key: tier colour with the day's symbols for it, then the tier's band. */
   .mc-geo-key {

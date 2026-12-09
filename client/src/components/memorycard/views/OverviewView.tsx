@@ -313,7 +313,7 @@ function GeoSymbolKey({ rows }: { rows: HeatmapRow[] }): JSX.Element {
     <ul className="mc-geo-key" aria-label="Key">
       {tiers.map((t) => (
         <li key={t}>
-          <span className="mc-geo-key__swatch" style={{ background: `var(--mc-geo-cell-${t})` }} aria-hidden="true">
+          <span className="mc-geo-key__swatch mc-geo-key__swatch--plain" aria-hidden="true">
             {[...seen.get(t)!].map((symbol) => <GeoSymbol key={symbol} symbol={symbol} size="key" />)}
           </span>
           {TIER_SHORT[t]}

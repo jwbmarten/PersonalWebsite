@@ -69,7 +69,7 @@ export function Heatmap({ caption, columns, rows, totalLabel, decimals, playerLi
                 </span>
               </th>
               {row.symbols?.map((cell, i) => (
-                <td key={i} className="mc-heat__cell mc-heat__cell--symbol" style={{ background: `var(--mc-geo-cell-${cell.tier})` }}>
+                <td key={i} className="mc-heat__cell mc-heat__cell--symbol">
                   <GeoSymbol symbol={cell.symbol} />
                   <span className="mc-sr-only">{GEO_TIER_LABELS[cell.tier] ?? cell.tier}</span>
                 </td>
