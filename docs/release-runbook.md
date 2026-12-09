@@ -215,3 +215,17 @@ Selectable leaderboard ranking, Win Rate by default or Average (D125), and its f
   - Optionally deleting the merged remote branches `memorycard-frontend-refinement`, `memorycard-m4-release-prep` and `memorycard-ranking-methods` (all contained in `trunk`).
   - The planned, separately approved move to a supported Spring Boot line for the Spring Framework 6.2 advisories, and base-image refreshes for the BusyBox and OpenSSL highs ([`tech-debt.md`](tech-debt.md)).
   - Re-running the OSV query and `scan-images.sh` before any later release.
+
+## 15. Release record: D127–D141 (2026-12-09)
+
+Memorycard as a standalone app with its own sticky navigation (D127), the quieter phone layout and the first-screen winners panel (D128–D134), the muted MapTap and GeoHistory palettes and the small Overview refinements (D134–D141), all approved by the owner and released together as a frontend-only release (§4). This release closes the current development cycle. The API, Memorycard's bot, PostgreSQL, Caddy, the Compose files, the tunnel and `.env` were not changed, rebuilt or restarted.
+
+- **Before (desktop):** `npm ci`, `tsc -b`, `npm run build`, lint (the 14 baseline problems), `npm test` (68 passed), `check-memorycard-build.mjs` (OK) and `smoke-local.sh` (all passed). `memorycard-standalone-nav` pushed; `trunk` fast-forwarded from `798fd7c` to `7ed51b2` and pushed. The review screenshots are kept in `.baseline/review/` (gitignored). Memorycard's `main` is unchanged and in sync with GitHub.
+- **Backup (Pi, 05:35Z):** `client/dist` archived to `~/website-backups/dist-20261209T053523Z.tgz` (mode 600): 377 files, extracted and byte-identical to the live directory.
+- **Frontend:** `deploy-frontend.sh --dry-run`, then `--apply`, from `7ed51b2` with a clean tree (assets first, then `index.html`; nothing deleted). Checked:
+  - All 204 built files, `index.html` included, are byte-identical through Cloudflare (`https://jakemarten.dev`).
+  - `SMOKE_BASE_URL=https://jakemarten.dev bash scripts/smoke-local.sh` passed (without `--track`).
+- **Not verified live:** the owner's browser visit (no automated browser runs against production, so analytics stay clean). It should cover the Memorycard navigation and footer links, the phone winners panel in both layouts, and the MapTap and GeoHistory colours.
+- **Rollback (frontend only; no database, API or bot step):** `tar -xzf ~/website-backups/dist-20261209T053523Z.tgz -C ~/app/client dist/index.html`. The previous hashed assets are still on disk because the deploy never deletes. For an exact tree, extract the archive into a scratch directory and `rsync -a --delete` its `dist/` over `~/app/client/dist/`.
+- **Retention:** remove this release's `dist-*` copy by hand with sections 13 and 14's copies once the release is accepted, no later than 2026-12-23 (section 11).
+- **Remaining maintenance (no feature work):** as in section 14, plus optionally deleting the merged remote branch `memorycard-standalone-nav`.
