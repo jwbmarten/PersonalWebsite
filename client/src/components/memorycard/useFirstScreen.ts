@@ -32,3 +32,43 @@ export function useFirstScreenTop(ref: RefObject<HTMLElement | null>): void {
     };
   }, [ref]);
 }
+
+/** Scroll, in px, over which the phones' "Daily results" pointer fades out (D130). */
+const FADE_DISTANCE = 96;
+/** With reduced motion it simply hides once the page has scrolled this far. */
+const REDUCED_HIDE_AT = 24;
+
+/**
+ * The phones' "Daily results" pointer (D130): fully visible at the top of the page, fading as
+ * the page scrolls (quickly at first) and hidden, out of the tab order and untappable, after
+ * FADE_DISTANCE px. With reduced motion there is no gradual fade: it shows at the top and is
+ * hidden once scrolled. Scroll-linked, one style write per frame at most.
+ */
+export function useFadeOnScroll(ref: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      const y = Math.max(0, window.scrollY);
+      const opacity = reduced.matches
+        ? (y < REDUCED_HIDE_AT ? 1 : 0)
+        : Math.max(0, 1 - y / FADE_DISTANCE) ** 1.6;
+      el.style.opacity = String(opacity);
+      el.style.visibility = opacity === 0 ? "hidden" : "";
+    };
+    let frame = 0;
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    reduced.addEventListener("change", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      reduced.removeEventListener("change", update);
+    };
+  }, [ref]);
+}

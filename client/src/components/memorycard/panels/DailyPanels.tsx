@@ -16,7 +16,7 @@ import { ArcadeCabinet, ArcadeLabel, ArcadeNames, ArcadeNote, ArcadePodium, Arca
 import { CrtNames, CrtNote, CrtResult } from "../ui/CrtScreen";
 import { FeatureCard } from "../ui/FeatureCard";
 import { CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
-import { useFirstScreenTop } from "../useFirstScreen";
+import { useFadeOnScroll, useFirstScreenTop } from "../useFirstScreen";
 import { Inset } from "../ui/Inset";
 
 // --- Date stepper ---------------------------------------------------------------------------
@@ -157,7 +157,9 @@ export function WinnersStrip({ daily, controls, next }: {
 }): JSX.Element {
   const boards = daily ? boardsByGame(daily) : {};
   const ref = useRef<HTMLElement>(null);
+  const more = useRef<HTMLDivElement>(null);
   useFirstScreenTop(ref);
+  useFadeOnScroll(more);
   // Phones (D129): to the next section, below the sticky navigation (the page's scroll padding);
   // at once with reduced motion. Focus follows, so the keyboard carries on from its heading.
   const goNext = () => {
@@ -176,15 +178,18 @@ export function WinnersStrip({ daily, controls, next }: {
           <WinnerCard key={game} game={game} board={boards[game]} summary={daily ? winnerSummary(boards[game]) : undefined} />
         ))}
       </ul>
-      {/* Phones only (D129): the first screen is the day's scoreboard, closed by a quiet pointer to
-          what follows. Hidden from 640 px. */}
-      <button type="button" className="mc-winners__more" onClick={goNext}>
-        <span>
-          <span className="mc-sr-only">Go to </span>
-          {next.title}
-        </span>
-        <ChevronDown className="mc-winners__more-icon" />
-      </button>
+      {/* Phones only (D129, D130): the first screen is the day's scoreboard, closed by a quiet
+          pointer to what follows, held to the bottom of the screen on short phones and faded out
+          as the page scrolls. Hidden from 640 px. */}
+      <div ref={more} className="mc-winners__more">
+        <button type="button" className="mc-winners__more-button" onClick={goNext}>
+          <span>
+            <span className="mc-sr-only">Go to </span>
+            {next.title}
+          </span>
+          <ChevronDown className="mc-winners__more-icon" />
+        </button>
+      </div>
     </section>
   );
 }

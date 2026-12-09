@@ -5085,24 +5085,57 @@
       font-weight: 500;
       letter-spacing: 0.01em;
     }
-    /* The first screen (D129): the Daily winners reach at least the bottom of the visible viewport
-       (the small viewport: browser toolbars shown), ending in a quiet "Daily results" pointer, so
-       Daily results starts below it. A minimum only: on short phones, or with longer content, the
-       section takes its natural height. --mc-first-screen-top is the section's distance from the
-       top of the page (useFirstScreen.ts); unset, the minimum is 0. */
+    /* The first screen (D129, reworked by D130): the Daily winners fill the visible viewport (the
+       small viewport: browser toolbars shown) up to 36rem, so a very tall phone gets no empty band
+       (Daily results' heading may just show under it). --mc-first-screen-top is the section's
+       distance from the top of the page (useFirstScreen.ts); unset, the minimum is 0. A minimum
+       only: on short phones, or with taller content, the section takes its natural height. */
     .mc-winners {
-      min-height: calc(100vh - var(--mc-first-screen-top, 100vh));
-      min-height: calc(100svh - var(--mc-first-screen-top, 100svh));
+      min-height: min(calc(100vh - var(--mc-first-screen-top, 100vh)), 36rem);
+      min-height: min(calc(100svh - var(--mc-first-screen-top, 100svh)), 36rem);
     }
+    /* The cards (D130) grow a little with the screen's height, and their gaps with them, so the
+       three fill a tall phone's first screen as a group rather than leaving a hole (to 112 px
+       from about 844 px tall); below about 700 px they tighten (less padding round the screen,
+       smaller gaps) to leave the pointer room. The screens and trophies keep their size, centred.
+       A faint gold glow behind the group, and a gold tint rising inside each card, after the
+       Medal Chest (D124), kept low so the winners lead. */
+    .mc-winners .mc-feats {
+      gap: clamp(0.4rem, calc(0.6rem + (100svh - 667px) * 0.06), 1.25rem);
+      padding-block: clamp(0rem, calc((100svh - 667px) * 0.05), 0.6rem);
+      background: radial-gradient(ellipse 70% 50% at 50% 70%, color-mix(in srgb, var(--accent) 7%, transparent), transparent);
+    }
+    .mc-winners .mc-feat--crt .mc-feat__card {
+      min-height: clamp(4rem, calc(5rem + (100svh - 667px) * 0.18), 7rem);
+      padding-block: clamp(0.2rem, calc(0.2rem + (100svh - 600px) * 0.04), 0.45rem);
+      background:
+        linear-gradient(to top, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),
+        linear-gradient(90deg, color-mix(in srgb, var(--mc-feat-line) 12%, transparent), transparent 45%),
+        var(--surface-panel);
+    }
+    /* The pointer (D129, D130): at the end of the section; held to the bottom of the screen when the
+       section runs past it (short phones), over a short fade of the page colour so whatever is
+       under it recedes; faded out as the page scrolls (useFadeOnScroll). Only the label and
+       chevron take taps. */
     .mc-winners__more {
+      position: sticky;
+      bottom: 0;
+      z-index: 3;
+      display: flex;
+      justify-content: center;
+      align-self: stretch;
+      margin-top: auto;
+      padding: 0.75rem 0 env(safe-area-inset-bottom, 0px);
+      background: linear-gradient(to top, var(--surface-page) 78%, transparent);
+      pointer-events: none;
+    }
+    .mc-winners__more-button {
       display: flex;
       flex-direction: column;
       align-items: center;
-      align-self: center;
       gap: 0.05rem;
-      margin-top: auto;
-      padding: 0.3rem 1rem 0.75rem;
       min-height: 2.75rem;
+      padding: 0.2rem 1rem 0.5rem;
       background: none;
       border: 0;
       color: var(--ink-muted);
@@ -5112,8 +5145,9 @@
       letter-spacing: 0.01em;
       line-height: 1.2;
       cursor: pointer;
+      pointer-events: auto;
     }
-    .mc-winners__more:hover {
+    .mc-winners__more-button:hover {
       color: var(--ink);
     }
     .mc-winners__more-icon {
