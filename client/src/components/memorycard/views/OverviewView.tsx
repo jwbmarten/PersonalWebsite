@@ -8,8 +8,10 @@
 // panels say their window in their own selectors (10D/30D, 7D/30D/All; D115), so daily, period and
 // all-time figures are never confused.
 //
-// Without ?date= the page follows today (New York): it shows today even before anyone has played,
-// and moves to the new day at midnight. A ?date= (a recap link or a stepped-to day) is kept as
+// Without ?date= the page follows the latest results (D143, restoring the default D56 replaced):
+// today (New York) once it has a public result, otherwise the most recent earlier day with one; the
+// catalog's background refresh moves it on to today when today's first result arrives. The stepper
+// still reaches today and its empty state. A ?date= (a recap link or a stepped-to day) is kept as
 // chosen, even when it is today. While the day shown is today (or a later-dated puzzle day), the
 // page refetches about once a minute in the background while its tab is visible.
 import { useState, type JSX, type ReactNode } from "react";
@@ -20,6 +22,7 @@ import { paths } from "../../../lib/memorycard/paths";
 import { RANKING_LABELS, RANKING_METHODS } from "../../../lib/memorycard/ranking";
 import {
   ALL_TIME,
+  latestResultsDate,
   maxSelectableDate,
   overviewDate,
   PERFORMANCE_WINDOWS,
@@ -81,7 +84,7 @@ export function OverviewView(): JSX.Element {
   const { catalog, today } = useDashboard();
   const [params, setParams] = useSearchParams();
   const max = maxSelectableDate(catalog, today);
-  const { date, following } = overviewDate(parseDate(params), today, max);
+  const { date, following } = overviewDate(parseDate(params), latestResultsDate(catalog, today), max);
   const isToday = date === today;
   // Today's results (and a later-dated puzzle day's) are still arriving: refresh them quietly.
   const refresh = useLiveRefresh(date >= today);
@@ -113,7 +116,7 @@ export function OverviewView(): JSX.Element {
   // The day's Tradle breakdown: a single-day range (from == to) of the period endpoint.
   const tradle = useGamesQuery<Breakdown>(paths.rounds("tradle", { from: date, to: date }), live);
 
-  // Stepping or picking a date always pins it (?date=), even today; "Back to today" unpins.
+  // Stepping or picking a date always pins it (?date=), even today; "Latest results" unpins.
   const selectDate = (next: string) => setParams(withParams(params, { date: next }));
   const followToday = () => setParams(withParams(params, { date: null }));
   const waiting = (game?: string) =>
@@ -266,11 +269,12 @@ export function OverviewView(): JSX.Element {
 }
 
 /**
- * Under the date: "Live" while following today (it rolls over at midnight), otherwise a button
- * back to following today. A pinned date that happens to be today says so and can be unpinned.
+ * Beside the date (D143): "Live · Today" while following the latest results and they are today's;
+ * a quiet "Latest results" (no live dot) while following them on an earlier day, before today's
+ * first result; on a pinned date, a "Latest results" button back to following them.
  */
 function TodayStatus({ following, isToday, onFollow }: { following: boolean; isToday: boolean; onFollow: () => void }): JSX.Element {
-  if (following) {
+  if (following && isToday) {
     return (
       <p className="mc-live" title="Shows today in New York and updates as results arrive">
         <span className="mc-live__dot" aria-hidden="true" />
@@ -281,10 +285,17 @@ function TodayStatus({ following, isToday, onFollow }: { following: boolean; isT
       </p>
     );
   }
+  if (following) {
+    return (
+      <p className="mc-live" title="No results yet today in New York; today shows here when the first result arrives">
+        <span>Latest results</span>
+      </p>
+    );
+  }
   return (
     <button type="button" className="mc-button mc-button--quiet" onClick={onFollow}
-      title="Show today in New York, updating automatically">
-      {isToday ? "Follow today" : "Back to today"}
+      title="Show the latest day with results, moving to today when its first result arrives">
+      Latest results
     </button>
   );
 }

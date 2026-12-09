@@ -80,22 +80,42 @@ export function latestPuzzleDate(catalog: Catalog): string | null {
   return latest;
 }
 
-/** What the Overview shows: a date, and whether it is following today. */
+/**
+ * The Overview's default day (D143): the latest reporting date (America/New_York) with at least
+ * one public result, never later than today. Today once any game has a result dated today, or a
+ * later-dated puzzle (a Berlin MapTap or Tradle's UTC day is posted only once that game's day has
+ * already moved past New York's, by which time today's results are in); otherwise the newest
+ * earlier date with one (each game's latest result is in the catalog, so their newest is the
+ * latest day with any result); today when there are no results at all.
+ */
+export function latestResultsDate(catalog: Catalog, today: string): string {
+  let latest: string | null = null;
+  for (const game of catalog.games) {
+    const date = game.latestPuzzle?.puzzleDate;
+    if (!date) continue;
+    if (date >= today) return today;
+    if (latest === null || date > latest) latest = date;
+  }
+  return latest ?? today;
+}
+
+/** What the Overview shows: a date, and whether it is following the latest results. */
 export interface OverviewDate {
   date: string;
-  /** True when no date was chosen: the page shows today and rolls over at midnight (New York). */
+  /** True when no date was chosen: the page shows the latest day with results (latestResultsDate),
+   *  moving to today when today's first result arrives and on at midnight (New York). */
   following: boolean;
 }
 
 /**
  * The Overview's date. A valid ?date= (a recap link, or a day picked with the stepper) is an
  * explicit choice and is kept, even when it is today and whatever today later becomes, as long
- * as it is selectable (no later than `max`). Otherwise the page follows today in the reporting
- * zone, results or not, so it moves to the new day at midnight. A puzzle already dated tomorrow
- * (a Berlin MapTap, Tradle's UTC day) never moves the default past today.
+ * as it is selectable (no later than `max`). Otherwise the page follows `latest`, the latest day
+ * with results (latestResultsDate). A puzzle already dated tomorrow never moves the default past
+ * today.
  */
-export function overviewDate(requested: string | undefined, today: string, max: string): OverviewDate {
-  return requested !== undefined && requested <= max ? { date: requested, following: false } : { date: today, following: true };
+export function overviewDate(requested: string | undefined, latest: string, max: string): OverviewDate {
+  return requested !== undefined && requested <= max ? { date: requested, following: false } : { date: latest, following: true };
 }
 
 /** The last date the stepper may reach: today, or a later puzzle date that already has results. */

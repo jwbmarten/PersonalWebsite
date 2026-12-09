@@ -28,6 +28,7 @@ import {
   customRangeProblem,
   daysBetween,
   isCalendarDate,
+  latestResultsDate,
   maxSelectableDate,
   overviewDate,
   OVERVIEW_WINDOW_DAYS,
@@ -147,7 +148,7 @@ describe("Memorycard dates and ranges", () => {
     assert.deepEqual(windowEnding("2026-03-01", OVERVIEW_WINDOW_DAYS), { from: "2026-01-31", to: "2026-03-01" });
   });
 
-  it("follows today unless a selectable date is chosen, and keeps a chosen today pinned", () => {
+  it("follows the latest results unless a selectable date is chosen, and keeps a chosen date pinned", () => {
     const catalog = (latest: Array<string | null>): Catalog => ({
       reportingZone: "America/New_York",
       games: latest.map((date, i) => ({
@@ -155,22 +156,36 @@ describe("Memorycard dates and ranges", () => {
         latestPuzzle: date === null ? undefined : { puzzleKey: date, puzzleDate: date },
       })),
     });
-    // No ?date=: today, even when the latest results are older (the day's empty state shows).
-    const stale = maxSelectableDate(catalog(["2026-12-01", "2026-11-30"]), "2026-12-03");
-    assert.deepEqual(overviewDate(undefined, "2026-12-03", stale), { date: "2026-12-03", following: true });
-    // A recap link or a stepped-to date is kept, including one that is today.
-    assert.deepEqual(overviewDate("2026-11-28", "2026-12-03", stale), { date: "2026-11-28", following: false });
-    assert.deepEqual(overviewDate("2026-12-03", "2026-12-03", stale), { date: "2026-12-03", following: false });
-    // A day later, the pinned date stays and the followed one moves.
-    assert.deepEqual(overviewDate("2026-12-03", "2026-12-04", "2026-12-04"), { date: "2026-12-03", following: false });
-    assert.deepEqual(overviewDate(undefined, "2026-12-04", "2026-12-04"), { date: "2026-12-04", following: true });
+    const today = "2026-12-03";
+    // The latest day with results (D143): today once any game has one, else the newest earlier day.
+    assert.equal(latestResultsDate(catalog(["2026-12-03", "2026-12-01"]), today), today);
+    assert.equal(latestResultsDate(catalog(["2026-12-01", "2026-12-02", null]), today), "2026-12-02");
+    // A puzzle already dated tomorrow means today's play is under way: today, never tomorrow.
+    assert.equal(latestResultsDate(catalog(["2026-12-04", "2026-12-01"]), today), today);
+    // No results at all: today and its empty state.
+    assert.equal(latestResultsDate(catalog([null, null]), today), today);
+
+    // No ?date=: the latest results, here two days ago.
+    const stale = catalog(["2026-12-01", "2026-11-30"]);
+    const max = maxSelectableDate(stale, today);
+    assert.deepEqual(overviewDate(undefined, latestResultsDate(stale, today), max), { date: "2026-12-01", following: true });
+    // A recap link or a stepped-to date is kept, including today with no results yet.
+    assert.deepEqual(overviewDate("2026-11-28", latestResultsDate(stale, today), max), { date: "2026-11-28", following: false });
+    assert.deepEqual(overviewDate(today, latestResultsDate(stale, today), max), { date: today, following: false });
+    // Today's first result arrives: the followed day moves to today; a pinned one stays.
+    const fresh = catalog(["2026-12-01", today]);
+    assert.deepEqual(overviewDate(undefined, latestResultsDate(fresh, today), max), { date: today, following: true });
+    assert.deepEqual(overviewDate("2026-12-01", latestResultsDate(fresh, today), max), { date: "2026-12-01", following: false });
+    // Past midnight with nothing yet: still yesterday's results.
+    assert.deepEqual(overviewDate(undefined, latestResultsDate(fresh, "2026-12-04"), "2026-12-04"), { date: today, following: true });
     // A puzzle already dated tomorrow is reachable but never the default; a date past it is ignored.
-    const ahead = maxSelectableDate(catalog(["2026-12-04"]), "2026-12-03");
-    assert.deepEqual(overviewDate(undefined, "2026-12-03", ahead), { date: "2026-12-03", following: true });
-    assert.deepEqual(overviewDate("2026-12-04", "2026-12-03", ahead), { date: "2026-12-04", following: false });
-    assert.deepEqual(overviewDate("2026-12-05", "2026-12-03", ahead), { date: "2026-12-03", following: true });
-    assert.equal(maxSelectableDate(catalog(["2026-12-04"]), "2026-12-03"), "2026-12-04");
-    assert.equal(maxSelectableDate(catalog(["2026-12-01"]), "2026-12-03"), "2026-12-03");
+    const ahead = catalog(["2026-12-04"]);
+    const aheadMax = maxSelectableDate(ahead, today);
+    assert.deepEqual(overviewDate(undefined, latestResultsDate(ahead, today), aheadMax), { date: today, following: true });
+    assert.deepEqual(overviewDate("2026-12-04", latestResultsDate(ahead, today), aheadMax), { date: "2026-12-04", following: false });
+    assert.deepEqual(overviewDate("2026-12-05", latestResultsDate(ahead, today), aheadMax), { date: today, following: true });
+    assert.equal(maxSelectableDate(ahead, today), "2026-12-04");
+    assert.equal(maxSelectableDate(catalog(["2026-12-01"]), today), today);
   });
 });
 

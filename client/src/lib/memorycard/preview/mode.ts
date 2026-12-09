@@ -11,6 +11,7 @@ export type PreviewMode =
   | "error"
   | "slow"
   | "partial"
+  | "no-results-today"
   | "medals-full"
   | "medals-error"
   | "medals-loading";
@@ -34,6 +35,7 @@ export function parsePreviewParam(value: string | null): PreviewMode | null {
     case "error":
     case "slow":
     case "partial":
+    case "no-results-today":
     case "medals-full":
     case "medals-error":
     case "medals-loading":
@@ -50,6 +52,7 @@ export const PREVIEW_DESCRIPTIONS: Record<PreviewMode, string> = {
   error: "Every request fails",
   slow: "Slow responses",
   partial: "Tradle unavailable",
+  "no-results-today": "No results yet today (D143)",
   // The Medal Chest's states (D121); the synthetic league itself has players with no medals
   // (Pixel), only multikills (Comet, Maple) and a partial collection (Falcon).
   "medals-full": "Every medal earned (synthetic counts)",

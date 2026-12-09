@@ -52,7 +52,32 @@ export async function previewFetch(path: string, mode: PreviewMode, signal?: Abo
       return { ...daily, boards: daily.boards.filter((b) => b.game !== "tradle") };
     }
   }
+  if (mode === "no-results-today") return beforeToday(path, data);
   return recorded(path, data);
+}
+
+/** The league before anyone has played today (D143): the catalog's latest results are
+ *  yesterday's and today's day is empty; everything else as recorded. */
+function beforeToday(path: string, data: Fixtures): unknown {
+  const today = data._meta.today;
+  const yesterday = previousDay(today);
+  if (path === "/games") {
+    const catalog = recorded(path, data) as { games: Array<{ slug: string; latestPuzzle?: unknown }> };
+    const boards = (recorded(`/games/daily?date=${yesterday}`, data) as { boards: Array<{ game: string; puzzleKey: string }> }).boards;
+    for (const game of catalog.games) {
+      const board = boards.find((b) => b.game === game.slug);
+      game.latestPuzzle = board ? { puzzleKey: board.puzzleKey, puzzleDate: yesterday } : undefined;
+    }
+    return catalog;
+  }
+  if (path === `/games/daily?date=${today}`) return { date: today, boards: [] };
+  return recorded(path, data);
+}
+
+function previousDay(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
 }
 
 function recorded(path: string, data: Fixtures): unknown {
