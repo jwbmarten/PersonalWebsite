@@ -1087,49 +1087,39 @@
     border-image-width: var(--mc-crt-border);
     border-image-repeat: stretch round;
   }
-  /* Stacked and centred (D132, the owner's mockup): the game's name in its colour, the winners,
-     a short divider, the result beside a small trophy, then the margin or tie and the player
-     count. */
+  /* The game's chip at the top left, the winners under it, the result on the right past a thin
+     divider; the winners take most of the width. */
   .mc-crt__content {
     position: relative;
     z-index: 2;
     flex: none;
     width: 100%;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "chip result"
+      "names result";
     align-items: center;
-    text-align: center;
+    column-gap: 0.65rem;
+    row-gap: 0.3rem;
   }
-  .mc-crt__game {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin: 0 0 0.35rem;
-    font-family: var(--mc-font-pixel);
-    font-size: 0.9rem;
-    line-height: 1;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--mc-feat-line);
-  }
-  .mc-crt__game-icon {
-    flex: none;
-    width: 0.85rem;
-    height: 0.85rem;
+  .mc-crt .mc-crt__chip {
+    grid-area: chip;
+    justify-self: start;
   }
   .mc-crt__names {
-    width: 100%;
+    grid-area: names;
     min-width: 0;
     container-type: inline-size;
   }
-  /* As large as the column allows on one line (to 1.6rem) or on two (to 1.15rem), whichever is
+  /* As large as the column allows on one line (to 1.75rem) or on two (to 1.15rem), whichever is
      larger, at least 0.9rem; never larger than the longest word allows, so words aren't split
      (the pixel face averages about 0.38em a character). */
   .mc-crt__names-text {
     margin: 0;
     font-family: var(--mc-font-pixel);
     font-size: max(0.75rem, min(215cqw / var(--mc-crt-word, 6),
-      max(0.9rem, min(1.6rem, 250cqw / var(--mc-crt-len, 6)), min(1.15rem, 480cqw / var(--mc-crt-len, 6)))));
+      max(0.9rem, min(1.75rem, 250cqw / var(--mc-crt-len, 6)), min(1.15rem, 480cqw / var(--mc-crt-len, 6)))));
     line-height: 1;
     color: var(--mc-crt-name);
     overflow-wrap: anywhere;
@@ -1145,29 +1135,26 @@
     text-underline-offset: 0.12em;
   }
   .mc-crt__result {
+    grid-area: result;
+    align-self: stretch;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.6rem;
     box-sizing: border-box;
-    width: 80%;
-    margin-top: 0.45rem;
-    padding-top: 0.45rem;
-    border-top: 1px solid color-mix(in srgb, var(--mc-crt-name) 28%, transparent);
-  }
-  .mc-crt__trophy {
-    width: 24px;
+    width: 4.5rem; /* one width for every card, so the dividers line up ("GUESSES" the widest unit) */
+    padding-left: 0.65rem;
+    border-left: 1px solid color-mix(in srgb, var(--mc-crt-name) 28%, transparent);
   }
   .mc-crt__figure {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.2rem;
+    gap: 0.3rem;
     margin: 0;
   }
   .mc-crt__value {
     font-family: var(--mc-font-pixel);
-    font-size: 1.35rem;
+    font-size: 1.45rem;
     font-weight: 400;
     line-height: 1;
     letter-spacing: 0.02em;
@@ -1177,29 +1164,23 @@
   }
   .mc-crt__unit {
     font-family: var(--mc-font-ui);
-    font-size: 0.55rem;
+    font-size: 0.6rem;
     font-weight: 700;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.12em;
     line-height: 1;
     text-transform: uppercase;
     color: rgb(245 233 206 / 0.7);
   }
-  .mc-crt__context {
-    margin: 0.35rem 0 0;
-    font-family: var(--mc-font-ui);
-    font-size: 0.72rem;
-    line-height: 1.25;
-    color: rgb(245 233 206 / 0.7);
-  }
-  .mc-crt__part:is(strong) {
-    font-weight: 700;
-    color: var(--color-cream-50);
-  }
-  .mc-crt__sep {
-    color: rgb(245 233 206 / 0.45);
+  /* The stacked screen's own pieces (D132), and the long unit, are hidden on the compact one. */
+  .mc-crt__game,
+  .mc-crt__trophy,
+  .mc-crt__context,
+  .mc-crt__unit-long {
+    display: none;
   }
   .mc-crt__note {
-    margin: 0.2rem 0;
+    grid-area: names;
+    margin: 0;
     font-family: var(--mc-font-pixel);
     font-size: 1.05rem;
     line-height: 1;
@@ -1240,6 +1221,19 @@
     .mc-crt {
       padding-right: calc(var(--mc-crt-open-r) + 0.45rem);
       padding-left: calc(var(--mc-crt-open-l) + 0.5rem);
+    }
+    .mc-crt__content {
+      column-gap: 0.5rem;
+    }
+    .mc-crt__result {
+      width: 3.9rem;
+      padding-left: 0.5rem;
+    }
+    .mc-crt__unit {
+      letter-spacing: 0.06em;
+    }
+    .mc-crt__value {
+      font-size: 1.3rem;
     }
   }
   /* Below 1024px the date controls take their own row under the heading. */
@@ -4963,8 +4957,8 @@
   }
   @media (max-width: 639px) {
     .mc-root {
-      --mc-masthead-mb: 1.5rem;
-      --mc-winners-space: 1.5rem; /* the Daily winners right under the masthead's own margin */
+      --mc-masthead-mb: 1.25rem; /* 1.5rem until D133, which left out the games line */
+      --mc-winners-space: 1.25rem; /* the Daily winners right under the masthead's own margin */
     }
 
     /* Navigation: four equal tabs, icon over an upright label; no frame, fills or chamfers.
@@ -5117,17 +5111,42 @@
       min-height: calc(100vh - var(--mc-first-screen-top, 100vh));
       min-height: calc(100svh - var(--mc-first-screen-top, 100svh));
     }
-    /* One shared panel (D131), the Medal Chest's (D121, D124): the soft lift, a one-pixel chamfered
-       frame, and the slate ground with the gold tint rising from the bottom edge, fading out
-       halfway up. It takes the section's spare height. */
-    .mc-winners__panel {
+    /* Nothing transitions while useWinnersLayout measures, nor ever on the screens, which resize
+       themselves to their content (CrtScreen): the reduced-motion rule above gives every
+       property a tiny transition, and a read during one sees the old value (useFirstScreen.ts). */
+    .mc-winners[data-measuring],
+    .mc-winners[data-measuring] *,
+    .mc-winners .mc-crt,
+    .mc-winners .mc-crt * {
+      transition: none !important;
+    }
+    /* Two layouts (D133), chosen by useWinnersLayout (useFirstScreen.ts) as data-layout: the
+       stacked screens where the section fits the small viewport, otherwise the compact cards.
+       Compact (D117, D128): the three cards as they were, each its own card with the trophy, the
+       screen and the game's chip; the first screen's spare height is shared evenly around them. */
+    .mc-winners[data-layout="compact"] .mc-feats {
+      flex: 1 0 auto;
+      align-content: space-evenly;
+    }
+    /* Stacked (D131, D132, D133): one shared panel, the Medal Chest's (D121, D124): the soft lift,
+       a one-pixel chamfered frame, and the slate ground with the gold tint rising from the bottom
+       edge, fading out halfway up. It takes the section's spare height. --mc-stack-x, the small
+       viewport's height past 844 px (to 100 px), enlarges the screens' content on taller phones,
+       so most of the extra height goes into the screens rather than the gaps: each growing size
+       below adds 0.214% of its base per px (about 70% of the extra height across the three
+       screens, so a taller phone never needs more than it gains). */
+    .mc-winners[data-layout="stacked"] {
+      --mc-stack-x: clamp(0px, 100vh - 844px, 100px);
+      --mc-stack-x: clamp(0px, 100svh - 844px, 100px);
+    }
+    .mc-winners[data-layout="stacked"] .mc-winners__panel {
       display: flex;
       flex-direction: column;
       flex: 1 0 auto;
       filter: var(--mc-elev);
     }
-    .mc-winners__frame,
-    .mc-winners__body {
+    .mc-winners[data-layout="stacked"] .mc-winners__frame,
+    .mc-winners[data-layout="stacked"] .mc-winners__body {
       display: flex;
       flex-direction: column;
       flex: 1 0 auto;
@@ -5140,47 +5159,129 @@
         0 var(--b)
       );
     }
-    .mc-winners__frame {
+    .mc-winners[data-layout="stacked"] .mc-winners__frame {
       --b: var(--mc-bevel);
       padding: 1px;
       background: var(--mc-frame);
     }
-    .mc-winners__body {
+    .mc-winners[data-layout="stacked"] .mc-winners__body {
       --b: calc(var(--mc-bevel) - 0.5px);
-      padding: 0.5rem 0;
+      padding: 0.6rem 0;
       background:
         linear-gradient(to top, color-mix(in srgb, var(--accent) 9%, transparent), transparent 50%),
         var(--surface-panel);
     }
-    /* The screens (D132): stacked and centred on the panel's ground, one per game, no card of
-       their own (ground, chamfer, game-colour edge or shadow) and no trophy column; the panel's
+    /* The screens, stacked and centred on the panel's ground, 88% of its width, with no card of
+       their own (ground, chamfer, game-colour edge or shadow), no trophy column and no chip; the
        spare height is shared equally above, between and below them. */
-    .mc-winners .mc-feats {
+    .mc-winners[data-layout="stacked"] .mc-feats {
       flex: 1 0 auto;
       align-content: space-evenly;
-      gap: 0.5rem;
+      gap: 0.6rem;
     }
-    .mc-winners .mc-feat {
+    .mc-winners[data-layout="stacked"] .mc-feat {
       display: flex;
       justify-content: center;
       filter: none;
     }
-    .mc-winners .mc-feat--crt .mc-feat__card {
+    .mc-winners[data-layout="stacked"] .mc-feat--crt .mc-feat__card {
       flex: 1;
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: "display";
       justify-items: center;
-      padding: 0 0.75rem;
+      padding: 0;
       clip-path: none;
       background: none;
       box-shadow: none;
     }
-    .mc-winners .mc-feat--crt .mc-feat__emblem {
+    .mc-winners[data-layout="stacked"] .mc-feat--crt .mc-feat__emblem,
+    .mc-winners[data-layout="stacked"] .mc-crt .mc-crt__chip,
+    .mc-winners[data-layout="stacked"] .mc-crt__unit-short {
       display: none;
     }
-    .mc-winners .mc-feat--crt .mc-feat__crt {
+    .mc-winners[data-layout="stacked"] .mc-feat--crt .mc-feat__crt {
       justify-self: center;
-      width: min(100%, 16rem);
+      width: 88%;
+    }
+    /* On the stacked screen: the game's name in its colour, the winners, a short divider, the
+       result beside a small trophy, then the margin or tie and the player count. */
+    .mc-winners[data-layout="stacked"] .mc-crt__content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      text-align: center;
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__game {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin: 0 0 calc(0.25rem + var(--mc-stack-x) * 0.0086);
+      font-family: var(--mc-font-pixel);
+      font-size: calc(0.9rem + var(--mc-stack-x) * 0.0308);
+      line-height: 1;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--mc-feat-line);
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__game-icon {
+      flex: none;
+      width: 0.9em;
+      height: 0.9em;
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__names {
+      width: 100%;
+    }
+    /* As large as the column allows on one line (to 1.75rem) or on two (to 1.25rem), whichever is
+       larger; never larger than the longest word allows (D117's rule, larger). */
+    .mc-winners[data-layout="stacked"] .mc-crt__names-text {
+      font-size: max(0.75rem, min(215cqw / var(--mc-crt-word, 6),
+        max(0.9rem, min(1.75rem + var(--mc-stack-x) * 0.06, 250cqw / var(--mc-crt-len, 6)),
+          min(1.25rem + var(--mc-stack-x) * 0.0428, 480cqw / var(--mc-crt-len, 6)))));
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__result {
+      align-self: center;
+      gap: 0.65rem;
+      width: 80%;
+      margin-top: calc(0.32rem + var(--mc-stack-x) * 0.011);
+      padding: calc(0.32rem + var(--mc-stack-x) * 0.011) 0 0;
+      border-left: 0;
+      border-top: 1px solid color-mix(in srgb, var(--mc-crt-name) 28%, transparent);
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__trophy {
+      display: block;
+      width: calc(24px + var(--mc-stack-x) * 0.051);
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__figure {
+      gap: 0.15rem;
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__value {
+      font-size: calc(1.4rem + var(--mc-stack-x) * 0.048);
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__unit {
+      font-size: 0.55rem;
+      letter-spacing: 0.16em;
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__unit-long {
+      display: inline;
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__context {
+      display: block;
+      margin: calc(0.25rem + var(--mc-stack-x) * 0.0086) 0 0;
+      font-family: var(--mc-font-ui);
+      font-size: 0.75rem;
+      line-height: 1.25;
+      color: rgb(245 233 206 / 0.7);
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__part:is(strong) {
+      font-weight: 700;
+      color: var(--color-cream-50);
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__sep {
+      color: rgb(245 233 206 / 0.45);
+    }
+    .mc-winners[data-layout="stacked"] .mc-crt__note {
+      margin: 0.2rem 0;
     }
     /* The pointer (D129, D131): centred under the panel at the bottom of the first screen, in the
        flow (nothing pinned or overlaid); faded out as the page scrolls (useFadeOnScroll). */

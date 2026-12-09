@@ -16,7 +16,7 @@ import { ArcadeCabinet, ArcadeLabel, ArcadeNames, ArcadeNote, ArcadePodium, Arca
 import { CrtContext, CrtNames, CrtNote, CrtResult } from "../ui/CrtScreen";
 import { FeatureCard } from "../ui/FeatureCard";
 import { CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
-import { useFadeOnScroll, useFirstScreenTop } from "../useFirstScreen";
+import { useFadeOnScroll, useFirstScreenTop, useWinnersLayout } from "../useFirstScreen";
 import { Inset } from "../ui/Inset";
 
 // --- Date stepper ---------------------------------------------------------------------------
@@ -97,8 +97,10 @@ export function SectionHead({ id, icon, title, controls }: {
  * (D104; the neutral screen from 640 px), with the winner(s), linked to their profiles, on the
  * screen; then the margin or tie with the player count. Since D109 the names lead, larger than
  * the result (in cream); since D117 in phosphor green. On phones (D117) the wide CRT screen holds
- * it all, stacked and centred since D132: the game's name, the winners, the result beside a small
- * trophy, and the context line (memorycard.css, .mc-winners). Solo puzzles, days without a winner and games nobody played say so.
+ * the game's chip, the winners and the result beside the trophy (the compact cards); where the
+ * phone is tall enough (D132, D133) it holds it all, stacked and centred: the game's name, the
+ * winners, the result beside a small trophy, and the context line (memorycard.css, .mc-winners;
+ * useWinnersLayout chooses). Solo puzzles, days without a winner and games nobody played say so.
  */
 function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | undefined; summary: WinnerSummary | undefined }): JSX.Element {
   if (!summary) {
@@ -113,7 +115,7 @@ function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | u
         crt={
           <>
             <CrtNames game={game} players={players} />
-            <CrtResult value={formatResult(result)} unit={resultUnit(result)} trophy={summary.kind === "winners"} />
+            <CrtResult value={formatResult(result)} unit={resultUnit(result, true)} unitLong={resultUnit(result)} trophy={summary.kind === "winners"} />
             <CrtContext parts={winnerContext(board, summary)} />
           </>
         }
@@ -165,6 +167,7 @@ export function WinnersStrip({ daily, controls, next }: {
   const ref = useRef<HTMLElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   useFirstScreenTop(ref);
+  useWinnersLayout(ref, daily);
   useFadeOnScroll(more);
   // Phones (D129): to the next section, below the sticky navigation (the page's scroll padding);
   // at once with reduced motion. Focus follows, so the keyboard carries on from its heading.

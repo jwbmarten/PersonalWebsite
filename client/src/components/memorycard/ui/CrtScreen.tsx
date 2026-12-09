@@ -1,16 +1,16 @@
 // The wide CRT screen (D117): the phones' Daily winners. The owner's screen-only-wide.png, drawn
 // as a nine-slice by the stylesheet (memorycard.css, .mc-crt) at one fixed scale, over a dark
-// glass, with the HTML inside the opening: since D132 stacked and centred, the game's name, the
-// winners, the result beside a small trophy and the context line. The geometry is
-// lib/memorycard/arcade.ts (WIDE_SCREEN).
+// glass, with the HTML inside the opening. The geometry is lib/memorycard/arcade.ts (WIDE_SCREEN).
+// The screen holds the content of both phone layouts (D133), and the stylesheet shows one: the
+// compact row (D117: the game's chip at the top left, the winners, the result on the right) or
+// the stacked screen (D132: the game's name, the winners, the result beside a small trophy and
+// the context line, centred).
 //
-// The screen is as tall as its content needs, in whole scanline periods: the artwork's repeated
-// band is one period, so its scanlines always meet the bottom slice's without a seam. The content
-// is measured, not constrained, so long names and ties wrap and the screen grows with them.
 import { Fragment, useLayoutEffect, useRef, type CSSProperties, type JSX, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { longestWord, type ContextPart } from "../../../lib/memorycard/achievements";
-import { WIDE_SCREEN_SCALE, wideScreenLayout, wideScreenRows } from "../../../lib/memorycard/arcade";
+import { WIDE_SCREEN_SCALE, wideScreenLayout } from "../../../lib/memorycard/arcade";
+import { fitCrtScreen } from "./crtFit";
 import { routes } from "../../../lib/memorycard/routes";
 import { GAMES } from "../../../lib/memorycard/games";
 import type { GameSlug, Player } from "../../../lib/memorycard/types";
@@ -27,11 +27,7 @@ export function CrtScreen({ className, children }: { className?: string; childre
     const box = screen.current;
     const inner = content.current;
     if (!box || !inner) return;
-    const fit = () => {
-      const style = getComputedStyle(box);
-      const needed = inner.getBoundingClientRect().height + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-      box.style.setProperty("--mc-crt-rows", String(wideScreenRows(needed)));
-    };
+    const fit = () => fitCrtScreen(box);
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(inner);
@@ -47,8 +43,8 @@ export function CrtScreen({ className, children }: { className?: string; childre
   );
 }
 
-/** The game's name at the top of the screen (D132): the pixel face in the game's colour, with
- *  its icon; no chip. */
+/** The game's name at the top of the stacked screen (D132): the pixel face in the game's colour,
+ *  with its icon; no chip. */
 export function CrtGame({ game }: { game: GameSlug }): JSX.Element {
   return (
     <p className="mc-crt__game">
@@ -59,7 +55,7 @@ export function CrtGame({ game }: { game: GameSlug }): JSX.Element {
 }
 
 /**
- * The winners on the wide screen: the pixel face in phosphor green, centred (D132), each linked to
+ * The winners on the wide screen: the pixel face in phosphor green (centred on the stacked screen), each linked to
  * their profile for that game. As large as the name column allows on one line, or on two at a
  * smaller size, whichever is larger; never larger than the longest word allows, so names wrap
  * between words (and break inside one only as a last resort; never truncated).
@@ -80,21 +76,28 @@ export function CrtNames({ game, players }: { game: GameSlug; players: Player[] 
   );
 }
 
-/** The result under a short divider (D132), in cream, its unit under it; a win puts the small
- *  pixel trophy beside it. */
-export function CrtResult({ value, unit, trophy }: { value: ReactNode; unit?: ReactNode; trophy?: boolean }): JSX.Element {
+/** The result in cream, its unit under it: on the compact screen on the right past a thin divider
+ *  with the short unit ("pts"); on the stacked screen (D132) under a short divider with the full
+ *  unit ("points"), a win putting the small pixel trophy beside it. */
+export function CrtResult({ value, unit, unitLong, trophy }: { value: ReactNode; unit?: string; unitLong?: string; trophy?: boolean }): JSX.Element {
   return (
     <div className="mc-crt__result">
       {trophy && <PixelTrophy className="mc-crt__trophy" />}
       <p className="mc-crt__figure">
         <strong className="mc-crt__value">{value}</strong>
-        {unit && <span className="mc-crt__unit">{unit}</span>}
+        {unit && (
+          <span className="mc-crt__unit">
+            {unitLong && unitLong !== unit
+              ? <><span className="mc-crt__unit-short">{unit}</span><span className="mc-crt__unit-long">{unitLong}</span></>
+              : unit}
+          </span>
+        )}
       </p>
     </div>
   );
 }
 
-/** The margin or tie and the player count (D132): plain parts joined by middots, `strong` ones
+/** The margin or tie and the player count, on the stacked screen (D132): plain parts joined by middots, `strong` ones
  *  emphasised. */
 export function CrtContext({ parts }: { parts: ContextPart[] }): JSX.Element | null {
   if (parts.length === 0) return null;
