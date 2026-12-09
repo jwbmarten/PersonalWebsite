@@ -2,7 +2,7 @@
 // (featured achievement cards, D103) and one results card per game (D92): the winner showcase (on
 // the full arcade cabinet since D104), the group's figures and the standings of everyone who played.
 // Games are never totalled or ranked against each other.
-import { useId, useState, type JSX, type ReactNode } from "react";
+import { useId, useRef, useState, type JSX, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { addDays } from "../../../lib/memorycard/ranges";
 import { formatDecimal, formatInteger, formatLongDate, formatPercent, formatResult } from "../../../lib/memorycard/format";
@@ -15,7 +15,8 @@ import type { Board, BoardEntry, Daily, GameSlug } from "../../../lib/memorycard
 import { ArcadeCabinet, ArcadeLabel, ArcadeNames, ArcadeNote, ArcadePodium, ArcadeResult } from "../ui/ArcadeCabinet";
 import { CrtNames, CrtNote, CrtResult } from "../ui/CrtScreen";
 import { FeatureCard } from "../ui/FeatureCard";
-import { CalendarIcon, ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
+import { CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
+import { useFirstScreenTop } from "../useFirstScreen";
 import { Inset } from "../ui/Inset";
 
 // --- Date stepper ---------------------------------------------------------------------------
@@ -78,7 +79,8 @@ export function SectionHead({ id, icon, title, controls }: {
 }): JSX.Element {
   return (
     <div className="mc-section__head">
-      <h2 className="mc-section__title mc-display" id={id}>
+      {/* Focusable from script only: the phones' "Daily results" affordance moves focus here. */}
+      <h2 className="mc-section__title mc-display" id={id} tabIndex={-1}>
         {icon}
         {title}
       </h2>
@@ -147,16 +149,42 @@ function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | u
  * with the date controls, then one card per game with the winner and the winning result, so all
  * three winners show before the game-by-game results.
  */
-export function WinnersStrip({ daily, controls }: { daily: Daily | undefined; controls: ReactNode }): JSX.Element {
+export function WinnersStrip({ daily, controls, next }: {
+  daily: Daily | undefined;
+  controls: ReactNode;
+  /** The section after this one (its heading's id and title), for the phones' scroll affordance. */
+  next: { headingId: string; title: string };
+}): JSX.Element {
   const boards = daily ? boardsByGame(daily) : {};
+  const ref = useRef<HTMLElement>(null);
+  useFirstScreenTop(ref);
+  // Phones (D129): to the next section, below the sticky navigation (the page's scroll padding);
+  // at once with reduced motion. Focus follows, so the keyboard carries on from its heading.
+  const goNext = () => {
+    const heading = document.getElementById(next.headingId);
+    const section = heading?.closest("section");
+    if (!heading || !section) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    heading.focus({ preventScroll: true });
+    section.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  };
   return (
-    <section className="mc-section mc-winners" aria-labelledby="mc-winners-title">
+    <section ref={ref} className="mc-section mc-winners" aria-labelledby="mc-winners-title">
       <SectionHead id="mc-winners-title" icon={<TrophyIcon className="mc-section__icon" />} title="Daily winners" controls={controls} />
       <ul className="mc-feats">
         {GAME_SLUGS.map((game) => (
           <WinnerCard key={game} game={game} board={boards[game]} summary={daily ? winnerSummary(boards[game]) : undefined} />
         ))}
       </ul>
+      {/* Phones only (D129): the first screen is the day's scoreboard, closed by a quiet pointer to
+          what follows. Hidden from 640 px. */}
+      <button type="button" className="mc-winners__more" onClick={goNext}>
+        <span>
+          <span className="mc-sr-only">Go to </span>
+          {next.title}
+        </span>
+        <ChevronDown className="mc-winners__more-icon" />
+      </button>
     </section>
   );
 }

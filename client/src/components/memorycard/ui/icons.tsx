@@ -160,6 +160,14 @@ export function CalendarIcon(props: IconProps): JSX.Element {
   );
 }
 
+export function ChevronDown(props: IconProps): JSX.Element {
+  return (
+    <Svg {...props}>
+      <path d="M3.5 8.5 12 17l8.5-8.5-2.1-2.1-6.4 6.4-6.4-6.4-2.1 2.1Z" />
+    </Svg>
+  );
+}
+
 export function ChevronLeft(props: IconProps): JSX.Element {
   return (
     <Svg {...props}>

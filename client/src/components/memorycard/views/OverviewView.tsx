@@ -191,7 +191,7 @@ export function OverviewView(): JSX.Element {
   return (
     <div className="flex flex-col">
       {/* The compact winners strip leads at every width and carries the date controls (D96). */}
-      <WinnersStrip daily={day} controls={dateControls} />
+      <WinnersStrip daily={day} controls={dateControls} next={{ headingId: "mc-daily-title", title: "Daily results" }} />
 
       <section className="mc-section mc-section--daily" aria-labelledby="mc-daily-title">
         <SectionHead id="mc-daily-title" title="Daily results" />
