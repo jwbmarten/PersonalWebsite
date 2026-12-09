@@ -155,7 +155,10 @@ function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | u
 /**
  * The Daily winners (D88; featured achievement cards since D103): the Overview's lead, a heading
  * with the date controls, then one card per game with the winner and the winning result, so all
- * three winners show before the game-by-game results.
+ * three winners show before the game-by-game results. On phones (D134) the heading shows centred
+ * at the top of the winners (inside the shared panel when stacked), under the date controls: a
+ * visual copy, hidden from assistive technology, while the section's real heading (still first,
+ * still labelling the section) is visually hidden there.
  */
 export function WinnersStrip({ daily, controls, next }: {
   daily: Daily | undefined;
@@ -187,6 +190,7 @@ export function WinnersStrip({ daily, controls, next }: {
       <div className="mc-winners__panel">
         <div className="mc-winners__frame">
           <div className="mc-winners__body">
+            <p className="mc-winners__title" aria-hidden="true">Daily winners</p>
             <ul className="mc-feats">
               {GAME_SLUGS.map((game) => (
                 <WinnerCard key={game} game={game} board={boards[game]} summary={daily ? winnerSummary(boards[game]) : undefined} />

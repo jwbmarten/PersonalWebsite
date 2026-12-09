@@ -100,16 +100,18 @@
     --mc-tradle-ink: var(--color-cream-100);
     --mc-tradle-line: var(--color-vermilion-400);
 
-    /* Heatmap ramp for round scores out of 100 (D114): dark, muted semantic colours (red, orange,
-       amber, olive, green, a richer green for 95+) set in OKLCH with each step's hue and lightness
-       apart, so neighbouring tiers stay distinct (OKLab difference 4.7 or more) under cream
-       figures (4.9:1 or more on every step). The thresholds are in ui/heat.ts. */
-    --mc-heat-0: #75332f;
-    --mc-heat-1: #7e4921;
-    --mc-heat-2: #735c23;
-    --mc-heat-3: #505b2c;
-    --mc-heat-4: #2a5b36;
-    --mc-heat-5: #0b7450;
+    /* Heatmap ramp for MapTap round scores out of 100 (D114; D134: the owner's muted red-to-green
+       palette, sampled from their reference): low, below average, middle, above average, high
+       (the high one slightly darkened for contrast).
+       Six steps keep D114's thresholds (ui/heat.ts: under 40, 40, 60, 75, 85, 95); the two
+       lowest share "low", as under 60 reads in the reference. Cream figures: 4.5:1 or more on
+       every step; neighbours OKLab difference 4.2 or more. */
+    --mc-heat-0: #663b45;
+    --mc-heat-1: #663b45;
+    --mc-heat-2: #493b46;
+    --mc-heat-3: #303d45;
+    --mc-heat-4: #28594e;
+    --mc-heat-5: #20795d; /* the reference's #238566, darkened for 4.5:1 */
 
     /* GeoHistory tiers and Tradle outcomes */
     --mc-tier-perfect: var(--color-leaf-700);
@@ -129,12 +131,13 @@
     --mc-guess-4: #854a00;
     --mc-guess-5: #7a3018;
     --mc-guess-x: #68111c;
-    /* GeoHistory heatmap cells: each tier on the MapTap heat ramp step for its score band, so
-       the two round heatmaps read alike. */
-    --mc-geo-cell-perfect: var(--mc-heat-5);
-    --mc-geo-cell-great: var(--mc-heat-4);
-    --mc-geo-cell-ballpark: var(--mc-heat-2);
-    --mc-geo-cell-off: var(--mc-heat-0);
+    /* GeoHistory heatmap cells: each tier on the colour of the MapTap heat ramp step for its
+       score band before D134 (D114's ramp), kept when MapTap's palette changed, so the
+       categorical tiers keep their own distinctions. */
+    --mc-geo-cell-perfect: #0b7450;
+    --mc-geo-cell-great: #2a5b36;
+    --mc-geo-cell-ballpark: #735c23;
+    --mc-geo-cell-off: #75332f;
     --mc-geo-cell-zero: #3a434c;
     --mc-geo-cell-unknown: #505b66;
     /* What a profile's GeoHistory round shares are tinted from (towards the cell colours): the
@@ -4945,6 +4948,9 @@
   .mc-winners__more {
     display: none; /* the phones' first-screen affordance only (D129) */
   }
+  .mc-winners__title {
+    display: none; /* the phones' copy of the Daily winners heading only (D134) */
+  }
   /* The phones' shared winners panel (D131): no box at all from 640 px. */
   .mc-winners__panel,
   .mc-winners__frame,
@@ -5030,7 +5036,7 @@
     .mc-section__title,
     .mc-section--history .mc-section__title {
       font-family: var(--mc-font-ui);
-      font-size: 1.1rem;
+      font-size: 1.25rem; /* 1.1rem until D134 */
       font-style: normal;
       font-weight: 700;
       letter-spacing: 0.01em;
@@ -5040,6 +5046,41 @@
     .mc-section__icon,
     .mc-section__rule {
       display: none;
+    }
+    /* The section headings centred (D134). */
+    .mc-section--daily .mc-section__head,
+    .mc-section--history .mc-section__head {
+      justify-content: center;
+    }
+    /* The masthead's tagline in the warm cream (D134; gold from 640 px). */
+    .mc-tagline {
+      color: var(--ink);
+    }
+    /* Daily winners (D134): stacked, the heading shows centred at the top of the shared panel,
+       under the date controls, in the section headings' type (a copy, .mc-winners__title), the
+       real heading in the heading row being for assistive technology only; compact, the real
+       heading is centred in the heading row, the status still at its right. */
+    .mc-winners .mc-section__title {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+    .mc-winners__title {
+      display: block;
+      margin: 0.1rem 0 0.75rem;
+      font-family: var(--mc-font-ui);
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+      text-align: center;
+      color: var(--ink);
     }
 
     /* Daily winners: the status ("Today", or Back to today / Follow today) at the right of the
@@ -5136,6 +5177,7 @@
        below adds 0.214% of its base per px (about 70% of the extra height across the three
        screens, so a taller phone never needs more than it gains). */
     .mc-winners[data-layout="stacked"] {
+      gap: 0.5rem; /* the heading row, the panel and the pointer a little closer (D134) */
       --mc-stack-x: clamp(0px, 100vh - 844px, 100px);
       --mc-stack-x: clamp(0px, 100svh - 844px, 100px);
     }
@@ -5166,7 +5208,7 @@
     }
     .mc-winners[data-layout="stacked"] .mc-winners__body {
       --b: calc(var(--mc-bevel) - 0.5px);
-      padding: 0.6rem 0;
+      padding: 0.5rem 0; /* 0.6rem until D134 put the heading in the panel */
       background:
         linear-gradient(to top, color-mix(in srgb, var(--accent) 9%, transparent), transparent 50%),
         var(--surface-panel);
@@ -5177,7 +5219,42 @@
     .mc-winners[data-layout="stacked"] .mc-feats {
       flex: 1 0 auto;
       align-content: space-evenly;
-      gap: 0.6rem;
+      gap: 0.5rem; /* 0.6rem until D134 */
+    }
+    /* The heading at the panel's top; the screens' even spacing starts under it. */
+    .mc-winners[data-layout="stacked"] .mc-winners__title {
+      margin: 0.2rem 0 0;
+      line-height: 1.1;
+    }
+    /* Compact: the real heading centred in the heading row between equal side columns, the
+       status in the right one (a wider status, such as Back to today on the narrowest phones,
+       pushes the heading left rather than over it), the date bar on the row under them. */
+    .mc-winners[data-layout="compact"] .mc-section__head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+      align-items: center;
+    }
+    .mc-winners[data-layout="compact"] .mc-section__title {
+      position: static;
+      grid-column: 2;
+      grid-row: 1;
+      width: auto;
+      height: auto;
+      margin: 0;
+      overflow: visible;
+      clip-path: none;
+    }
+    .mc-winners[data-layout="compact"] .mc-section__controls > :not(.mc-stepper) {
+      grid-column: 3;
+      grid-row: 1;
+      justify-self: end;
+    }
+    .mc-winners[data-layout="compact"] .mc-section__controls > .mc-stepper {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .mc-winners[data-layout="compact"] .mc-winners__title {
+      display: none;
     }
     .mc-winners[data-layout="stacked"] .mc-feat {
       display: flex;
