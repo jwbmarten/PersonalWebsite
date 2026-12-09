@@ -13,7 +13,7 @@ import { screenNames } from "../../../lib/memorycard/arcade";
 import { boardsByGame, winnerSummary, type WinnerSummary } from "../../../lib/memorycard/transform";
 import type { Board, BoardEntry, Daily, GameSlug } from "../../../lib/memorycard/types";
 import { ArcadeCabinet, ArcadeLabel, ArcadeNames, ArcadeNote, ArcadePodium, ArcadeResult } from "../ui/ArcadeCabinet";
-import { CrtNames, CrtNote, CrtResult } from "../ui/CrtScreen";
+import { CrtContext, CrtNames, CrtNote, CrtResult } from "../ui/CrtScreen";
 import { FeatureCard } from "../ui/FeatureCard";
 import { CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
 import { useFadeOnScroll, useFirstScreenTop } from "../useFirstScreen";
@@ -97,8 +97,8 @@ export function SectionHead({ id, icon, title, controls }: {
  * (D104; the neutral screen from 640 px), with the winner(s), linked to their profiles, on the
  * screen; then the margin or tie with the player count. Since D109 the names lead, larger than
  * the result (in cream); since D117 in phosphor green. On phones (D117) the wide CRT screen holds
- * the game's chip, the winners and the result, and the context line is left to Daily results
- * (memorycard.css, .mc-winners). Solo puzzles, days without a winner and games nobody played say so.
+ * it all, stacked and centred since D132: the game's name, the winners, the result beside a small
+ * trophy, and the context line (memorycard.css, .mc-winners). Solo puzzles, days without a winner and games nobody played say so.
  */
 function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | undefined; summary: WinnerSummary | undefined }): JSX.Element {
   if (!summary) {
@@ -113,7 +113,8 @@ function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | u
         crt={
           <>
             <CrtNames game={game} players={players} />
-            <CrtResult value={formatResult(result)} unit={resultUnit(result, true)} />
+            <CrtResult value={formatResult(result)} unit={resultUnit(result)} trophy={summary.kind === "winners"} />
+            <CrtContext parts={winnerContext(board, summary)} />
           </>
         }
         screen={(variant) => {
@@ -140,7 +141,12 @@ function WinnerCard({ game, board, summary }: { game: GameSlug; board: Board | u
   return (
     <FeatureCard game={game} wide="screen" trophy muted context={winnerContext(board, summary)}
       screen={() => <ArcadeNote>{summary.kind === "no-winner" ? summary.reason : "No results"}</ArcadeNote>}
-      crt={<CrtNote>{summary.kind === "no-winner" ? summary.reason : "No results"}</CrtNote>} />
+      crt={
+        <>
+          <CrtNote>{summary.kind === "no-winner" ? summary.reason : "No results"}</CrtNote>
+          <CrtContext parts={winnerContext(board, summary)} />
+        </>
+      } />
   );
 }
 

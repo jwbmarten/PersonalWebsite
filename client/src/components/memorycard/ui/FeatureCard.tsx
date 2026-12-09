@@ -11,7 +11,8 @@
 // A trophy card (Daily winners, D106) leads its phone row with the owner's gold pixel-art trophy
 // in place of the laurel emblem; from 640 px the trophy is part of the screen's content.
 // Daily winners on phones (D117, the owner's mockup) show the wide CRT screen instead of the
-// compact cabinet: the chip, the winners and the result all on the screen (ui/CrtScreen.tsx).
+// compact cabinet: since D132 the screen alone, centred, with the game's name in pixel type at
+// its top (no chip or emblem), then the winners, the result and the context (ui/CrtScreen.tsx).
 // Both displays are rendered and the stylesheet shows one; their images load lazily, so the
 // hidden one isn't fetched. Names that don't fit a display's screen go beside it.
 import { Fragment, type CSSProperties, type JSX, type ReactNode } from "react";
@@ -20,7 +21,7 @@ import type { ArcadeVariant } from "../../../lib/memorycard/arcade";
 import { GAMES } from "../../../lib/memorycard/games";
 import type { GameSlug } from "../../../lib/memorycard/types";
 import { ArcadeCabinet } from "./ArcadeCabinet";
-import { CrtScreen } from "./CrtScreen";
+import { CrtGame, CrtScreen } from "./CrtScreen";
 import { GameIcon, LaurelTrophyIcon } from "./icons";
 import { PixelTrophy } from "./PixelTrophy";
 
@@ -45,8 +46,9 @@ interface FeatureCardProps {
   titled?: boolean;
   /** The pixel-art trophy (Daily winners, D106) instead of the laurel emblem on phones. */
   trophy?: boolean;
-  /** The phones' wide CRT screen's content (Daily winners, D117): the winners and the result, or a
-   *  note; the game's chip is added at its top left. Without it, phones show the compact cabinet. */
+  /** The phones' wide CRT screen's content (Daily winners, D117): the winners, the result and the
+   *  context, or a note; the game's name is added at its top (D132). Without it, phones show the
+   *  compact cabinet. */
   crt?: ReactNode;
   /** Nothing won or nothing yet: the emblem dims. */
   muted?: boolean;
@@ -62,8 +64,8 @@ export function FeatureCard({ game, wide, screen, label, headline, headlineSize:
   const sizeClass = size === "l" ? "" : ` mc-feat__headline--${size}`;
   const headlineStyle = headlineWord ? ({ "--mc-headline-word": headlineWord } as CSSProperties) : undefined;
   const phoneHeadline = crt === undefined ? headline?.("compact") : undefined;
-  const chip = (className = "") => (
-    <span className={`mc-feat__game mc-slant${className}`}>
+  const chip = (
+    <span className="mc-feat__game mc-slant">
       <GameIcon game={game} className="mc-feat__game-icon" />
       {GAMES[game].name}
     </span>
@@ -73,10 +75,10 @@ export function FeatureCard({ game, wide, screen, label, headline, headlineSize:
     <li className={`mc-feat mc-feat--${game} mc-feat--${wide}${crt !== undefined ? " mc-feat--crt" : ""}${titled ? " mc-feat--titled" : ""}${muted ? " mc-feat--muted" : ""}`}>
       <div className="mc-feat__card mc-bevel">
         {trophy ? <PixelTrophy className="mc-feat__emblem" /> : <LaurelTrophyIcon className="mc-feat__emblem" />}
-        {chip()}
+        {chip}
         {crt !== undefined ? (
           <CrtScreen className="mc-feat__crt">
-            {chip(" mc-crt__chip")}
+            <CrtGame game={game} />
             {crt}
           </CrtScreen>
         ) : (

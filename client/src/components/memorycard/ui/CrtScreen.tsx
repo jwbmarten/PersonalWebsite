@@ -1,17 +1,21 @@
 // The wide CRT screen (D117): the phones' Daily winners. The owner's screen-only-wide.png, drawn
 // as a nine-slice by the stylesheet (memorycard.css, .mc-crt) at one fixed scale, over a dark
-// glass, with the HTML (the game's chip, the winners and the result) inside the opening. The
-// geometry is lib/memorycard/arcade.ts (WIDE_SCREEN).
+// glass, with the HTML inside the opening: since D132 stacked and centred, the game's name, the
+// winners, the result beside a small trophy and the context line. The geometry is
+// lib/memorycard/arcade.ts (WIDE_SCREEN).
 //
 // The screen is as tall as its content needs, in whole scanline periods: the artwork's repeated
 // band is one period, so its scanlines always meet the bottom slice's without a seam. The content
 // is measured, not constrained, so long names and ties wrap and the screen grows with them.
 import { Fragment, useLayoutEffect, useRef, type CSSProperties, type JSX, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { longestWord } from "../../../lib/memorycard/achievements";
+import { longestWord, type ContextPart } from "../../../lib/memorycard/achievements";
 import { WIDE_SCREEN_SCALE, wideScreenLayout, wideScreenRows } from "../../../lib/memorycard/arcade";
 import { routes } from "../../../lib/memorycard/routes";
+import { GAMES } from "../../../lib/memorycard/games";
 import type { GameSlug, Player } from "../../../lib/memorycard/types";
+import { GameIcon } from "./icons";
+import { PixelTrophy } from "./PixelTrophy";
 
 const LAYOUT = wideScreenLayout(WIDE_SCREEN_SCALE) as CSSProperties;
 
@@ -43,8 +47,19 @@ export function CrtScreen({ className, children }: { className?: string; childre
   );
 }
 
+/** The game's name at the top of the screen (D132): the pixel face in the game's colour, with
+ *  its icon; no chip. */
+export function CrtGame({ game }: { game: GameSlug }): JSX.Element {
+  return (
+    <p className="mc-crt__game">
+      <GameIcon game={game} className="mc-crt__game-icon" />
+      {GAMES[game].name}
+    </p>
+  );
+}
+
 /**
- * The winners on the wide screen: the pixel face in phosphor green, left-aligned, each linked to
+ * The winners on the wide screen: the pixel face in phosphor green, centred (D132), each linked to
  * their profile for that game. As large as the name column allows on one line, or on two at a
  * smaller size, whichever is larger; never larger than the longest word allows, so names wrap
  * between words (and break inside one only as a last resort; never truncated).
@@ -65,12 +80,33 @@ export function CrtNames({ game, players }: { game: GameSlug; players: Player[] 
   );
 }
 
-/** The result on the right, in cream, its unit under it, past a thin divider. */
-export function CrtResult({ value, unit }: { value: ReactNode; unit?: ReactNode }): JSX.Element {
+/** The result under a short divider (D132), in cream, its unit under it; a win puts the small
+ *  pixel trophy beside it. */
+export function CrtResult({ value, unit, trophy }: { value: ReactNode; unit?: ReactNode; trophy?: boolean }): JSX.Element {
   return (
-    <p className="mc-crt__result">
-      <strong className="mc-crt__value">{value}</strong>
-      {unit && <span className="mc-crt__unit">{unit}</span>}
+    <div className="mc-crt__result">
+      {trophy && <PixelTrophy className="mc-crt__trophy" />}
+      <p className="mc-crt__figure">
+        <strong className="mc-crt__value">{value}</strong>
+        {unit && <span className="mc-crt__unit">{unit}</span>}
+      </p>
+    </div>
+  );
+}
+
+/** The margin or tie and the player count (D132): plain parts joined by middots, `strong` ones
+ *  emphasised. */
+export function CrtContext({ parts }: { parts: ContextPart[] }): JSX.Element | null {
+  if (parts.length === 0) return null;
+  return (
+    <p className="mc-crt__context">
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="mc-crt__sep" aria-hidden="true"> · </span>}
+          {i > 0 && <span className="mc-sr-only">, </span>}
+          {part.strong ? <strong className="mc-crt__part">{part.text}</strong> : <span className="mc-crt__part">{part.text}</span>}
+        </Fragment>
+      ))}
     </p>
   );
 }
