@@ -10,6 +10,15 @@
 - Never expose `.env`, tokens, SSH private keys, database dumps, or visitor IPs. Use `.env.example` for local setup only. Do not read secret values unnecessarily. Do not commit generated dist, node_modules, or local credentials.
 - Do not run SSH, rsync apply, registry pushes, production commands, or deploy scripts in apply/publish mode without explicit user approval. Never overwrite production `.env`, remove production volumes, or run `docker compose down -v` on production. Production uses both `docker-compose.yml` and `docker-compose.prod.yml` explicitly. Raspberry Pi images require ARM64.
 - Prefer focused changes; do not bundle refactors, dependency upgrades, or cleanup into unrelated work. Review npm audit results separately. `*:Zone.Identifier` sidecars are gitignored; delete any that appear rather than committing them.
+
+## Scale the process to the change
+
+The owner's standing rule: match planning, verification and documentation to the change's complexity and risk. A simple visual adjustment stays a simple visual adjustment.
+
+- **Small visual and CSS refinements:** make the change directly, without an extensive planning phase; inspect only the relevant components and stylesheets; capture at most 2–3 representative screenshots; run the relevant lightweight frontend checks (build, lint, `npm test`); give a brief summary and leave the preview running for review.
+- For those, don't run exhaustive viewport matrices, pixel-by-pixel comparisons across unrelated pages, elaborate temporary test scripts, multi-file documentation updates, or backend or bot tests for frontend-only changes. One `docs/decisions.md` row is enough where a decision is worth recording.
+- **Reserve** comprehensive regression testing, extensive documentation and production verification for substantial architectural changes, data integrity concerns, security changes and production releases.
+- This scales the defaults above (the "Typical local checks" and the docs to read and update); it doesn't relax the security, secrets, deployment-approval or commit rules.
 - Before finishing, summarize changes, checks actually performed, known limitations, and any deployment implications. Do not commit or push unless requested.
 
 ## Frontend conventions (`client/src/`)
