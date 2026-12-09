@@ -5062,6 +5062,12 @@
     .mc-section__rule {
       display: none;
     }
+    /* Historical stats as far below Daily results as Daily results' heading is below the winners'
+       panel on phones, where the "Daily results" pointer (about 3 rem) and its gap sit in
+       between (D137). */
+    .mc-section + .mc-section--history {
+      margin-top: calc(var(--mc-winners-after) + 3.45rem);
+    }
     /* The section headings centred (D134). */
     .mc-section--daily .mc-section__head,
     .mc-section--history .mc-section__head {
