@@ -79,7 +79,7 @@
     --mc-arcade-screen-size: min(100%, 15rem);
     --mc-arcade-pb-size: min(100%, 14.5rem);
     --mc-section-gap: 2.5rem; /* between the Overview's sections (D92) */
-    --mc-game-gap: 1.75rem; /* between games in Daily results */
+    --mc-game-gap: 2.25rem; /* between games in Daily results (1.75rem until D136) */
     --mc-pair-gap: 0.85rem; /* between a game's results and its breakdown */
     --mc-gap: 1.5rem; /* between panels and sections */
     --mc-gap-sm: 1.25rem;
@@ -624,6 +624,10 @@
   }
   .mc-section + .mc-section {
     margin-top: var(--mc-section-gap);
+  }
+  /* Historical stats as far below Daily results as Daily results is below the winners (D136). */
+  .mc-section + .mc-section--history {
+    margin-top: var(--mc-winners-after);
   }
   .mc-section__head {
     display: flex;
@@ -2449,7 +2453,7 @@
     padding-bottom: 0.35rem;
     background: #1c2b35;
   }
-  .mc-geo-key__swatch--plain {
+  .mc-geo-key__swatch.mc-geo-key__swatch--plain {
     min-width: 0;
     padding: 0;
     box-shadow: none;
@@ -5431,7 +5435,7 @@
       --mc-winners-space: 2.75rem; /* 44px */
       --mc-winners-after: 3.5rem; /* 56px */
       --mc-section-gap: 3rem;
-      --mc-game-gap: 1.6rem;
+      --mc-game-gap: 2.1rem; /* 1.6rem until D136 */
       --mc-gap: 1.1rem;
       --mc-gap-sm: 0.95rem;
       --mc-gap-lg: 1.3rem;
