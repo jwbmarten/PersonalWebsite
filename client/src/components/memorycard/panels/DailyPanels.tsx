@@ -15,7 +15,7 @@ import type { Board, BoardEntry, Daily, GameSlug } from "../../../lib/memorycard
 import { ArcadeCabinet, ArcadeLabel, ArcadeNames, ArcadeNote, ArcadePodium, ArcadeResult } from "../ui/ArcadeCabinet";
 import { CrtNames, CrtNote, CrtResult } from "../ui/CrtScreen";
 import { FeatureCard } from "../ui/FeatureCard";
-import { ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
+import { CalendarIcon, ChevronLeft, ChevronRight, TrophyIcon } from "../ui/icons";
 import { Inset } from "../ui/Inset";
 
 // --- Date stepper ---------------------------------------------------------------------------
@@ -43,6 +43,8 @@ export function DateStepper({ date, max, onChange }: DateStepperProps): JSX.Elem
         <span className="whitespace-nowrap text-[length:var(--mc-date-size-phone)] sm:text-[length:var(--mc-date-size)]" aria-live="polite">
           {formatLongDate(date)}
         </span>
+        {/* Phones only (D128): says the date opens a picker, now that the bar has no fill. */}
+        <CalendarIcon className="mc-stepper__cal" />
         <input
           id={inputId}
           type="date"

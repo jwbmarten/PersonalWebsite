@@ -152,6 +152,14 @@ export function StarIcon(props: IconProps): JSX.Element {
   );
 }
 
+export function CalendarIcon(props: IconProps): JSX.Element {
+  return (
+    <Svg {...props}>
+      <path d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2ZM5 10v9h14v-9H5Zm0-4v2h14V6H5Zm2 6h3v3H7v-3Z" />
+    </Svg>
+  );
+}
+
 export function ChevronLeft(props: IconProps): JSX.Element {
   return (
     <Svg {...props}>

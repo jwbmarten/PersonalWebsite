@@ -2839,6 +2839,7 @@
   .mc-live {
     display: inline-flex;
     align-items: center;
+    margin: 0;
     gap: 0.45rem;
     font-family: var(--mc-font-ui);
     font-size: 0.78rem;
@@ -4921,6 +4922,169 @@
   .mc-award-tip__name {
     font-weight: 700;
     color: var(--color-sun-300);
+  }
+
+  /* --- Phones (D128) --------------------------------------------------------------------------
+     Below 640 px the controls step back so the artwork and the Daily winners lead: a quiet single
+     row of navigation tabs, a smaller masthead, plain section headings and a flat date bar. Tablet
+     and desktop are untouched. */
+  .mc-stepper__cal {
+    display: none; /* the calendar hint is for the phones' flat date bar only */
+  }
+  @media (max-width: 639px) {
+    .mc-root {
+      --mc-masthead-mb: 1.5rem;
+      --mc-winners-space: 1.5rem; /* the Daily winners right under the masthead's own margin */
+    }
+
+    /* Navigation: four equal tabs, icon over an upright label; no frame, fills or chamfers.
+       Inactive slate, the current one gold with a thin gold underline. 48 px tall. */
+    .mc-nav {
+      max-width: none;
+      filter: none;
+    }
+    .mc-nav .mc-bevel,
+    .mc-nav .mc-slant {
+      clip-path: none;
+    }
+    .mc-nav__frame {
+      padding: 0;
+      background: none;
+    }
+    .mc-nav__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0;
+      padding: 0;
+      background: none;
+    }
+    .mc-nav__link {
+      position: relative;
+      flex-direction: column;
+      gap: 0.2rem;
+      min-height: 3rem;
+      padding: 0.35rem 0.1rem;
+      background: none;
+      color: var(--ink-muted);
+      font-family: var(--mc-font-ui);
+      font-size: 0.75rem;
+      font-style: normal;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      line-height: 1.1;
+      text-transform: none;
+    }
+    .mc-nav__icon {
+      width: 1.3rem;
+      height: 1.3rem;
+      color: currentColor;
+    }
+    .mc-nav__link:hover {
+      background: none;
+      color: var(--ink);
+    }
+    .mc-nav__link[aria-current="page"] {
+      background: none;
+      color: var(--accent);
+    }
+    .mc-nav__link[aria-current="page"]::after {
+      content: "";
+      position: absolute;
+      left: 22%;
+      right: 22%;
+      bottom: 0;
+      height: 2px;
+      border-radius: 1px;
+      background: var(--accent);
+    }
+    .mc-root .mc-nav__link:focus-visible,
+    .mc-root .mc-nav__link[aria-current="page"]:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -3px;
+    }
+
+    /* Overview section headings: smaller, upright, cream; no icon or rule. */
+    .mc-section__title,
+    .mc-section--history .mc-section__title {
+      font-family: var(--mc-font-ui);
+      font-size: 1.1rem;
+      font-style: normal;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      text-transform: none;
+      color: var(--ink);
+    }
+    .mc-section__icon,
+    .mc-section__rule {
+      display: none;
+    }
+
+    /* Daily winners: the status ("Today", or Back to today / Follow today) at the right of the
+       heading row, the date bar on its own row under it (the controls' box steps aside). */
+    .mc-winners .mc-section__head {
+      gap: 0.35rem 0.75rem;
+    }
+    .mc-winners .mc-section__controls {
+      display: contents;
+    }
+    .mc-winners .mc-section__controls > .mc-stepper {
+      order: 2;
+      flex-basis: 100%;
+    }
+    .mc-winners .mc-section__controls > :not(.mc-stepper) {
+      order: 1;
+      margin-left: auto;
+    }
+    .mc-winners .mc-live {
+      gap: 0.4rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      text-transform: none;
+    }
+    .mc-live__prefix {
+      display: none;
+    }
+    .mc-winners .mc-live__dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--mc-gain) 25%, transparent);
+    }
+
+    /* The date bar: flat, the chevrons in 44 px targets either side, the date centred between
+       them in medium cream with a small calendar. */
+    .mc-winners .mc-stepper {
+      gap: 0;
+    }
+    .mc-winners .mc-stepper__button {
+      width: 2.75rem;
+      min-height: 2.75rem;
+      background: none;
+      border: 0;
+      color: var(--ink-muted);
+    }
+    .mc-winners .mc-stepper__button:hover:not(:disabled) {
+      background: none;
+      color: var(--ink);
+    }
+    .mc-winners .mc-stepper__button:disabled {
+      color: rgb(245 233 206 / 0.2);
+    }
+    .mc-winners .mc-stepper__date {
+      gap: 0.45rem;
+      padding: 0.25rem 0.5rem;
+      background: none;
+      border: 0;
+      color: var(--ink);
+      font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+    .mc-stepper__cal {
+      display: block;
+      flex: none;
+      width: 0.95rem;
+      height: 0.95rem;
+      color: var(--ink-muted);
+    }
   }
 
   /* --- Density (D87) ----------------------------------------------------------------------------

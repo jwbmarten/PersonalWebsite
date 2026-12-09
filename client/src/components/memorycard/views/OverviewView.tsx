@@ -272,9 +272,12 @@ export function OverviewView(): JSX.Element {
 function TodayStatus({ following, isToday, onFollow }: { following: boolean; isToday: boolean; onFollow: () => void }): JSX.Element {
   if (following) {
     return (
-      <p className="mc-live m-0" title="Shows today in New York and updates as results arrive">
+      <p className="mc-live" title="Shows today in New York and updates as results arrive">
         <span className="mc-live__dot" aria-hidden="true" />
-        Live · today
+        {/* "Live · today"; on phones just "Today" beside the heading (D128). */}
+        <span>
+          <span className="mc-live__prefix">Live · </span>Today
+        </span>
       </p>
     );
   }

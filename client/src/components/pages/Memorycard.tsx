@@ -109,8 +109,9 @@ export default function Memorycard(): JSX.Element {
         </a>
       </div>
       {/* The view navigation sticks to the top on a solid band of the page colour, so it never
-          floats over the dashboard's content (D127; above the logo again, as in D91). */}
-      <div className="mc-sitebar sticky top-0 z-50 px-3 py-1.5 sm:px-5 md:py-2 lg:px-8 2xl:px-12">
+          floats over the dashboard's content (D127; above the logo again, as in D91). Below 640 px
+          it is a quieter single row of tabs, icon over label (D128). */}
+      <div className="mc-sitebar sticky top-0 z-50 px-3 sm:px-5 sm:py-1.5 md:py-2 lg:px-8 2xl:px-12">
         <nav aria-label="Memorycard views" className="mc-nav mx-auto">
           <div className="mc-nav__frame mc-bevel">
             <ul className="mc-nav__list mc-bevel">
@@ -126,7 +127,7 @@ export default function Memorycard(): JSX.Element {
           </div>
         </nav>
       </div>
-      <div className="mx-auto w-full max-w-[var(--mc-shell-max)] px-3 pt-5 pb-8 sm:px-5 lg:px-8 lg:pt-7 2xl:px-12">
+      <div className="mx-auto w-full max-w-[var(--mc-shell-max)] px-3 pt-4 pb-8 sm:px-5 sm:pt-5 lg:px-8 lg:pt-7 2xl:px-12">
         {/* The synthetic league (?preview=1) shows the dashboard exactly as in production, so it has
             no banner (leave it with ?preview=0); the forced test states keep theirs. Either way the
             preview exists only on the development server. */}

@@ -4,11 +4,12 @@ import logo from "../../assets/memorycard/memorycard-logo.png";
 /**
  * The dashboard's masthead, centred above the view tabs: the supplied logo (cropped by CSS, never
  * redrawn; always static, the intro plays in the boot splash since D90), the tagline and the
- * games line.
+ * games line. On phones (D128) the logo is smaller (200 px at a 390 px viewport, in proportion on
+ * narrower ones), so the Daily winners lead the first screen.
  */
 export function LogoBlock(): JSX.Element {
   return (
-    <div className="mx-auto flex w-full max-w-[280px] flex-col items-center gap-2.5 sm:max-w-[var(--mc-logo-max)]">
+    <div className="mx-auto flex w-full max-w-[min(200px,51.3vw)] flex-col items-center gap-1.5 sm:max-w-[var(--mc-logo-max)] sm:gap-2.5">
       <h1 className="m-0 w-full">
         <span className="mc-logo block w-full">
           <img src={logo} alt="Memorycard" width={1448} height={1086} decoding="async" />

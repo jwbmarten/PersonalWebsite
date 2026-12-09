@@ -41,10 +41,16 @@ html[data-mc] body,
 html[data-mc] #root {
   background-color: #10151f; /* Memorycard's --surface-page */
 }
-/* Memorycard's sticky navigation band (D127; about 85 px on phones, 67 px from 768 px): keyboard
-   focus and scrolled-to sections (a Leaderboards ?game=) stop a little below it, never under it. */
+/* Memorycard's sticky navigation band (D127; 49 px on phones since D128, 85 px at 640–767 px,
+   67 px from 768 px): keyboard focus and scrolled-to sections (a Leaderboards ?game=) stop a
+   little below it, never under it. */
 html[data-mc] {
-  scroll-padding-top: 6rem;
+  scroll-padding-top: 4rem;
+}
+@media (min-width: 640px) {
+  html[data-mc] {
+    scroll-padding-top: 6rem;
+  }
 }
 @media (min-width: 768px) {
   html[data-mc] {
