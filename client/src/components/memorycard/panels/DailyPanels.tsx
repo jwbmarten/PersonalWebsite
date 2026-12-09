@@ -157,7 +157,7 @@ export function WinnersStrip({ daily, controls, next }: {
 }): JSX.Element {
   const boards = daily ? boardsByGame(daily) : {};
   const ref = useRef<HTMLElement>(null);
-  const more = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
   useFirstScreenTop(ref);
   useFadeOnScroll(more);
   // Phones (D129): to the next section, below the sticky navigation (the page's scroll padding);
@@ -173,23 +173,28 @@ export function WinnersStrip({ daily, controls, next }: {
   return (
     <section ref={ref} className="mc-section mc-winners" aria-labelledby="mc-winners-title">
       <SectionHead id="mc-winners-title" icon={<TrophyIcon className="mc-section__icon" />} title="Daily winners" controls={controls} />
-      <ul className="mc-feats">
-        {GAME_SLUGS.map((game) => (
-          <WinnerCard key={game} game={game} board={boards[game]} summary={daily ? winnerSummary(boards[game]) : undefined} />
-        ))}
-      </ul>
-      {/* Phones only (D129, D130): the first screen is the day's scoreboard, closed by a quiet
-          pointer to what follows, held to the bottom of the screen on short phones and faded out
-          as the page scrolls. Hidden from 640 px. */}
-      <div ref={more} className="mc-winners__more">
-        <button type="button" className="mc-winners__more-button" onClick={goNext}>
-          <span>
-            <span className="mc-sr-only">Go to </span>
-            {next.title}
-          </span>
-          <ChevronDown className="mc-winners__more-icon" />
-        </button>
+      {/* On phones (D131) one shared panel, the Medal Chest's frame and gold-tinted ground, holds
+          the three winners as rows; from 640 px these wrappers have no box (display: contents). */}
+      <div className="mc-winners__panel">
+        <div className="mc-winners__frame">
+          <div className="mc-winners__body">
+            <ul className="mc-feats">
+              {GAME_SLUGS.map((game) => (
+                <WinnerCard key={game} game={game} board={boards[game]} summary={daily ? winnerSummary(boards[game]) : undefined} />
+              ))}
+            </ul>
+          </div>
+        </div>
       </div>
+      {/* Phones only (D129, D131): the first screen is the day's scoreboard, closed by a quiet
+          pointer to what follows, faded out as the page scrolls. Hidden from 640 px. */}
+      <button ref={more} type="button" className="mc-winners__more" onClick={goNext}>
+        <span>
+          <span className="mc-sr-only">Go to </span>
+          {next.title}
+        </span>
+        <ChevronDown className="mc-winners__more-icon" />
+      </button>
     </section>
   );
 }

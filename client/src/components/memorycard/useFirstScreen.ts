@@ -33,15 +33,15 @@ export function useFirstScreenTop(ref: RefObject<HTMLElement | null>): void {
   }, [ref]);
 }
 
-/** Scroll, in px, over which the phones' "Daily results" pointer fades out (D130). */
-const FADE_DISTANCE = 96;
+/** Scroll, in px, over which the phones' "Daily results" pointer fades out (D130; 60 since D131). */
+const FADE_DISTANCE = 60;
 /** With reduced motion it simply hides once the page has scrolled this far. */
 const REDUCED_HIDE_AT = 24;
 
 /**
- * The phones' "Daily results" pointer (D130): fully visible at the top of the page, fading as
- * the page scrolls (quickly at first) and hidden, out of the tab order and untappable, after
- * FADE_DISTANCE px. With reduced motion there is no gradual fade: it shows at the top and is
+ * The phones' "Daily results" pointer (D130, D131): fully visible at the top of the page, fading
+ * smoothly as the page scrolls and hidden, out of the tab order and untappable, after
+ * FADE_DISTANCE px; only its opacity and visibility change, so nothing moves. With reduced motion there is no gradual fade: it shows at the top and is
  * hidden once scrolled. Scroll-linked, one style write per frame at most.
  */
 export function useFadeOnScroll(ref: RefObject<HTMLElement | null>): void {
@@ -53,7 +53,7 @@ export function useFadeOnScroll(ref: RefObject<HTMLElement | null>): void {
       const y = Math.max(0, window.scrollY);
       const opacity = reduced.matches
         ? (y < REDUCED_HIDE_AT ? 1 : 0)
-        : Math.max(0, 1 - y / FADE_DISTANCE) ** 1.6;
+        : Math.max(0, 1 - y / FADE_DISTANCE);
       el.style.opacity = String(opacity);
       el.style.visibility = opacity === 0 ? "hidden" : "";
     };
