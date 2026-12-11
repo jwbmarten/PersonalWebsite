@@ -4,7 +4,9 @@
 // The screen holds the content of both phone layouts (D133), and the stylesheet shows one: the
 // compact row (D117: the game's chip at the top left, the winners, the result on the right) or
 // the stacked screen (D132: the game's name, the winners, the result beside a small trophy and
-// the context line, centred).
+// the context line, centred). From 640 px (D145, D146) the Daily winners show the stacked
+// screen too, larger (DESKTOP_SCREEN_SCALE), in place of the cards, a row of three kept equal in
+// height.
 //
 import { Fragment, useLayoutEffect, useRef, type CSSProperties, type JSX, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -15,13 +17,13 @@ import { fitCrtScreen } from "./crtFit";
 import { routes } from "../../../lib/memorycard/routes";
 import { GAMES } from "../../../lib/memorycard/games";
 import type { GameSlug, Player } from "../../../lib/memorycard/types";
-import { GameIcon } from "./icons";
 import { PixelTrophy } from "./PixelTrophy";
 
 const LAYOUT = wideScreenLayout(WIDE_SCREEN_SCALE) as CSSProperties;
 const DESKTOP_LAYOUT = wideScreenLayout(DESKTOP_SCREEN_SCALE) as CSSProperties;
-/** Where the stylesheet shows the screen at its desktop size (memorycard.css, .mc-winners). */
-const DESKTOP = "(min-width: 1024px)";
+/** Where the stylesheet shows the screen at its desktop size, in a row of three (memorycard.css,
+ *  .mc-winners). */
+const DESKTOP = "(min-width: 640px)";
 
 export function CrtScreen({ className, children }: { className?: string; children: ReactNode }): JSX.Element {
   const screen = useRef<HTMLDivElement>(null);
@@ -41,7 +43,7 @@ export function CrtScreen({ className, children }: { className?: string; childre
   }, [scale]);
 
   return (
-    <div ref={screen} className={`mc-crt${className ? ` ${className}` : ""}`} style={desktop ? DESKTOP_LAYOUT : LAYOUT} data-crt-scale={scale}>
+    <div ref={screen} className={`mc-crt${className ? ` ${className}` : ""}`} style={desktop ? DESKTOP_LAYOUT : LAYOUT} data-crt-scale={scale} data-crt-equal={desktop ? "" : undefined}>
       <span className="mc-crt__glass" aria-hidden="true" />
       <span className="mc-crt__frame" aria-hidden="true" />
       <div ref={content} className="mc-crt__content">{children}</div>
@@ -50,11 +52,10 @@ export function CrtScreen({ className, children }: { className?: string; childre
 }
 
 /** The game's name at the top of the stacked screen (D132): the pixel face in the game's colour,
- *  with its icon; no chip. */
+ *  between two thin lines in that colour (D146); no chip or icon. */
 export function CrtGame({ game }: { game: GameSlug }): JSX.Element {
   return (
     <p className="mc-crt__game">
-      <GameIcon game={game} className="mc-crt__game-icon" />
       {GAMES[game].name}
     </p>
   );

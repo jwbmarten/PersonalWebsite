@@ -1243,15 +1243,27 @@
       font-size: 1.3rem;
     }
   }
-  /* Daily winners from 1024px (2026-12-10, the owner's reference): each card becomes the stacked
-     CRT screen alone, enlarged (DESKTOP_SCREEN_SCALE) to fill the card's former footprint: no
-     card ground, chamfer, top bar, chip or shadow. Inside, centred: the game's name in pixel type
-     and its colour with its icon, the winners in phosphor green, the trophy beside the result, a
-     faint divider, then the margin or tie and the player count (the phones' D132 order). The
-     content's minimum height keeps the three screens equal (about 252px at 1440px); longer
-     names or ties wrap inside it. Tablets keep the cards; phones are unchanged. */
-  @media (min-width: 1024px) {
+  /* Daily winners from 640px (D145; tablets and the pixel type since D146, after the owner's
+     reference): each card becomes the stacked CRT screen alone, enlarged (DESKTOP_SCREEN_SCALE)
+     to fill the card's former footprint: no card ground, chamfer, top bar, chip or shadow.
+     Inside, centred, all in the pixel face: the game's name in its colour between two thin
+     lines in that colour, the winners in phosphor green, the trophy beside the result, a faint
+     divider, then the margin or tie and the player count, smaller and quieter. The content's
+     minimum height sets the footprint (about 252px at 1440px); the three screens of the row are
+     always equally tall (crtFit.ts), so a tie that wraps grows all three together. Narrower
+     columns (below 1024px) take smaller type and spacing. Phones are unchanged here. */
+  @media (min-width: 640px) {
     .mc-winners .mc-feat--crt {
+      --mc-w-pad-y: 1rem;
+      --mc-w-pad-x: 1.25rem;
+      --mc-w-min: 13rem;
+      --mc-w-game: 1.45rem;
+      --mc-w-name: 3.2rem;
+      --mc-w-name-2: 2.1rem;
+      --mc-w-trophy: 52px;
+      --mc-w-value: 2.5rem;
+      --mc-w-unit: 1rem;
+      --mc-w-context: 1.15rem;
       filter: none;
     }
     .mc-winners .mc-feat--crt .mc-feat__card {
@@ -1271,8 +1283,8 @@
     .mc-winners .mc-feat--crt .mc-feat__crt {
       display: flex;
       grid-area: display;
-      padding: calc(var(--mc-crt-open-t) + 1rem) calc(var(--mc-crt-open-r) + 1.25rem)
-        calc(var(--mc-crt-open-b) + 1rem) calc(var(--mc-crt-open-l) + 1.25rem);
+      padding: calc(var(--mc-crt-open-t) + var(--mc-w-pad-y)) calc(var(--mc-crt-open-r) + var(--mc-w-pad-x))
+        calc(var(--mc-crt-open-b) + var(--mc-w-pad-y)) calc(var(--mc-crt-open-l) + var(--mc-w-pad-x));
     }
     .mc-winners .mc-feat__crt .mc-crt__content {
       display: flex;
@@ -1280,56 +1292,55 @@
       align-items: center;
       justify-content: center;
       gap: 0;
-      min-height: 13rem;
+      min-height: var(--mc-w-min);
       text-align: center;
     }
     .mc-winners .mc-feat__crt .mc-crt__game {
-      display: inline-flex;
+      align-self: stretch;
+      display: flex;
       align-items: center;
-      gap: 0.45rem;
-      margin: 0 0 0.55rem;
+      gap: 0.75em;
+      margin: 0 0 0.5rem;
       font-family: var(--mc-font-pixel);
-      font-size: 1.35rem;
+      font-size: var(--mc-w-game);
       line-height: 1;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--mc-feat-line);
-    }
-    .mc-winners .mc-feat__crt .mc-crt__game-icon {
-      flex: none;
-      width: 0.9em;
-      height: 0.9em;
     }
     .mc-winners .mc-feat__crt .mc-crt__names {
       width: 100%;
     }
-    /* The phones' rule, larger: to 3.2rem on one line or 2.1rem on two, whichever is larger; never
-       larger than the longest word allows. */
+    /* The phones' rule, larger: as large as one line allows (to --mc-w-name) or two (to
+       --mc-w-name-2), whichever is larger; never larger than the longest word allows. */
     .mc-winners .mc-feat__crt .mc-crt__names-text {
       font-size: max(0.9rem, min(215cqw / var(--mc-crt-word, 6),
-        max(1rem, min(3.2rem, 250cqw / var(--mc-crt-len, 6)), min(2.1rem, 480cqw / var(--mc-crt-len, 6)))));
+        max(1rem, min(var(--mc-w-name), 250cqw / var(--mc-crt-len, 6)), min(var(--mc-w-name-2), 480cqw / var(--mc-crt-len, 6)))));
     }
     .mc-winners .mc-feat__crt .mc-crt__result {
       align-self: center;
       gap: 0.85rem;
       width: auto;
-      margin-top: 0.6rem;
+      margin-top: 0.55rem;
       padding: 0;
       border: 0;
     }
     .mc-winners .mc-feat__crt .mc-crt__trophy {
       display: block;
-      width: 52px; /* the artwork's own size: even pixels */
+      width: var(--mc-w-trophy); /* the artwork's own size from 1024px: even pixels */
     }
     .mc-winners .mc-feat__crt .mc-crt__figure {
-      gap: 0.25rem;
+      gap: 0.2rem;
     }
     .mc-winners .mc-feat__crt .mc-crt__value {
-      font-size: 2.5rem;
+      font-size: var(--mc-w-value);
     }
     .mc-winners .mc-feat__crt .mc-crt__unit {
-      font-size: 0.75rem;
-      letter-spacing: 0.16em;
+      font-family: var(--mc-font-pixel);
+      font-size: var(--mc-w-unit);
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      color: rgb(245 233 206 / 0.72);
     }
     .mc-winners .mc-feat__crt .mc-crt__unit-long {
       display: inline;
@@ -1337,24 +1348,63 @@
     .mc-winners .mc-feat__crt .mc-crt__context {
       display: block;
       width: 80%;
-      margin: 0.75rem 0 0;
-      padding-top: 0.6rem;
+      margin: 0.7rem 0 0;
+      padding-top: 0.55rem;
       border-top: 1px solid color-mix(in srgb, var(--mc-crt-name) 22%, transparent);
-      font-family: var(--mc-font-ui);
-      font-size: 0.9rem;
-      line-height: 1.25;
-      color: rgb(245 233 206 / 0.7);
+      font-family: var(--mc-font-pixel);
+      font-size: var(--mc-w-context);
+      line-height: 1.1;
+      letter-spacing: 0.03em;
+      color: rgb(245 233 206 / 0.62);
+    }
+    .mc-winners .mc-feat__crt .mc-crt__part {
+      white-space: nowrap; /* a narrow screen wraps at the separator, never inside a part */
     }
     .mc-winners .mc-feat__crt .mc-crt__part:is(strong) {
-      font-weight: 700;
-      color: var(--color-cream-50);
+      font-weight: 400; /* one weight in the pixel face: brighter, never faux bold */
+      color: rgb(245 233 206 / 0.88);
     }
     .mc-winners .mc-feat__crt .mc-crt__sep {
-      color: rgb(245 233 206 / 0.45);
+      color: rgb(245 233 206 / 0.4);
     }
     .mc-winners .mc-feat__crt .mc-crt__note {
       margin: 0.4rem 0;
       font-size: 1.4rem;
+    }
+  }
+  /* The game's name between two thin lines in its colour, subdued (D146): the Daily winners'
+     screens from 640px and the phones' stacked screens. */
+  .mc-crt__game::before,
+  .mc-crt__game::after {
+    content: "";
+    flex: 1 1 0;
+    min-width: 0.75rem;
+    max-width: 5.5em;
+    height: 2px;
+    background: color-mix(in srgb, currentColor 50%, transparent);
+  }
+  /* Tablets and small laptops: three narrower screens, the same layout a step smaller. */
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .mc-winners .mc-feat--crt {
+      --mc-w-pad-y: 0.7rem;
+      --mc-w-pad-x: 0.55rem;
+      --mc-w-min: 11rem;
+      --mc-w-game: 1.15rem;
+      --mc-w-name: 2.3rem;
+      --mc-w-name-2: 1.55rem;
+      --mc-w-trophy: 39px;
+      --mc-w-value: 1.95rem;
+      --mc-w-unit: 0.85rem;
+      --mc-w-context: 0.95rem;
+    }
+    .mc-winners .mc-feat__crt .mc-crt__game {
+      gap: 0.5em;
+    }
+    .mc-winners .mc-feat__crt .mc-crt__result {
+      gap: 0.6rem;
+    }
+    .mc-winners .mc-feat__crt .mc-crt__context {
+      width: 92%;
     }
   }
   /* Below 1024px the date controls take their own row under the heading. */
@@ -5459,9 +5509,10 @@
       text-align: center;
     }
     .mc-winners[data-layout="stacked"] .mc-crt__game {
-      display: inline-flex;
+      align-self: stretch;
+      display: flex;
       align-items: center;
-      gap: 0.4rem;
+      gap: 0.6em; /* between the name and its lines (D146) */
       margin: 0 0 calc(0.25rem + var(--mc-stack-x) * 0.0086);
       font-family: var(--mc-font-pixel);
       font-size: calc(0.9rem + var(--mc-stack-x) * 0.0308);
@@ -5469,11 +5520,6 @@
       letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--mc-feat-line);
-    }
-    .mc-winners[data-layout="stacked"] .mc-crt__game-icon {
-      flex: none;
-      width: 0.9em;
-      height: 0.9em;
     }
     .mc-winners[data-layout="stacked"] .mc-crt__names {
       width: 100%;
@@ -5505,8 +5551,10 @@
       font-size: calc(1.4rem + var(--mc-stack-x) * 0.048);
     }
     .mc-winners[data-layout="stacked"] .mc-crt__unit {
-      font-size: 0.55rem;
-      letter-spacing: 0.16em;
+      font-family: var(--mc-font-pixel); /* all the screen's text in the pixel face (D146) */
+      font-size: 0.75rem;
+      font-weight: 400;
+      letter-spacing: 0.14em;
     }
     .mc-winners[data-layout="stacked"] .mc-crt__unit-long {
       display: inline;
@@ -5514,14 +5562,15 @@
     .mc-winners[data-layout="stacked"] .mc-crt__context {
       display: block;
       margin: calc(0.25rem + var(--mc-stack-x) * 0.0086) 0 0;
-      font-family: var(--mc-font-ui);
-      font-size: 0.75rem;
-      line-height: 1.25;
-      color: rgb(245 233 206 / 0.7);
+      font-family: var(--mc-font-pixel);
+      font-size: 0.9rem;
+      line-height: 1.15;
+      letter-spacing: 0.03em;
+      color: rgb(245 233 206 / 0.62);
     }
     .mc-winners[data-layout="stacked"] .mc-crt__part:is(strong) {
-      font-weight: 700;
-      color: var(--color-cream-50);
+      font-weight: 400; /* one weight in the pixel face: brighter, never faux bold */
+      color: rgb(245 233 206 / 0.88);
     }
     .mc-winners[data-layout="stacked"] .mc-crt__sep {
       color: rgb(245 233 206 / 0.45);
