@@ -894,11 +894,11 @@ describe("Memorycard boot splash", () => {
     assert.equal(shouldPlaySplash(undefined, false), false);
   });
 
-  it("is bounded: the cap allows a late intro to finish, and a normal run lasts about four seconds", () => {
+  it("is bounded: the cap allows a late intro to finish, and a normal run lasts about three and a half seconds", () => {
     const { animationMs, holdMs, fadeMs, loadTimeoutMs, maxMs } = SPLASH_TIMING;
     assert.ok(maxMs >= loadTimeoutMs + animationMs + holdMs, "the cap would cut off an intro that arrives just in time");
     assert.ok(maxMs <= 6000);
-    assert.equal(animationMs, 3320, "the intro's own length (its frames' durations)");
+    assert.equal(animationMs, 2950, "the intro's own length (its frames' durations)");
     const total = animationMs + holdMs + fadeMs;
     assert.ok(total >= 3000 && total <= 4500, `visible for ${total} ms`);
   });

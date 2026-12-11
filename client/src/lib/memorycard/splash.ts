@@ -6,15 +6,15 @@
  * same key (a test keeps the two in step). */
 export const SPLASH_SESSION_KEY = "mc-splash-seen";
 
-const ANIMATION_MS = 3320;
+const ANIMATION_MS = 2950;
 const HOLD_MS = 250;
 const LOAD_TIMEOUT_MS = 1500;
 
-/** Timing in milliseconds. The visible splash is about animationMs + holdMs + fadeMs (3.8 s),
+/** Timing in milliseconds. The visible splash is about animationMs + holdMs + fadeMs (3.45 s),
  * plus however long the intro takes to arrive. */
 export const SPLASH_TIMING = {
-  /** The intro's own length (2026-12-10 artwork: 15 frames of 100 ms, the flicker at 500, 150, 100
-   * and 70 ms, then the finished logo for 1,000 ms). It plays once at its own speed; this only
+  /** The intro's own length (2026-12-11 artwork: 15 frames of 80 ms, the flicker at 500, 70, 50,
+   * 70 and 60 ms, then the final frame for 1,000 ms). It plays once at its own speed; this only
    * says when it has finished. */
   animationMs: ANIMATION_MS,
   /** The finished logo stays on screen this long after the intro ends, before the fade. */
