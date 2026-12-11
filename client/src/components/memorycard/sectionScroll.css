@@ -46,6 +46,16 @@
     min-width: 0;
     padding-block: 0.25rem;
   }
+  /* Screens taller than the view (data-tall, useSectionScroll.ts): trailing space between the
+     content and the "next" marker, inside the screen's snap area, so the last chart or table can
+     sit mid-view without mandatory snapping pulling to a neighbour; the marker stays at the
+     boundary. Short screens are unchanged. */
+  html[data-mc-snap] {
+    --mc-snap-trail: 30svh;
+  }
+  html[data-mc-snap] .mc-snap[data-tall] .mc-snap__content {
+    padding-bottom: var(--mc-snap-trail);
+  }
   html[data-mc-snap] .mc-snap__edge {
     flex: none;
     height: 1rem;

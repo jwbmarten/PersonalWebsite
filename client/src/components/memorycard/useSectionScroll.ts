@@ -87,17 +87,36 @@ function trackActiveScreen(bar: HTMLElement | null, fade: boolean): () => void {
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(update);
   };
+  // Screens taller than the view get data-tall (trailing space before their "next" marker, in
+  // sectionScroll.css), so their last chart or table can be centred without leaving the screen's
+  // snap area. Measured without that space, so adding it can't flip the result.
+  const measureTall = () => {
+    const visible = window.innerHeight - (bar ? bar.getBoundingClientRect().height : 0);
+    for (const el of document.querySelectorAll<HTMLElement>(".mc-snap")) {
+      const content = el.querySelector<HTMLElement>(".mc-snap__content");
+      const trail = content ? parseFloat(getComputedStyle(content).paddingBottom) || 0 : 0;
+      el.toggleAttribute("data-tall", el.offsetHeight - trail > visible + 1);
+    }
+  };
+  const onResize = () => {
+    measureTall();
+    schedule();
+  };
+  measureTall();
   update();
-  const observer = new ResizeObserver(schedule);
+  const observer = new ResizeObserver(onResize);
   observer.observe(document.body);
   window.addEventListener("scroll", schedule, { passive: true });
-  window.addEventListener("resize", schedule);
+  window.addEventListener("resize", onResize);
   return () => {
     cancelAnimationFrame(frame);
     observer.disconnect();
     window.removeEventListener("scroll", schedule);
-    window.removeEventListener("resize", schedule);
-    document.querySelectorAll(".mc-snap[data-active]").forEach((el) => el.removeAttribute("data-active"));
+    window.removeEventListener("resize", onResize);
+    document.querySelectorAll(".mc-snap[data-active], .mc-snap[data-tall]").forEach((el) => {
+      el.removeAttribute("data-active");
+      el.removeAttribute("data-tall");
+    });
     document.querySelectorAll<HTMLElement>(".mc-snap, .mc-winners").forEach((el) => el.style.removeProperty("--mc-snap-fade"));
     masthead?.style.removeProperty("--mc-snap-fade");
   };

@@ -89,6 +89,13 @@ function PerformanceTooltip({ active, payload, label }: TooltipContentProps<numb
 
 /** One game's group value per day, with days without a public puzzle left as gaps. */
 /** Date labels on the x axis: sparser on narrow screens, where "Nov 24" labels would crowd. */
+/** Chart tooltips, their cursor and active points, and Recharts' keyboard layer (which makes the
+ *  chart focusable) from 640 px only. On phones a finger scrolling across a chart kept opening
+ *  them, so there the charts are static: labels, values and the data tables carry the figures. */
+function useChartInteractive(): boolean {
+  return useMediaQuery("(min-width: 640px)");
+}
+
 function useDateTickGap(): number {
   return useMediaQuery("(min-width: 768px)") ? 24 : 36;
 }
@@ -117,6 +124,7 @@ export function PerformanceChart({ list, game, from, to, below }: {
   /** Under the plot, above the data-table toggle (the Overview's easiest and hardest puzzles). */
   below?: ReactNode;
 }): JSX.Element {
+  const interactive = useChartInteractive();
   // Keyed by the game's slug, as in the stacked charts, so the shared tooltip can name it.
   const days = performanceByDay(list, from, to).map((d) => ({ ...d, [game]: d.value }));
   const played = days.filter((d) => d.value !== null);
@@ -157,13 +165,13 @@ export function PerformanceChart({ list, game, from, to, below }: {
       below={below}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={days} margin={{ top: 8, right: 8, bottom: 0, left: -2 }}>
+        <LineChart accessibilityLayer={interactive} data={days} margin={{ top: 8, right: 8, bottom: 0, left: -2 }}>
           <CartesianGrid {...PERF_GRID} vertical={false} />
           <XAxis dataKey="date" tickFormatter={(d: string) => formatShortDate(d)} tick={PERF_TICK}
             axisLine={false} tickLine={false} minTickGap={tickGap} />
           <YAxis domain={axis.domain} reversed={axis.reversed} ticks={axis.ticks} interval={0} tick={PERF_TICK}
             tickFormatter={formatTick} axisLine={false} tickLine={false} width={44} />
-          <Tooltip {...chart.tooltip} content={PerformanceTooltip} />
+          {interactive && <Tooltip {...chart.tooltip} content={PerformanceTooltip} />}
           <Line type="linear" dataKey={game} name={GAMES[game].name} stroke={chart.line(game)} strokeWidth={2}
             strokeDasharray={tradle ? TRADLE_DASH : undefined}
             dot={{ r: 2.25, fill: chart.line(game), strokeWidth: 0 }} activeDot={{ r: 4.5 }}
@@ -187,6 +195,7 @@ export function PerformanceStack({ lists, from, to, aside }: {
   to: string;
   aside?: (game: GameSlug, list: PuzzleList) => ReactNode;
 }): JSX.Element {
+  const interactive = useChartInteractive();
   const rows = combinedPerformance(lists, from, to);
   const games = GAME_SLUGS.filter((g) => lists[g]);
   const tickGap = useDateTickGap();
@@ -211,13 +220,13 @@ export function PerformanceStack({ lists, from, to, aside }: {
               <div className="mc-perfstack__plot" role="img"
                 aria-label={`${GAMES[game].name}: the group's ${what} on each of ${played} days with public results; days without a puzzle are gaps.`}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 7, left: -2 }}>
+                  <LineChart accessibilityLayer={interactive} data={rows} margin={{ top: 8, right: 8, bottom: 7, left: -2 }}>
                     <CartesianGrid {...PERF_GRID} vertical={false} />
                     <XAxis dataKey="date" hide={!last} tickFormatter={(d: string) => formatShortDate(d)} tick={PERF_TICK}
                       axisLine={false} tickLine={false} minTickGap={tickGap} height={22} />
                     <YAxis domain={axis.domain} reversed={axis.reversed} ticks={[axis.domain[0], axis.domain[1]]} interval={0}
                       tick={PERF_TICK} tickFormatter={formatTick} axisLine={false} tickLine={false} width={44} />
-                    <Tooltip {...chart.tooltip} content={PerformanceTooltip} />
+                    {interactive && <Tooltip {...chart.tooltip} content={PerformanceTooltip} />}
                     <Line type="linear" dataKey={game} name={GAMES[game].name} stroke={chart.line(game)} strokeWidth={2}
                       strokeDasharray={tradle ? TRADLE_DASH : undefined}
                       dot={{ r: 1.75, fill: chart.line(game), strokeWidth: 0 }} activeDot={{ r: 4 }}
@@ -260,6 +269,7 @@ export function PerformanceStack({ lists, from, to, aside }: {
 // --- A player's history ---------------------------------------------------------------------
 
 export function HistoryChart({ history, game }: { history: History; game: GameSlug }): JSX.Element {
+  const interactive = useChartInteractive();
   const series = historySeries(history).map((p) => ({ ...p, x: puzzleLabel(p.key, p.date) }));
   const axis = valueAxis(game, series.map((p) => p.value));
   return (
@@ -281,17 +291,17 @@ export function HistoryChart({ history, game }: { history: History; game: GameSl
       }
     >
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={series} margin={{ top: 10, right: 12, bottom: 0, left: -8 }}>
+        <LineChart accessibilityLayer={interactive} data={series} margin={{ top: 10, right: 12, bottom: 0, left: -8 }}>
           <CartesianGrid {...chart.grid} vertical={false} />
           <XAxis dataKey="x" tick={chart.axisTick} axisLine={chart.axisLine} tickLine={false} minTickGap={24} />
           <YAxis domain={axis.domain} reversed={axis.reversed} ticks={axis.ticks} tick={chart.axisTick}
             axisLine={false} tickLine={false} width={44} />
-          <Tooltip {...chart.tooltip}
+          {interactive && <Tooltip {...chart.tooltip}
             formatter={(v, name, item) =>
               name === "rolling"
                 ? [formatDecimal(Number(v)), `Rolling ${history.rollingWindow}`]
                 : [(item.payload as HistorySeriesPoint).label, "Result"]
-            } />
+            } />}
           <Line type="linear" dataKey="value" name="result" stroke={chart.line(game)} strokeWidth={1.5}
             strokeOpacity={0.55} dot={{ r: 2.5, fill: chart.line(game), strokeWidth: 0 }} isAnimationActive={animate()} />
           <Line type="linear" dataKey="rolling" name="rolling" stroke="var(--mc-chart-rolling)" strokeWidth={3}
@@ -535,6 +545,7 @@ export function TradleDistribution({ attempts, height = 210, counts = false, str
    *  bolder, brighter axes and labels for that panel's surface. */
   inset?: ReactNode;
 }): JSX.Element {
+  const interactive = useChartInteractive();
   const rows = shares(attempts.distribution).map((r) => ({
     ...r,
     label: counts ? formatInteger(r.count) : percentLabel(r.share, r.count),
@@ -597,7 +608,7 @@ export function TradleDistribution({ attempts, height = 210, counts = false, str
         }
       >
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ top: 20, right: 8, bottom: counts ? (inset ? 18 : 14) : 0, left: counts ? 8 : 0 }}>
+          <BarChart accessibilityLayer={interactive} data={rows} margin={{ top: 20, right: 8, bottom: counts ? (inset ? 18 : 14) : 0, left: counts ? 8 : 0 }}>
             <CartesianGrid {...grid} vertical={false} />
             <XAxis dataKey="key" tick={inset ? xTick : { ...chart.axisTick, fontSize: 13, fontWeight: 700 }} axisLine={axisLine} tickLine={false}
               label={counts ? { value: "Number of guesses", position: "insideBottom", offset: inset ? -15 : -12, style: axisTitle } : undefined} />
@@ -605,11 +616,11 @@ export function TradleDistribution({ attempts, height = 210, counts = false, str
               tickFormatter={(v: number) => (counts ? formatInteger(v) : `${v}%`)} tick={yTick}
               axisLine={inset ? axisLine : false} tickLine={false} width={counts ? (inset ? 34 : 30) : 38}
               label={counts ? { value: "Number of players", angle: -90, position: "insideLeft", offset: -2, style: { ...axisTitle, textAnchor: "middle" } } : undefined} />
-            <Tooltip {...chart.tooltip}
+            {interactive && <Tooltip {...chart.tooltip}
               formatter={(v, _name, item) => counts
                 ? [players(Number(v)), "Players"]
                 : [`${formatPercent(Number(v))} (${(item.payload as { count: number }).count} results)`, "Share"]}
-              labelFormatter={(l) => (counts && l === "X" ? "Not solved (X)" : `Guesses: ${l}`)} />
+              labelFormatter={(l) => (counts && l === "X" ? "Not solved (X)" : `Guesses: ${l}`)} />}
             <Bar dataKey={counts ? "count" : "share"} isAnimationActive={false}
               stroke={inset ? "none" : "var(--color-charcoal-950)"} strokeWidth={inset ? 0 : 2}>
               {rows.map((r) => (
@@ -627,6 +638,7 @@ export function TradleDistribution({ attempts, height = 210, counts = false, str
 // --- MapTap rounds --------------------------------------------------------------------------
 
 export function MapTapRoundsChart({ rounds }: { rounds: MapTapRound[] }): JSX.Element {
+  const interactive = useChartInteractive();
   const rows = rounds.map((r) => ({ ...r, label: `R${r.round} ×${r.weight}` }));
   return (
     <ChartFrame
@@ -658,12 +670,12 @@ export function MapTapRoundsChart({ rounds }: { rounds: MapTapRound[] }): JSX.El
       }
     >
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={rows} margin={{ top: 24, right: 8, bottom: 0, left: -12 }} barCategoryGap="22%">
+        <BarChart accessibilityLayer={interactive} data={rows} margin={{ top: 24, right: 8, bottom: 0, left: -12 }} barCategoryGap="22%">
           <CartesianGrid {...chart.grid} vertical={false} />
           <XAxis dataKey="label" tick={{ ...chart.axisTick, fontSize: 12.5, fontWeight: 600 }} axisLine={chart.axisLine} tickLine={false} interval={0} />
           <YAxis tick={chart.axisTick} axisLine={false} tickLine={false} width={44} />
           <ReferenceLine y={0} stroke="var(--mc-chart-grid)" />
-          <Tooltip {...chart.tooltip} formatter={(v) => [formatDecimal(Number(v)), "Avg weighted points lost"]} />
+          {interactive && <Tooltip {...chart.tooltip} formatter={(v) => [formatDecimal(Number(v)), "Avg weighted points lost"]} />}
           <Bar dataKey="averageWeightedLoss" fill="var(--mc-tradle-line)" stroke="var(--color-charcoal-950)" strokeWidth={2}
             isAnimationActive={false}>
             <LabelList dataKey="averageWeightedLoss" position="top" fill="var(--color-cream-100)" fontSize={15} fontWeight={700}
