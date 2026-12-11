@@ -52,6 +52,8 @@ import { useRanking } from "../useRanking";
 import { useGamesQuery, type QueryState } from "../useGamesQuery";
 import { useLiveRefresh } from "../useLiveRefresh";
 import { useMediaQuery } from "../useMediaQuery";
+import { SnapScreen } from "../SectionScroll";
+import { useSectionScroll } from "../useSectionScroll";
 
 /** The panels' game selectors: the chosen game shows its icon and name, the others their icon
  * only (named by aria-label and a tooltip). The chosen button has a fixed minimum width, so the
@@ -140,6 +142,7 @@ function OverviewDay({ date, following, max }: { date: string; following: boolea
   // The Leaderboard's ranking method: the visitor's one preference (D125), also chosen here (D126).
   const [ranking, setRanking] = useRanking();
   const [performanceGame, setPerformanceGame] = useState<PerformanceChoice>("all");
+  const snap = useSectionScroll();
 
   const daily = useGamesQuery<Daily>(paths.daily(date), live);
   const snapshot = useGamesQuery<Leaderboard>(paths.leaderboard(snapshotGame, presetRange(period, today)!, ranking), live);
@@ -227,79 +230,125 @@ function OverviewDay({ date, following, max }: { date: string; following: boolea
     </div>
   );
 
+  const mapTapCard = gameCard("maptap", {
+    label: "Rounds",
+    body: () => (
+      <div className="mc-heat-host">
+        <Heatmap caption={`MapTap round scores on ${formatShortDate(date)}`}
+          columns={["R1", "R2", "R3", "R4", "R5"]} rows={mapTapDayHeatmap(mapTapBoard!)} totalLabel="Score" day
+          playerLink={(slug) => routes.player(slug, "maptap")} />
+      </div>
+    ),
+  });
+  const geoCard = gameCard("geohistory", {
+    label: "Rounds",
+    footer: geoRows.length > 0 ? <GeoSymbolKey rows={geoRows} /> : undefined,
+    body: () => (
+      <div className="mc-heat-host">
+        <Heatmap caption={`GeoHistory round results on ${formatShortDate(date)}: each round's symbol and tier`}
+          columns={["R1", "R2", "R3", "R4", "R5"]} rows={geoRows} totalLabel="Score" day
+          playerLink={(slug) => routes.player(slug, "geohistory")} />
+      </div>
+    ),
+  });
+  // Tradle's guesses chart is an inset panel with its heading inside (D107); the data-table
+  // toggle stays under it.
+  const tradleCard = gameCard("tradle", {
+    footer: tradle.status === "success" && tradle.data.results > 0 ? plural(tradle.data.results, "player") : undefined,
+    body: () => (
+      <div className="mc-gamecard__chart">
+        <Query query={tradle} rows={4} isEmpty={(b) => !b.attempts || b.results === 0}
+          empty={<Inset className="mc-chartpanel">{guessesTitle}<p className="mc-chartpanel__empty">No guesses recorded for this day.</p></Inset>}>
+          {(b) => <TradleDistribution attempts={b.attempts!} height={null} counts strip={false} inset={guessesTitle} />}
+        </Query>
+      </div>
+    ),
+  });
+  const performance = (
+    <Panel key="performance" title="Recent performance" icon={<ChartIcon />} headingLevel={3}
+      className="mc-panel--history mc-hstats__performance"
+      actions={
+        <>
+          <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} className="mc-seg--board mc-seg--inline" value={performanceGame} onChange={setPerformanceGame} />
+          <SegmentedControl label="Period" options={WINDOW_OPTIONS} value={`${windowDays}`} className="mc-seg--text"
+            onChange={(v) => setChosenWindow(Number(v) as PerformanceWindow)} />
+        </>
+      }>
+      <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} days={windowDays} />
+    </Panel>
+  );
+  const dailyHead = <SectionHead id="mc-daily-title" title="Daily results" />;
+  const historyHead = <SectionHead id="mc-history-title" icon={<ChartIcon className="mc-section__icon" />} title="Historical stats" />;
+  const footnote = (
+    <p className="m-0 mt-[var(--mc-gap-lg)] text-sm text-ink-muted">
+      Statistics reflect publicly visible players.
+    </p>
+  );
+
+  // EXPERIMENT (?section-scroll=1, development server, phones only): one screen per section.
+  if (snap) {
+    return (
+      <div className="flex flex-col">
+        <WinnersStrip daily={day} controls={dateControls} next={{ headingId: "mc-daily-title", title: GAMES.maptap.name }} />
+        <section className="mc-section mc-section--daily" aria-labelledby="mc-daily-title">
+          <SnapScreen id="mc-snap-maptap" label={GAMES.maptap.name}
+            prev={{ title: "Daily winners", target: "top" }} next={{ title: GAMES.geohistory.name, target: "mc-snap-geohistory" }}>
+            {dailyHead}
+            {mapTapCard}
+          </SnapScreen>
+          <SnapScreen id="mc-snap-geohistory" label={GAMES.geohistory.name}
+            prev={{ title: GAMES.maptap.name, target: "mc-snap-maptap" }} next={{ title: GAMES.tradle.name, target: "mc-snap-tradle" }}>
+            {geoCard}
+          </SnapScreen>
+          <SnapScreen id="mc-snap-tradle" label={GAMES.tradle.name}
+            prev={{ title: GAMES.geohistory.name, target: "mc-snap-geohistory" }} next={{ title: "Historical stats", target: "mc-snap-history" }}>
+            {tradleCard}
+          </SnapScreen>
+        </section>
+        <section className="mc-section mc-section--history" aria-labelledby="mc-history-title">
+          <SnapScreen id="mc-snap-history" label="Historical stats" prev={{ title: GAMES.tradle.name, target: "mc-snap-tradle" }}>
+            {historyHead}
+            <div className="mc-hstats">
+              {side}
+              {performance}
+            </div>
+          </SnapScreen>
+        </section>
+        {footnote}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col">
       {/* The compact winners strip leads at every width and carries the date controls (D96). */}
       <WinnersStrip daily={day} controls={dateControls} next={{ headingId: "mc-daily-title", title: "Daily results" }} />
 
       <section className="mc-section mc-section--daily" aria-labelledby="mc-daily-title">
-        <SectionHead id="mc-daily-title" title="Daily results" />
+        {dailyHead}
         {/* One full-width card per game, one under another (D96); a wide card puts its breakdown
             beside its results. */}
         <div className="mc-daily">
-          {gameCard("maptap", {
-            label: "Rounds",
-            body: () => (
-              <div className="mc-heat-host">
-                <Heatmap caption={`MapTap round scores on ${formatShortDate(date)}`}
-                  columns={["R1", "R2", "R3", "R4", "R5"]} rows={mapTapDayHeatmap(mapTapBoard!)} totalLabel="Score" day
-                  playerLink={(slug) => routes.player(slug, "maptap")} />
-              </div>
-            ),
-          })}
-          {gameCard("geohistory", {
-            label: "Rounds",
-            footer: geoRows.length > 0 ? <GeoSymbolKey rows={geoRows} /> : undefined,
-            body: () => (
-              <div className="mc-heat-host">
-                <Heatmap caption={`GeoHistory round results on ${formatShortDate(date)}: each round's symbol and tier`}
-                  columns={["R1", "R2", "R3", "R4", "R5"]} rows={geoRows} totalLabel="Score" day
-                  playerLink={(slug) => routes.player(slug, "geohistory")} />
-              </div>
-            ),
-          })}
-          {/* Tradle's guesses chart is an inset panel with its heading inside (D107); the
-              data-table toggle stays under it. */}
-          {gameCard("tradle", {
-            footer: tradle.status === "success" && tradle.data.results > 0 ? plural(tradle.data.results, "player") : undefined,
-            body: () => (
-              <div className="mc-gamecard__chart">
-                <Query query={tradle} rows={4} isEmpty={(b) => !b.attempts || b.results === 0}
-                  empty={<Inset className="mc-chartpanel">{guessesTitle}<p className="mc-chartpanel__empty">No guesses recorded for this day.</p></Inset>}>
-                  {(b) => <TradleDistribution attempts={b.attempts!} height={null} counts strip={false} inset={guessesTitle} />}
-                </Query>
-              </div>
-            ),
-          })}
+          {mapTapCard}
+          {geoCard}
+          {tradleCard}
         </div>
       </section>
 
       <section className="mc-section mc-section--history" aria-labelledby="mc-history-title">
-        <SectionHead id="mc-history-title" icon={<ChartIcon className="mc-section__icon" />} title="Historical stats" />
+        {historyHead}
         {/* Recent performance leads from 768 px, full width, with the leaderboard and streaks side
             by side under it (D111; D93 had it on the left two-thirds from 1,280 px); on phones it
             comes last, after them (D105). The panels are reordered, not just restyled, so reading
             and focus order follow what is shown. */}
         <div className="mc-hstats">
           {!wide && side}
-          <Panel key="performance" title="Recent performance" icon={<ChartIcon />} headingLevel={3}
-            className="mc-panel--history mc-hstats__performance"
-            actions={
-              <>
-                <SegmentedControl label="Game" options={PERFORMANCE_OPTIONS} className="mc-seg--board mc-seg--inline" value={performanceGame} onChange={setPerformanceGame} />
-                <SegmentedControl label="Period" options={WINDOW_OPTIONS} value={`${windowDays}`} className="mc-seg--text"
-                  onChange={(v) => setChosenWindow(Number(v) as PerformanceWindow)} />
-              </>
-            }>
-            <PerformanceBody choice={performanceGame} puzzles={puzzles} from={span.from!} to={span.to!} days={windowDays} />
-          </Panel>
+          {performance}
           {wide && side}
         </div>
       </section>
 
-      <p className="m-0 mt-[var(--mc-gap-lg)] text-sm text-ink-muted">
-        Statistics reflect publicly visible players.
-      </p>
+      {footnote}
     </div>
   );
 }

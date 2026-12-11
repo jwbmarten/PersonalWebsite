@@ -1,0 +1,116 @@
+/* EXPERIMENT (development server only; SectionScroll.tsx): the phones' Overview, one screen per
+   section. Every rule needs html[data-mc-snap], which is set only while the experiment is on, on
+   the Overview, below 640 px; without it nothing here applies. Unlayered on purpose, so these
+   overrides win over the dashboard's @layer components rules. */
+@media (max-width: 639px) {
+  /* Snapped sections start exactly under the sticky navigation (not the usual 4 rem, which
+     would show a sliver of the section above). */
+  html[data-mc-snap] {
+    scroll-padding-top: var(--mc-snap-nav, 49px);
+  }
+  html[data-mc-snap="mandatory"] {
+    scroll-snap-type: y mandatory;
+  }
+  html[data-mc-snap="proximity"] {
+    scroll-snap-type: y proximity;
+  }
+
+  /* Section 1, the masthead and Daily winners: already the whole first screen (D129); its end
+     meets the viewport's bottom at the top of the page. */
+  html[data-mc-snap] .mc-winners {
+    scroll-snap-align: end;
+  }
+
+  /* The other screens: at least the visible viewport under the navigation (dvh follows the
+     browser toolbars; svh where dvh is unknown). Taller ones scroll freely inside (a snap area
+     larger than the viewport), and the next screen's start is the next snap point. */
+  html[data-mc-snap] .mc-snap {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100svh - var(--mc-snap-nav, 49px));
+    min-height: calc(100dvh - var(--mc-snap-nav, 49px));
+    scroll-snap-align: start;
+  }
+  html[data-mc-snap="mandatory"] .mc-snap {
+    scroll-snap-stop: always; /* a fling settles on the next screen, never skips one */
+  }
+  html[data-mc-snap] .mc-snap:focus {
+    outline: none;
+  }
+  html[data-mc-snap] .mc-snap__content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.85rem;
+    min-width: 0;
+    padding-block: 0.25rem;
+  }
+  html[data-mc-snap] .mc-snap__edge {
+    flex: none;
+    height: 1rem;
+  }
+
+  /* A short stretch of empty page between screens, seen only mid-transition: an aligned screen
+     fills the view, so the gap above it is under the navigation and the gap below it is off
+     screen. Mandatory snapping never rests in a gap (it is no screen's snap area). */
+  html[data-mc-snap] {
+    --mc-snap-gap: 40px;
+  }
+  html[data-mc-snap] .mc-section--daily,
+  html[data-mc-snap] .mc-section--history {
+    margin-top: var(--mc-snap-gap);
+    gap: 0;
+  }
+  html[data-mc-snap] .mc-snap + .mc-snap {
+    margin-top: var(--mc-snap-gap);
+  }
+
+  /* The markers reuse the Daily winners pointer (.mc-winners__more); the upward one mirrors it. */
+  /* Only the active screen's markers show (useSectionScroll.ts marks it): they fade over 250 ms,
+     keep their space, and once faded out are hidden, so they can't be tapped or focused. The
+     outgoing screen's markers fade as it leaves; the incoming screen's as it settles. */
+  html[data-mc-snap] .mc-snap__marker {
+    flex: none;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 250ms ease-out, visibility 0s linear 250ms;
+  }
+  html[data-mc-snap] .mc-snap[data-active] .mc-snap__marker {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 250ms ease-out, visibility 0s linear 0s;
+  }
+  html[data-mc-snap] .mc-snap__marker--up {
+    padding: 0.6rem 1rem 0.2rem;
+  }
+  html[data-mc-snap] .mc-snap__marker--up .mc-winners__more-icon {
+    transform: rotate(180deg);
+  }
+}
+
+/* The section fade (?section-fade=1; useSectionScroll.ts sets --mc-snap-fade from the scroll
+   position): the outgoing screen fades as it leaves and the incoming one appears as it settles.
+   Not with reduced motion. A screen holding keyboard focus is always fully opaque. */
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+  html[data-mc-snap][data-mc-snap-fade] :is(.mc-snap, .mc-winners, .mc-root header) {
+    opacity: var(--mc-snap-fade, 1);
+  }
+  html[data-mc-snap][data-mc-snap-fade] :is(.mc-snap, .mc-winners):focus-within {
+    opacity: 1;
+  }
+}
+
+/* Reduced motion: no snapping (the browser animates it); the screens and markers stay, and the
+   markers jump without smooth scrolling. */
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+  html[data-mc-snap] {
+    scroll-snap-type: none;
+  }
+  html[data-mc-snap] .mc-snap__marker,
+  html[data-mc-snap] .mc-snap[data-active] .mc-snap__marker {
+    transition: none;
+  }
+}
