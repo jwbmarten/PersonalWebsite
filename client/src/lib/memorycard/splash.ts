@@ -6,20 +6,26 @@
  * same key (a test keeps the two in step). */
 export const SPLASH_SESSION_KEY = "mc-splash-seen";
 
-/** Timing in milliseconds. The visible splash is about animationMs + holdMs + fadeMs (2.4 s),
+const ANIMATION_MS = 3320;
+const HOLD_MS = 250;
+const LOAD_TIMEOUT_MS = 1500;
+
+/** Timing in milliseconds. The visible splash is about animationMs + holdMs + fadeMs (3.8 s),
  * plus however long the intro takes to arrive. */
 export const SPLASH_TIMING = {
-  /** The intro's own length (D74: a 600 ms first frame, then 13 frames of 100 ms). It plays once
-   * at its own speed; this only says when it has finished. */
-  animationMs: 1900,
-  /** The finished logo stays on screen this long before the fade. */
-  holdMs: 250,
+  /** The intro's own length (2026-12-10 artwork: 15 frames of 100 ms, the flicker at 500, 150, 100
+   * and 70 ms, then the finished logo for 1,000 ms). It plays once at its own speed; this only
+   * says when it has finished. */
+  animationMs: ANIMATION_MS,
+  /** The finished logo stays on screen this long after the intro ends, before the fade. */
+  holdMs: HOLD_MS,
   /** The whole overlay fades out over this. */
   fadeMs: 250,
   /** The intro must have loaded by then, or the splash fades without it. */
-  loadTimeoutMs: 1500,
-  /** A hard cap from mount: the fade begins by then, whatever happens. */
-  maxMs: 4500,
+  loadTimeoutMs: LOAD_TIMEOUT_MS,
+  /** A hard cap from mount: the fade begins by then, whatever happens. Long enough for an intro
+   * that arrives just inside loadTimeoutMs to play in full and hold. */
+  maxMs: LOAD_TIMEOUT_MS + ANIMATION_MS + HOLD_MS + 100,
 } as const;
 
 /** Whether this visit plays the splash: only if this tab hasn't seen it (`seen` is the session

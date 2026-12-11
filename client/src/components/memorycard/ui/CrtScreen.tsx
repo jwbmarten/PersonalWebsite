@@ -9,7 +9,8 @@
 import { Fragment, useLayoutEffect, useRef, type CSSProperties, type JSX, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { longestWord, type ContextPart } from "../../../lib/memorycard/achievements";
-import { WIDE_SCREEN_SCALE, wideScreenLayout } from "../../../lib/memorycard/arcade";
+import { DESKTOP_SCREEN_SCALE, WIDE_SCREEN_SCALE, wideScreenLayout } from "../../../lib/memorycard/arcade";
+import { useMediaQuery } from "../useMediaQuery";
 import { fitCrtScreen } from "./crtFit";
 import { routes } from "../../../lib/memorycard/routes";
 import { GAMES } from "../../../lib/memorycard/games";
@@ -18,10 +19,15 @@ import { GameIcon } from "./icons";
 import { PixelTrophy } from "./PixelTrophy";
 
 const LAYOUT = wideScreenLayout(WIDE_SCREEN_SCALE) as CSSProperties;
+const DESKTOP_LAYOUT = wideScreenLayout(DESKTOP_SCREEN_SCALE) as CSSProperties;
+/** Where the stylesheet shows the screen at its desktop size (memorycard.css, .mc-winners). */
+const DESKTOP = "(min-width: 1024px)";
 
 export function CrtScreen({ className, children }: { className?: string; children: ReactNode }): JSX.Element {
   const screen = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  const desktop = useMediaQuery(DESKTOP);
+  const scale = desktop ? DESKTOP_SCREEN_SCALE : WIDE_SCREEN_SCALE;
 
   useLayoutEffect(() => {
     const box = screen.current;
@@ -32,10 +38,10 @@ export function CrtScreen({ className, children }: { className?: string; childre
     const observer = new ResizeObserver(fit);
     observer.observe(inner);
     return () => observer.disconnect();
-  }, []);
+  }, [scale]);
 
   return (
-    <div ref={screen} className={`mc-crt${className ? ` ${className}` : ""}`} style={LAYOUT}>
+    <div ref={screen} className={`mc-crt${className ? ` ${className}` : ""}`} style={desktop ? DESKTOP_LAYOUT : LAYOUT} data-crt-scale={scale}>
       <span className="mc-crt__glass" aria-hidden="true" />
       <span className="mc-crt__frame" aria-hidden="true" />
       <div ref={content} className="mc-crt__content">{children}</div>

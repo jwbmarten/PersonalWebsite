@@ -115,6 +115,10 @@ export const WIDE_SCREEN = {
 /** The phones' scale: about 60 px tall for one line of names, with a bezel of about 4 px. */
 export const WIDE_SCREEN_SCALE = 0.11;
 
+/** The desktop Daily winners' scale (from 1,024 px): a bezel of about 6 px and scanlines exactly
+ *  3 px apart, so each screen nearly fills the footprint of the card it replaced. */
+export const DESKTOP_SCREEN_SCALE = 0.15;
+
 /** The wide screen's smallest height at a scale: the top and bottom slices, no repeated band. */
 export function wideScreenMinHeight(scale = WIDE_SCREEN_SCALE): number {
   return (WIDE_SCREEN.slice.top + WIDE_SCREEN.slice.bottom) * scale;
