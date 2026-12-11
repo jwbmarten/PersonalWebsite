@@ -285,3 +285,18 @@ The new logo intro (D145, with the corrected line work of D148), the Daily winne
 - **Rollback (frontend only):** `tar -xzf ~/website-backups/dist-20261211T032719Z.tgz -C ~/app/client dist/index.html` returns to the D143–D144 release (`fe42b23`); the previous hashed assets are still on disk. For an exact tree, extract the archive into a scratch directory and `rsync -a --delete` its `dist/` over `~/app/client/dist/`.
 - **Retention:** remove this archive with sections 13–17's once the release is accepted, no later than 2026-12-25 (section 11).
 - **Note:** the deploy scripts' SSH needs the Pi agent: `export SSH_AUTH_SOCK=~/.ssh/agent-mypi.sock` (without it, SSH falls back to a password and fails).
+
+## 20. Release record: D150 (2026-12-11)
+
+The new logo intro and masthead logo (D150; artwork only). Approved by the owner in the preview, including the intro's final frame differing from the masthead logo. Released as a frontend-only release (§4). The API, Memorycard's bot, PostgreSQL, Caddy, the Compose files, the tunnel and `.env` were not changed, rebuilt or restarted. The shelved section-scroll experiment (`experiment/mobile-section-scroll`) is not in the release: none of its commits or files are in `09f74c0`.
+
+- **Before (desktop):** `npm ci`, `tsc -b`, `npm run build`, lint (the 14 baseline problems), `npm test` (68 passed) and `check-memorycard-build.mjs` (OK, 204 files). `memorycard-standalone-nav` pushed; `trunk` fast-forwarded from `63d6166` to `09f74c0` and pushed.
+- **Backup (Pi, 23:09Z):** `client/dist` archived to `~/website-backups/dist-20261211T230913Z.tgz` (mode 600): 391 files, extracted and byte-identical to the live directory.
+- **Frontend:** `deploy-frontend.sh --dry-run` (by checksum, only the four new hashed assets and `index.html` differ), then `--apply` from `09f74c0` with a clean tree (nothing deleted). Checked:
+  - All 204 built files are byte-identical through Cloudflare. `/memorycard` serves `index-Bo8ooz40.js`, the intro `memorycard-logo-intro-CrSdpJSr.webp` (`image/webp`, 55,764 bytes) and the logo `memorycard-logo-wwiZEfX7.png` (33,384 bytes).
+  - The live Memorycard chunk has the 2,950 ms splash timing.
+  - `SMOKE_BASE_URL=https://jakemarten.dev bash scripts/smoke-local.sh` passed (without `--track`).
+  - `/api/games/daily` for 2026-12-11 returns real boards for all three games.
+- **Not verified live:** the owner's browser visit. The splash plays once per tab, so check it in a new tab.
+- **Rollback (frontend only):** `tar -xzf ~/website-backups/dist-20261211T230913Z.tgz -C ~/app/client dist/index.html` returns to the D145–D149 release (`e643482`). The previous hashed assets are still on disk. For an exact tree, use the scratch-directory `rsync -a --delete` of §19.
+- **Retention:** remove this archive with sections 13–19's once the release is accepted, no later than 2026-12-25 (section 11).
